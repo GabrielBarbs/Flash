@@ -1,0 +1,452 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Activity,
+  AlertCircle,
+  ArrowLeft,
+  BadgeCheck,
+  CalendarDays,
+  CircleDollarSign,
+  CreditCard,
+  FileText,
+  Gauge,
+  HardDrive,
+  Mail,
+  MapPin,
+  Network,
+  Phone,
+  Search,
+  ShieldCheck,
+  UserRound,
+  Wifi,
+} from "lucide-react";
+import { getCustomerDashboard, searchCustomers } from "./api";
+
+function formatMoney(value) {
+  const number = Number(String(value || "0").replace(",", "."));
+  if (!Number.isFinite(number)) return "—";
+
+  return number.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
+function formatDate(value) {
+  if (!value || value === "0000-00-00") return "—";
+
+  const date = String(value).split(" ")[0];
+  const parts = date.split("-");
+
+  if (parts.length !== 3) return value;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function classNames(...values) {
+  return values.filter(Boolean).join(" ");
+}
+
+function InfoItem({ icon: Icon, label, value, wide = false }) {
+  return (
+    <div className={classNames("info-item", wide && "info-item--wide")}>
+      <div className="info-icon"><Icon size={16} /></div>
+      <div>
+        <span>{label}</span>
+        <strong>{value || "—"}</strong>
+      </div>
+    </div>
+  );
+}
+
+function StatusBadge({ active, children }) {
+  return (
+    <span className={classNames("status-badge", active ? "is-active" : "is-muted")}>
+      <span className="status-dot" />
+      {children}
+    </span>
+  );
+}
+
+function SearchScreen({ onSelect }) {
+  const [query, setQuery] = useState("");
+  const [state, setState] = useState({ loading: false, error: "", results: [], total: 0 });
+
+  useEffect(() => {
+    const value = query.trim();
+
+    if (value.length < 2) {
+      setState({ loading: false, error: "", results: [], total: 0 });
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setState((current) => ({ ...current, loading: true, error: "" }));
+
+      try {
+        const data = await searchCustomers(value);
+        setState({
+          loading: false,
+          error: "",
+          results: data.clientes || [],
+          total: Number(data.total || 0),
+        });
+      } catch (error) {
+        setState({
+          loading: false,
+          error: error.message,
+          results: [],
+          total: 0,
+        });
+      }
+    }, 320);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  return (
+    <main className="search-page">
+      <section className="hero">
+        <div className="brand-mark">F</div>
+        <p className="eyebrow">Flash • Operação</p>
+        <h1>Cliente 360</h1>
+        <p className="hero-copy">
+          Encontre qualquer cliente e visualize cadastro, contratos,
+          financeiro e conectividade em um único painel.
+        </p>
+
+        <div className="search-box">
+          <Search size={21} />
+          <input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Pesquise pelo nome do cliente..."
+          />
+          <span>{state.loading ? "Buscando..." : query.trim().length >= 2 ? `${state.total} encontrados` : "Digite 2+ caracteres"}</span>
+        </div>
+
+        {state.error && (
+          <div className="error-banner">
+            <AlertCircle size={18} />
+            {state.error}
+          </div>
+        )}
+
+        {state.results.length > 0 && (
+          <div className="search-results">
+            {state.results.map((customer) => (
+              <button
+                className="result-row"
+                key={customer.id}
+                onClick={() => onSelect(customer.id)}
+              >
+                <div className="result-avatar">
+                  {customer.nome?.trim()?.charAt(0) || "?"}
+                </div>
+                <div className="result-main">
+                  <strong>{customer.nome}</strong>
+                  <span>
+                    ID {customer.id}
+                    {customer.telefone ? ` • ${customer.telefone}` : ""}
+                  </span>
+                </div>
+                <StatusBadge active={customer.ativo === "S"}>
+                  {customer.ativo === "S" ? "Ativo" : "Inativo"}
+                </StatusBadge>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function Metric({ label, value, icon: Icon, accent = false }) {
+  return (
+    <div className={classNames("metric-card", accent && "metric-card--accent")}>
+      <div className="metric-icon"><Icon size={18} /></div>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function Dashboard({ customerId, onBack }) {
+  const [state, setState] = useState({ loading: true, error: "", data: null });
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const data = await getCustomerDashboard(customerId);
+        if (active) setState({ loading: false, error: "", data });
+      } catch (error) {
+        if (active) setState({ loading: false, error: error.message, data: null });
+      }
+    }
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [customerId]);
+
+  const titles = useMemo(() => {
+    if (!state.data) return [];
+    return (state.data.financeiro || []).flatMap((group) =>
+      (group.titulos || []).map((title) => ({
+        ...title,
+        contratoId: group.contratoId,
+      }))
+    );
+  }, [state.data]);
+
+  const overdue = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    return titles.filter((title) => {
+      if (!title.vencimento || title.pagamento) return false;
+      const [year, month, day] = title.vencimento.split("-").map(Number);
+      if (!year || !month || !day) return false;
+      return new Date(year, month - 1, day) < today;
+    });
+  }, [titles]);
+
+  const totalListed = useMemo(
+    () =>
+      titles.reduce((sum, title) => {
+        const value = Number(String(title.valor || "0").replace(",", "."));
+        return sum + (Number.isFinite(value) ? value : 0);
+      }, 0),
+    [titles]
+  );
+
+  if (state.loading) {
+    return (
+      <div className="center-state">
+        <div className="loader" />
+        <strong>Montando visão 360º...</strong>
+        <span>Consultando cadastro, contratos e financeiro.</span>
+      </div>
+    );
+  }
+
+  if (state.error) {
+    return (
+      <div className="center-state">
+        <AlertCircle size={34} />
+        <strong>Não foi possível carregar o cliente</strong>
+        <span>{state.error}</span>
+        <button className="primary-button" onClick={onBack}>Voltar</button>
+      </div>
+    );
+  }
+
+  const { cliente, contratos = [] } = state.data;
+  const principal = contratos[0] || null;
+  const address = [
+    cliente.endereco?.logradouro,
+    cliente.endereco?.numero,
+    cliente.endereco?.complemento,
+    cliente.endereco?.bairro,
+    cliente.endereco?.cep,
+  ].filter(Boolean).join(", ");
+
+  return (
+    <main className="dashboard-page">
+      <header className="dashboard-topbar">
+        <button className="back-button" onClick={onBack}>
+          <ArrowLeft size={17} />
+          Nova busca
+        </button>
+        <div className="brand-inline">
+          <div className="brand-mark brand-mark--small">F</div>
+          <span>Flash Cliente 360</span>
+        </div>
+        <div className="secure-label">
+          <ShieldCheck size={16} />
+          Somente leitura
+        </div>
+      </header>
+
+      <section className="customer-header">
+        <div>
+          <p className="eyebrow">Cliente selecionado</p>
+          <h1>{cliente.nome}</h1>
+          <div className="customer-tags">
+            <StatusBadge active={cliente.ativo === "S"}>
+              {cliente.ativo === "S" ? "Cliente ativo" : "Cliente inativo"}
+            </StatusBadge>
+            <span className="id-chip">ID {cliente.id}</span>
+          </div>
+        </div>
+
+        <div className="header-summary">
+          <span>Última atualização</span>
+          <strong>{cliente.ultimaAtualizacao || "—"}</strong>
+        </div>
+      </section>
+
+      <section className="dashboard-grid">
+        <article className="panel personal-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-kicker">Cadastro</span>
+              <h2>Dados pessoais</h2>
+            </div>
+            <UserRound size={20} />
+          </div>
+
+          <div className="info-grid">
+            <InfoItem icon={BadgeCheck} label="CPF / CNPJ" value={cliente.cpfCnpj} />
+            <InfoItem icon={Phone} label="Telefone" value={cliente.telefone} />
+            <InfoItem icon={Phone} label="WhatsApp" value={cliente.whatsapp} />
+            <InfoItem icon={Mail} label="E-mail" value={cliente.email} />
+            <InfoItem icon={MapPin} label="Endereço" value={address} wide />
+            <InfoItem icon={CalendarDays} label="Cliente desde" value={formatDate(cliente.dataCadastro)} />
+          </div>
+        </article>
+
+        <article className="panel network-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-kicker">Conectividade</span>
+              <h2>Rede e serviço</h2>
+            </div>
+            <Network size={20} />
+          </div>
+
+          {principal ? (
+            <>
+              <div className="network-status">
+                <div className="network-orb"><Wifi size={28} /></div>
+                <div>
+                  <span>Status da internet</span>
+                  <strong>{principal.statusInternet || principal.status || "—"}</strong>
+                </div>
+              </div>
+
+              <div className="network-metrics">
+                <Metric icon={Gauge} label="Plano" value={principal.plano || "—"} accent />
+                <Metric icon={FileText} label="Contrato" value={`#${principal.id}`} />
+                <Metric icon={CalendarDays} label="Ativação" value={formatDate(principal.dataAtivacao)} />
+                <Metric icon={Activity} label="Uptime" value="Em breve" />
+              </div>
+
+              <div className="network-placeholder">
+                <div><HardDrive size={18} /></div>
+                <p>
+                  IP, PPPoE, MAC, sinal, equipamento e uptime entrarão nesta área
+                  assim que as rotas de rede do IXC forem validadas em modo somente leitura.
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="empty-panel">Nenhum contrato encontrado para este cliente.</div>
+          )}
+        </article>
+
+        <article className="panel finance-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-kicker">Financeiro</span>
+              <h2>Visão rápida</h2>
+            </div>
+            <CircleDollarSign size={20} />
+          </div>
+
+          <div className="finance-metrics">
+            <Metric icon={CreditCard} label="Títulos listados" value={titles.length} />
+            <Metric icon={AlertCircle} label="Vencidos" value={overdue.length} accent={overdue.length > 0} />
+            <Metric icon={CircleDollarSign} label="Valor listado" value={formatMoney(totalListed)} />
+            <Metric icon={FileText} label="Contratos" value={contratos.length} />
+          </div>
+        </article>
+      </section>
+
+      <section className="detail-grid">
+        <article className="panel table-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-kicker">Serviços</span>
+              <h2>Contratos</h2>
+            </div>
+            <span className="counter">{contratos.length}</span>
+          </div>
+
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Status</th>
+                  <th>Internet</th>
+                  <th>Plano</th>
+                  <th>Ativação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contratos.map((contract) => (
+                  <tr key={contract.id}>
+                    <td>#{contract.id}</td>
+                    <td>{contract.status || "—"}</td>
+                    <td>{contract.statusInternet || "—"}</td>
+                    <td>{contract.plano || "—"}</td>
+                    <td>{formatDate(contract.dataAtivacao)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article className="panel table-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-kicker">Cobranças</span>
+              <h2>Títulos financeiros</h2>
+            </div>
+            <span className="counter">{titles.length}</span>
+          </div>
+
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Contrato</th>
+                  <th>Status</th>
+                  <th>Vencimento</th>
+                  <th>Valor</th>
+                  <th>Pagamento</th>
+                </tr>
+              </thead>
+              <tbody>
+                {titles.map((title) => (
+                  <tr key={`${title.contratoId}-${title.id}`}>
+                    <td>#{title.contratoId}</td>
+                    <td>{title.status || "—"}</td>
+                    <td>{formatDate(title.vencimento)}</td>
+                    <td>{formatMoney(title.valor)}</td>
+                    <td>{formatDate(title.pagamento)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  );
+}
+
+export default function App() {
+  const [customerId, setCustomerId] = useState(null);
+
+  if (!customerId) {
+    return <SearchScreen onSelect={setCustomerId} />;
+  }
+
+  return <Dashboard customerId={customerId} onBack={() => setCustomerId(null)} />;
+}
