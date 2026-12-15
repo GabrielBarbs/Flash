@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flash • Cliente 360</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Flash • Operação</p>
+        <h1>Cliente 360</h1>
+      </div>
+      <div class="status-pill"><span></span> IXC conectado</div>
+    </header>
+
+    <main>
+      <section class="search-panel">
+        <label for="search">Pesquisar cliente</label>
+        <div class="search-wrap">
+          <input id="search" autocomplete="off" placeholder="Digite nome ou parte do nome..." />
+          <div id="search-status" class="search-status"></div>
+        </div>
+        <div id="results" class="results hidden"></div>
+      </section>
+
+      <section id="empty-state" class="empty-state">
+        <div class="empty-icon">⌕</div>
+        <h2>Pesquise um cliente para abrir a visão completa</h2>
+        <p>Cadastro, contratos, situação financeira e dados de conexão em um só lugar.</p>
+      </section>
+
+      <section id="dashboard" class="dashboard hidden">
+        <div class="customer-head">
+          <div>
+            <p class="eyebrow">Cliente selecionado</p>
+            <h2 id="customer-name">—</h2>
+            <div class="badges">
+              <span id="customer-status" class="badge">—</span>
+              <span id="customer-id" class="badge muted">—</span>
+            </div>
+          </div>
+          <button id="new-search" class="secondary">Nova busca</button>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-title">
+              <span>Dados pessoais</span>
+              <small>Cadastro</small>
+            </div>
+            <div id="personal-data" class="kv-list"></div>
+          </article>
+
+          <article class="card focus-card">
+            <div class="card-title">
+              <span>Conexão</span>
+              <small>Rede e plano</small>
+            </div>
+            <div id="network-data" class="network-area"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-title">
+              <span>Financeiro</span>
+              <small>Resumo</small>
+            </div>
+            <div id="finance-summary" class="finance-summary"></div>
+          </article>
+        </div>
+
+        <div class="grid-2 lower">
+          <article class="card">
+            <div class="card-title">
+              <span>Contratos</span>
+              <small id="contracts-count">0 encontrados</small>
+            </div>
+            <div id="contracts" class="table-wrap"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-title">
+              <span>Títulos financeiros</span>
+              <small id="titles-count">0 encontrados</small>
+            </div>
+            <div id="titles" class="table-wrap"></div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
