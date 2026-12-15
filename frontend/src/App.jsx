@@ -382,6 +382,26 @@ function Dashboard({ customerId, onBack }) {
       .sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0] || null;
   }, [titles]);
 
+  const dueNext30Days = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const limit = new Date(today);
+    limit.setDate(limit.getDate() + 30);
+
+    return titles
+      .filter((title) => {
+        if (!title.vencimento || title.pagamento) return false;
+        const [year, month, day] = title.vencimento.split("-").map(Number);
+        if (!year || !month || !day) return false;
+        const due = new Date(year, month - 1, day);
+        return due >= today && due <= limit;
+      })
+      .reduce((sum, title) => sum + parseMoney(title.valor), 0);
+  }, [titles]);
+
+  const futurePending = Math.max(0, totalListed - overdueTotal);
+
   if (state.loading) {
     return (
       <div className="center-state">
@@ -499,9 +519,9 @@ function Dashboard({ customerId, onBack }) {
         <OperationalKpi
           icon={AlertCircle}
           label="Financeiro"
-          value={overdue.length ? `${overdue.length} vencido(s)` : "Sem vencidos"}
+          value={overdue.length ? `${overdue.length} vencido(s)` : "Em dia"}
           tone={overdue.length ? "danger" : "success"}
-          helper={formatMoney(totalListed)}
+          helper={overdue.length ? formatMoney(overdueTotal) : `Próx. 30 dias: ${formatMoney(dueNext30Days)}`}
         />
       </section>
 
@@ -640,12 +660,12 @@ function Dashboard({ customerId, onBack }) {
           </div>
 
           <div className="finance-metrics">
-            <Metric icon={CircleDollarSign} label="Em aberto" value={formatMoney(totalListed)} />
-            <Metric icon={AlertCircle} label="Valor vencido" value={formatMoney(overdueTotal)} accent={overdue.length > 0} />
+            <Metric icon={AlertCircle} label="Vencido agora" value={formatMoney(overdueTotal)} accent={overdue.length > 0} />
             <Metric icon={CreditCard} label="Títulos vencidos" value={overdue.length} accent={overdue.length > 0} />
+            <Metric icon={CalendarDays} label="Próximos 30 dias" value={formatMoney(dueNext30Days)} />
             <Metric icon={CalendarDays} label="Próximo vencimento" value={nextDue ? formatDate(nextDue.vencimento) : "Nenhum"} />
-            <Metric icon={FileText} label="Títulos em aberto" value={titles.length} />
-            <Metric icon={FileText} label="Contratos" value={contratos.length} />
+            <Metric icon={CircleDollarSign} label="Saldo futuro pendente" value={formatMoney(futurePending)} />
+            <Metric icon={FileText} label="Títulos pendentes" value={titles.length} />
           </div>
         </article>
       </section>
