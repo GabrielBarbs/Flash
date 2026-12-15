@@ -31,3 +31,8 @@ export function searchCustomers(query) {
 export function getCustomerDashboard(id) {
   return request(`/api/clientes/${encodeURIComponent(id)}/dashboard`);
 }
+
+
+export function getOfflineMetrics() {
+  return request("/api/metricas/offs");
+}
