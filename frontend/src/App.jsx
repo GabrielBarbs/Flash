@@ -329,8 +329,9 @@ function Dashboard({ customerId, onBack }) {
     );
   }
 
-  const { cliente, contratos = [] } = state.data;
+  const { cliente, contratos = [], rede } = state.data;
   const principal = contratos[0] || null;
+  const loginRede = rede?.principal || null;
   const address = [
     cliente.endereco?.logradouro,
     cliente.endereco?.numero,
@@ -410,27 +411,36 @@ function Dashboard({ customerId, onBack }) {
               <div className="network-status">
                 <div className="network-orb"><Wifi size={28} /></div>
                 <div>
-                  <span>Status da internet</span>
-                  <strong>{principal.statusInternet || principal.status || "—"}</strong>
+                  <span>Status da conexão</span>
+                  <strong>
+                    {loginRede
+                      ? (loginRede.online === "S" ? "Online" : "Offline")
+                      : (principal.statusInternet || principal.status || "—")}
+                  </strong>
                 </div>
               </div>
 
               <div className="network-metrics">
                 <Metric icon={Gauge} label="Plano" value={principal.plano || "—"} accent />
                 <Metric icon={FileText} label="Contrato" value={`#${principal.id}`} />
-                <Metric icon={CalendarDays} label="Ativação" value={formatDate(principal.dataAtivacao)} />
-                <Metric icon={CalendarDays} label="Renovação" value={formatDate(principal.dataRenovacao)} />
+                <Metric icon={Wifi} label="Login PPPoE" value={loginRede?.login || "—"} />
+                <Metric icon={Network} label="IP atual" value={loginRede?.ip || "—"} />
+                <Metric icon={HardDrive} label="MAC" value={loginRede?.mac || "—"} />
+                <Metric icon={Activity} label="Uptime" value={loginRede?.tempoConectado || "—"} />
+                <Metric icon={Network} label="Concentrador" value={loginRede?.concentrador || loginRede?.concentradorId || "—"} />
+                <Metric icon={CalendarDays} label="Início da sessão" value={loginRede?.inicioSessao || "—"} />
+                <Metric icon={CalendarDays} label="Fim da sessão" value={loginRede?.fimSessao || "—"} />
                 <Metric icon={CreditCard} label="Pago até" value={formatDate(principal.pagoAte)} />
-                <Metric icon={Activity} label="Uptime" value="Em breve" />
               </div>
 
-              <div className="network-placeholder">
-                <div><HardDrive size={18} /></div>
-                <p>
-                  IP, PPPoE, MAC, sinal, equipamento e uptime entrarão nesta área
-                  assim que as rotas de rede do IXC forem validadas em modo somente leitura.
-                </p>
-              </div>
+              {!rede?.disponivel && (
+                <div className="network-placeholder">
+                  <div><HardDrive size={18} /></div>
+                  <p>
+                    A consulta de PPPoE/Radius não está disponível para este usuário da API do IXC.
+                  </p>
+                </div>
+              )}
             </>
           ) : (
             <div className="empty-panel">Nenhum contrato encontrado para este cliente.</div>
