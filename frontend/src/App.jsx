@@ -128,6 +128,22 @@ function OperationalKpi({ icon: Icon, label, value, tone = "neutral", helper }) 
   );
 }
 
+function DiagnosticGroup({ title, icon: Icon, children, tone = "neutral" }) {
+  return (
+    <section className={classNames("diagnostic-group", `tone-${tone}`)}>
+      <header className="diagnostic-group__header">
+        <div>
+          <span>{title}</span>
+        </div>
+        <Icon size={16} />
+      </header>
+      <div className="diagnostic-group__body">
+        {children}
+      </div>
+    </section>
+  );
+}
+
 function InfoItem({ icon: Icon, label, value, wide = false }) {
   return (
     <div className={classNames("info-item", wide && "info-item--wide")}>
@@ -498,6 +514,23 @@ function Dashboard({ customerId, onBack }) {
         ))}
       </section>
 
+      <section className="diagnostic-conclusion">
+        <span>Resumo operacional</span>
+        <strong>
+          {loginRede
+            ? (isOnline
+                ? `Cliente online há ${formatDuration(loginRede.tempoConectado)}`
+                : "Cliente offline no momento")
+            : "Status de sessão não disponível"}
+        </strong>
+        <small>
+          {overdue.length
+            ? `Financeiro com ${overdue.length} título(s) vencido(s)`
+            : "Sem títulos vencidos"}
+          {Number.isFinite(signalRx) ? ` • RX ${onu.sinalRx} dBm` : ""}
+        </small>
+      </section>
+
       <section className="dashboard-grid">
         <article className="panel personal-panel">
           <div className="panel-heading">
@@ -537,25 +570,41 @@ function Dashboard({ customerId, onBack }) {
                 </div>
               </div>
 
-              <div className="network-metrics">
-                <Metric icon={Gauge} label="Plano" value={principal.plano || "—"} accent />
-                <Metric icon={FileText} label="Contrato" value={`#${principal.id}`} />
-                <Metric icon={Wifi} label="Login PPPoE" value={loginRede?.login || "—"} />
-                <Metric icon={Network} label="IP atual" value={loginRede?.ip || "—"} />
-                <Metric icon={HardDrive} label="MAC" value={loginRede?.mac || onu?.mac || "—"} />
-                <Metric icon={Activity} label="Uptime" value={formatDuration(loginRede?.tempoConectado)} />
-                <Metric icon={Network} label="Concentrador" value={loginRede?.concentrador || loginRede?.concentradorId || "—"} />
-                <Metric icon={CalendarDays} label="Início da sessão" value={loginRede?.inicioSessao || "—"} />
-                <Metric icon={CalendarDays} label="Fim da sessão" value={loginRede?.fimSessao || "—"} />
-                <Metric icon={CreditCard} label="Pago até" value={formatDate(principal.pagoAte)} />
-                <Metric icon={Wifi} label="Sinal RX" value={onu?.sinalRx ? `${onu.sinalRx} dBm` : "—"} />
-                <Metric icon={Wifi} label="Sinal TX" value={onu?.sinalTx ? `${onu.sinalTx} dBm` : "—"} />
-                <Metric icon={Gauge} label="Temperatura ONU" value={onu?.temperatura ? `${onu.temperatura} °C` : "—"} />
-                <Metric icon={Network} label="PON" value={onu?.ponId || "—"} />
-                <Metric icon={HardDrive} label="ONU" value={onu?.tipo || onu?.numero || onu?.nome || "—"} />
-                <Metric icon={CalendarDays} label="Leitura do sinal" value={onu?.dataSinal || "—"} />
-                <Metric icon={AlertCircle} label="Última queda" value={onu?.causaUltimaQueda || "—"} />
-                <Metric icon={Network} label="Distância ONU" value={onu?.distancia || "—"} />
+              <div className="network-summary-grid">
+                <DiagnosticGroup
+                  title="Sessão PPPoE"
+                  icon={Network}
+                  tone={isOnline ? "success" : loginRede ? "danger" : "neutral"}
+                >
+                  <Metric icon={Wifi} label="Login" value={loginRede?.login || "—"} />
+                  <Metric icon={Network} label="IP atual" value={loginRede?.ip || "—"} />
+                  <Metric icon={Activity} label="Uptime" value={formatDuration(loginRede?.tempoConectado)} accent />
+                  <Metric icon={HardDrive} label="MAC" value={loginRede?.mac || onu?.mac || "—"} />
+                  <Metric icon={Network} label="Concentrador" value={loginRede?.concentrador || loginRede?.concentradorId || "—"} />
+                  <Metric icon={CalendarDays} label="Início" value={loginRede?.inicioSessao || "—"} />
+                </DiagnosticGroup>
+
+                <DiagnosticGroup
+                  title="Fibra / ONU"
+                  icon={Wifi}
+                  tone={Number.isFinite(signalRx) ? signalTone : "neutral"}
+                >
+                  <Metric icon={Wifi} label="RX" value={onu?.sinalRx ? `${onu.sinalRx} dBm` : "—"} accent />
+                  <Metric icon={Wifi} label="TX" value={onu?.sinalTx ? `${onu.sinalTx} dBm` : "—"} />
+                  <Metric icon={Gauge} label="Temperatura" value={onu?.temperatura ? `${onu.temperatura} °C` : "—"} />
+                  <Metric icon={Network} label="PON" value={onu?.ponId || "—"} />
+                  <Metric icon={HardDrive} label="ONU" value={onu?.tipo || onu?.numero || onu?.nome || "—"} />
+                  <Metric icon={AlertCircle} label="Última queda" value={onu?.causaUltimaQueda || "—"} />
+                </DiagnosticGroup>
+
+                <DiagnosticGroup title="Contrato" icon={FileText}>
+                  <Metric icon={Gauge} label="Plano" value={principal.plano || "—"} accent />
+                  <Metric icon={FileText} label="Contrato" value={`#${principal.id}`} />
+                  <Metric icon={CalendarDays} label="Ativação" value={formatDate(principal.dataAtivacao)} />
+                  <Metric icon={CalendarDays} label="Renovação" value={formatDate(principal.dataRenovacao)} />
+                  <Metric icon={CreditCard} label="Pago até" value={formatDate(principal.pagoAte)} />
+                  <Metric icon={CalendarDays} label="Última leitura" value={onu?.dataSinal || "—"} />
+                </DiagnosticGroup>
               </div>
 
               {!rede?.disponivel && (
