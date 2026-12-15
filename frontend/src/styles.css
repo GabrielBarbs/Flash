@@ -996,3 +996,150 @@ tbody tr:hover { background: #151515; }
     grid-template-columns: 1fr;
   }
 }
+
+
+.offline-diagnostic-panel {
+  margin-bottom: 10px;
+  padding: 14px;
+  border: 1px solid #3a1f1f;
+  border-left: 3px solid #ef4444;
+  border-radius: 8px;
+  background: #120d0d;
+}
+
+.offline-diagnostic-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #2a1b1b;
+}
+
+.offline-diagnostic-panel__header h2 {
+  margin: 0;
+  color: #f5f5f5;
+  font-size: 15px;
+}
+
+.offline-diagnostic-panel__header svg {
+  color: #f87171;
+}
+
+.offline-diagnostic-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.offline-diagnostic-card {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #2b2b2b;
+  border-radius: 6px;
+  background: #151515;
+}
+
+.offline-diagnostic-card.danger {
+  border-color: #5a2424;
+  background: #1b1010;
+}
+
+.offline-diagnostic-card.warning {
+  border-color: #51451c;
+  background: #191606;
+}
+
+.offline-diagnostic-card.success {
+  border-color: #24452e;
+  background: #0f1711;
+}
+
+.offline-diagnostic-card span,
+.offline-diagnostic-card strong,
+.offline-diagnostic-card small {
+  display: block;
+}
+
+.offline-diagnostic-card span {
+  color: #777;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+.offline-diagnostic-card strong {
+  margin-top: 4px;
+  color: #f2f2f2;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.offline-diagnostic-card small {
+  margin-top: 5px;
+  color: #7f7f7f;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.offline-os-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  margin-top: 8px;
+  padding: 11px;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  background: #111;
+}
+
+.offline-os-summary span,
+.offline-os-summary strong {
+  display: block;
+}
+
+.offline-os-summary > div > span {
+  color: #777;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.offline-os-summary > div > strong {
+  margin-top: 5px;
+  color: #dedede;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.offline-os-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-end;
+  color: #777;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.offline-os-meta span {
+  text-transform: none !important;
+  font-weight: 600 !important;
+}
+
+@media (max-width: 900px) {
+  .offline-diagnostic-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .offline-os-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .offline-os-meta {
+    align-items: flex-start;
+    white-space: normal;
+  }
+}
