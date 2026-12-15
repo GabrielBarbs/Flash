@@ -18,6 +18,9 @@ import {
   ShieldCheck,
   UserRound,
   Wifi,
+  Users,
+  Wrench,
+  Boxes,
 } from "lucide-react";
 import { getCustomerDashboard, searchCustomers } from "./api";
 
@@ -66,6 +69,48 @@ function StatusBadge({ active, children }) {
   );
 }
 
+function Sidebar() {
+  const items = [
+    { label: "Clientes", icon: Users, active: true },
+    { label: "Financeiro", icon: CircleDollarSign },
+    { label: "Rede", icon: Network },
+    { label: "Chamados", icon: Wrench },
+    { label: "Equipamentos", icon: Boxes },
+  ];
+
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-brand">
+        <div className="brand-mark brand-mark--small">F</div>
+        <div>
+          <strong>Flash</strong>
+          <span>Operação interna</span>
+        </div>
+      </div>
+
+      <nav className="sidebar-nav">
+        {items.map(({ label, icon: Icon, active }) => (
+          <button
+            key={label}
+            className={classNames("sidebar-item", active && "is-active")}
+            type="button"
+            disabled={!active}
+          >
+            <Icon size={16} />
+            <span>{label}</span>
+            {!active && <small>em breve</small>}
+          </button>
+        ))}
+      </nav>
+
+      <div className="sidebar-footer">
+        <ShieldCheck size={14} />
+        <span>IXC • somente leitura</span>
+      </div>
+    </aside>
+  );
+}
+
 function SearchScreen({ onSelect }) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState({ loading: false, error: "", results: [], total: 0 });
@@ -103,7 +148,9 @@ function SearchScreen({ onSelect }) {
   }, [query]);
 
   return (
-    <main className="search-page">
+    <div className="app-layout">
+      <Sidebar />
+      <main className="search-page">
       <section className="hero">
         <div className="brand-mark">F</div>
         <p className="eyebrow">Flash • Operação</p>
@@ -157,7 +204,8 @@ function SearchScreen({ onSelect }) {
           </div>
         )}
       </section>
-    </main>
+      </main>
+    </div>
   );
 }
 
@@ -255,7 +303,9 @@ function Dashboard({ customerId, onBack }) {
   ].filter(Boolean).join(", ");
 
   return (
-    <main className="dashboard-page">
+    <div className="app-layout">
+      <Sidebar />
+      <main className="dashboard-page">
       <header className="dashboard-topbar">
         <button className="back-button" onClick={onBack}>
           <ArrowLeft size={17} />
@@ -437,7 +487,8 @@ function Dashboard({ customerId, onBack }) {
           </div>
         </article>
       </section>
-    </main>
+      </main>
+    </div>
   );
 }
 
