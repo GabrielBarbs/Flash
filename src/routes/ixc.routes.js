@@ -370,6 +370,62 @@ async function obterComodatos(contratos) {
   }
 }
 
+function osResumo(os) {
+  return {
+    id: clean(os.id),
+    clienteId: clean(os.id_cliente),
+    tipo: clean(os.tipo),
+    status: clean(os.status),
+    assuntoId: clean(os.id_assunto),
+    setor: clean(os.setor),
+    tecnicoId: clean(os.id_tecnico),
+    prioridade: clean(os.prioridade),
+    protocolo: clean(os.protocolo),
+    mensagem: clean(os.mensagem),
+    dataAbertura: clean(os.data_abertura),
+    dataAgenda: clean(os.data_agenda),
+    dataFinal: clean(os.data_final),
+    dataFechamento: clean(os.data_fechamento),
+    origem: clean(os.origem_os_aberta)
+  };
+}
+
+async function obterOrdensServico(clienteId) {
+  try {
+    const response = await requestIXC("su_oss_chamado", {
+      page: "1",
+      rp: "50",
+      sortname: "su_oss_chamado.id",
+      sortorder: "desc",
+      grid_param: JSON.stringify([
+        { TB: "su_oss_chamado.id_cliente", OP: "=", P: clienteId }
+      ])
+    });
+
+    const ordens = (response.registros || []).map(osResumo);
+    const abertas = ordens.filter((os) => os.status === "A");
+    const recentes = ordens.slice(0, 10);
+
+    return {
+      disponivel: true,
+      total: Number(response.total || ordens.length),
+      abertas,
+      recentes,
+      principalAberta: abertas[0] || null
+    };
+  } catch (error) {
+    console.error("IXC ordens servico:", error.message);
+    return {
+      disponivel: false,
+      total: 0,
+      abertas: [],
+      recentes: [],
+      principalAberta: null,
+      erro: "Consulta de ordens de serviço indisponível"
+    };
+  }
+}
+
 
 async function handleIXCRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
@@ -427,11 +483,12 @@ async function handleIXCRoutes(req, res) {
       }
 
       const contratos = await obterContratos(clienteId);
-      const [financeiro, rede, equipamentos, comodatos] = await Promise.all([
+      const [financeiro, rede, equipamentos, comodatos, ordensServico] = await Promise.all([
         obterFinanceiro(contratos),
         obterRede(clienteId),
         obterOnus(contratos),
-        obterComodatos(contratos)
+        obterComodatos(contratos),
+        obterOrdensServico(clienteId)
       ]);
 
       send(res, 200, {
@@ -440,7 +497,8 @@ async function handleIXCRoutes(req, res) {
         financeiro,
         rede,
         equipamentos,
-        comodatos
+        comodatos,
+        ordensServico
       });
     } catch (error) {
       console.error("IXC dashboard cliente:", error.message);
