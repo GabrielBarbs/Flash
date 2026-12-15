@@ -48,6 +48,68 @@ function contratoResumo(contrato) {
   };
 }
 
+function loginResumo(login) {
+  return {
+    id: clean(login.id),
+    clienteId: clean(login.id_cliente),
+    contratoId: clean(login.id_contrato),
+    login: clean(login.login),
+    ativo: clean(login.ativo),
+    online: clean(login.online),
+    ip: clean(login.ip),
+    mac: clean(login.mac),
+    tipoConexao: clean(login.tipo_conexao),
+    conexao: clean(login.conexao),
+    concentradorId: clean(login.id_concentrador),
+    concentrador: clean(login.concentrador),
+    inicioSessao: clean(login.ultima_conexao_inicial),
+    fimSessao: clean(login.ultima_conexao_final),
+    tempoConectado: clean(login.tempo_conectado),
+    downloadAtual: clean(login.download_atual),
+    uploadAtual: clean(login.upload_atual)
+  };
+}
+
+async function obterRede(clienteId) {
+  try {
+    const response = await requestIXC("radusuarios", {
+      page: "1",
+      rp: "20",
+      sortname: "radusuarios.id",
+      sortorder: "desc",
+      grid_param: JSON.stringify([
+        { TB: "radusuarios.id_cliente", OP: "=", P: clienteId }
+      ])
+    });
+
+    const logins = (response.registros || []).map(loginResumo);
+
+    logins.sort((a, b) => {
+      if (a.online === "S" && b.online !== "S") return -1;
+      if (a.online !== "S" && b.online === "S") return 1;
+      if (a.ativo === "S" && b.ativo !== "S") return -1;
+      if (a.ativo !== "S" && b.ativo === "S") return 1;
+      return Number(b.id || 0) - Number(a.id || 0);
+    });
+
+    return {
+      disponivel: true,
+      total: Number(response.total || logins.length),
+      principal: logins[0] || null,
+      logins
+    };
+  } catch (error) {
+    console.error("IXC radusuarios:", error.message);
+    return {
+      disponivel: false,
+      total: 0,
+      principal: null,
+      logins: [],
+      erro: "Consulta de rede indisponível"
+    };
+  }
+}
+
 function financeiroResumo(registros) {
   const titulos = registros.map((titulo) => ({
     id: clean(titulo.id),
@@ -196,15 +258,16 @@ async function handleIXCRoutes(req, res) {
       }
 
       const contratos = await obterContratos(clienteId);
-      const financeiro = await obterFinanceiro(contratos);
+      const [financeiro, rede] = await Promise.all([
+        obterFinanceiro(contratos),
+        obterRede(clienteId)
+      ]);
 
       send(res, 200, {
         cliente: clienteResumo(cliente),
         contratos,
         financeiro,
-        rede: {
-          status: "nao_implementado"
-        }
+        rede
       });
     } catch (error) {
       console.error("IXC dashboard cliente:", error.message);
