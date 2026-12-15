@@ -1,7 +1,149 @@
 const { requestIXC } = require("../services/ixc.service");
 
+function send(res, status, body) {
+  res.writeHead(status);
+  res.end(JSON.stringify(body));
+}
+
+function clean(value) {
+  return value == null ? "" : String(value);
+}
+
+function clienteResumo(cliente) {
+  return {
+    id: clean(cliente.id),
+    nome: clean(cliente.razao),
+    nomeFantasia: clean(cliente.fantasia),
+    ativo: clean(cliente.ativo),
+    cpfCnpj: clean(cliente.cnpj_cpf),
+    telefone: clean(cliente.telefone_celular || cliente.fone),
+    whatsapp: clean(cliente.whatsapp),
+    email: clean(cliente.email),
+    endereco: {
+      logradouro: clean(cliente.endereco),
+      numero: clean(cliente.numero),
+      complemento: clean(cliente.complemento),
+      bairro: clean(cliente.bairro),
+      cep: clean(cliente.cep),
+      cidadeId: clean(cliente.cidade),
+      ufId: clean(cliente.uf)
+    },
+    dataCadastro: clean(cliente.data_cadastro),
+    ultimaAtualizacao: clean(cliente.ultima_atualizacao)
+  };
+}
+
+function contratoResumo(contrato) {
+  return {
+    id: clean(contrato.id),
+    tipo: clean(contrato.tipo),
+    status: clean(contrato.status),
+    statusInternet: clean(contrato.status_internet),
+    planoId: clean(contrato.id_vd_contrato),
+    plano: clean(contrato.contrato || contrato.descricao_aux_plano_venda),
+    data: clean(contrato.data),
+    dataAtivacao: clean(contrato.data_ativacao),
+    dataRenovacao: clean(contrato.data_renovacao),
+    pagoAte: clean(contrato.pago_ate_data)
+  };
+}
+
+function financeiroResumo(registros) {
+  const titulos = registros.map((titulo) => ({
+    id: clean(titulo.id),
+    contratoId: clean(titulo.id_contrato),
+    status: clean(titulo.status),
+    vencimento: clean(titulo.data_vencimento),
+    emissao: clean(titulo.data_emissao),
+    valor: clean(titulo.valor),
+    valorRecebido: clean(titulo.valor_recebido),
+    pagamento: clean(titulo.data_recebimento),
+    documento: clean(titulo.documento)
+  }));
+
+  return {
+    quantidade: titulos.length,
+    titulos
+  };
+}
+
+async function buscarClientes(query) {
+  const response = await requestIXC("cliente", {
+    qtype: "cliente.razao",
+    query,
+    oper: "L",
+    page: "1",
+    rp: "20",
+    sortname: "cliente.razao",
+    sortorder: "asc"
+  });
+
+  return {
+    total: Number(response.total || 0),
+    clientes: (response.registros || []).map(clienteResumo)
+  };
+}
+
+async function obterCliente(id) {
+  const response = await requestIXC("cliente", {
+    qtype: "cliente.id",
+    query: id,
+    oper: "=",
+    page: "1",
+    rp: "1",
+    sortname: "cliente.id",
+    sortorder: "asc"
+  });
+
+  return (response.registros || [])[0] || null;
+}
+
+async function obterContratos(clienteId) {
+  const response = await requestIXC("cliente_contrato", {
+    qtype: "cliente_contrato.id_cliente",
+    query: clienteId,
+    oper: "=",
+    page: "1",
+    rp: "100",
+    sortname: "cliente_contrato.id",
+    sortorder: "desc"
+  });
+
+  return (response.registros || []).map(contratoResumo);
+}
+
+async function obterFinanceiro(contratos) {
+  const resultados = await Promise.all(
+    contratos.map(async (contrato) => {
+      const response = await requestIXC("fn_areceber", {
+        qtype: "fn_areceber.id_contrato",
+        query: contrato.id,
+        oper: "=",
+        page: "1",
+        rp: "500",
+        sortname: "fn_areceber.data_vencimento",
+        sortorder: "desc",
+        grid_param: JSON.stringify([
+          { TB: "fn_areceber.liberado", OP: "=", P: "S" },
+          { TB: "fn_areceber.status", OP: "!=", P: "C" },
+          { TB: "fn_areceber.status", OP: "!=", P: "R" }
+        ])
+      });
+
+      return {
+        contratoId: contrato.id,
+        ...financeiroResumo(response.registros || [])
+      };
+    })
+  );
+
+  return resultados;
+}
+
 async function handleIXCRoutes(req, res) {
-  if (req.method === "GET" && req.url === "/api/ixc/clientes/resumo") {
+  const url = new URL(req.url, "http://localhost");
+
+  if (req.method === "GET" && url.pathname === "/api/ixc/clientes/resumo") {
     try {
       const response = await requestIXC("cliente", {
         qtype: "cliente.id",
@@ -13,14 +155,60 @@ async function handleIXCRoutes(req, res) {
         sortorder: "desc"
       });
 
-      res.writeHead(200);
-      res.end(JSON.stringify({
-        total: Number(response.total || 0)
-      }));
+      send(res, 200, { total: Number(response.total || 0) });
     } catch (error) {
       console.error("IXC clientes resumo:", error.message);
-      res.writeHead(502);
-      res.end(JSON.stringify({ error: "Falha ao consultar IXC" }));
+      send(res, 502, { error: "Falha ao consultar IXC" });
+    }
+
+    return true;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/clientes/busca") {
+    const q = clean(url.searchParams.get("q")).trim();
+
+    if (q.length < 2) {
+      send(res, 400, { error: "Informe pelo menos 2 caracteres para a busca" });
+      return true;
+    }
+
+    try {
+      send(res, 200, await buscarClientes(q));
+    } catch (error) {
+      console.error("IXC busca clientes:", error.message);
+      send(res, 502, { error: "Falha ao pesquisar clientes no IXC" });
+    }
+
+    return true;
+  }
+
+  const match = url.pathname.match(/^\/api\/clientes\/(\d+)\/dashboard$/);
+
+  if (req.method === "GET" && match) {
+    const clienteId = match[1];
+
+    try {
+      const cliente = await obterCliente(clienteId);
+
+      if (!cliente) {
+        send(res, 404, { error: "Cliente não encontrado" });
+        return true;
+      }
+
+      const contratos = await obterContratos(clienteId);
+      const financeiro = await obterFinanceiro(contratos);
+
+      send(res, 200, {
+        cliente: clienteResumo(cliente),
+        contratos,
+        financeiro,
+        rede: {
+          status: "nao_implementado"
+        }
+      });
+    } catch (error) {
+      console.error("IXC dashboard cliente:", error.message);
+      send(res, 502, { error: "Falha ao montar dashboard do cliente" });
     }
 
     return true;
