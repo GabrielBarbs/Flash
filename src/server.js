@@ -8,6 +8,25 @@ const { handleIXCRoutes } = require("./routes/ixc.routes");
 validateEnv();
 
 const publicDir = path.join(__dirname, "..", "public");
+const allowedOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+
+  if (!origin || allowedOrigins.length === 0) {
+    return;
+  }
+
+  if (allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept");
+  }
+}
 
 function serveStatic(req, res) {
   const url = new URL(req.url, "http://localhost");
@@ -41,6 +60,14 @@ function serveStatic(req, res) {
 
 const server = http.createServer(async (req, res) => {
   try {
+    applyCors(req, res);
+
+    if (req.method === "OPTIONS") {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
     if (serveStatic(req, res)) return;
 
     res.setHeader("Content-Type", "application/json; charset=utf-8");
