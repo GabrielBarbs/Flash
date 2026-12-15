@@ -1,0 +1,17 @@
+{
+  "name": "flash-dashboard-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API interna para integração com IXC e dashboards da Flash Barretos",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
+  }
+}
