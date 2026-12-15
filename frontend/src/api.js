@@ -1,11 +1,9 @@
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 async function request(path) {
-  if (!API_URL) {
-    throw new Error("VITE_API_URL não configurada");
-  }
+  const url = API_URL ? `${API_URL}${path}` : path;
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(url, {
     headers: {
       Accept: "application/json",
     },
