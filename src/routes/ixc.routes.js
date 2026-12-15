@@ -1,4 +1,8 @@
 const { requestIXC } = require("../services/ixc.service");
+const {
+  recordNetworkSnapshot,
+  getOfflineMetrics
+} = require("../services/networkMetrics.service");
 
 function send(res, status, body) {
   res.writeHead(status);
@@ -469,6 +473,17 @@ async function handleIXCRoutes(req, res) {
     return true;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/metricas/offs") {
+    try {
+      send(res, 200, await getOfflineMetrics());
+    } catch (error) {
+      console.error("Metricas offline:", error.message);
+      send(res, 500, { error: "Falha ao consultar métricas locais de indisponibilidade" });
+    }
+
+    return true;
+  }
+
   const match = url.pathname.match(/^\/api\/clientes\/(\d+)\/dashboard$/);
 
   if (req.method === "GET" && match) {
@@ -491,8 +506,19 @@ async function handleIXCRoutes(req, res) {
         obterOrdensServico(clienteId)
       ]);
 
+      const clienteView = clienteResumo(cliente);
+
+      recordNetworkSnapshot({
+        cliente: clienteView,
+        rede,
+        equipamentos,
+        ordensServico
+      }).catch((error) => {
+        console.error("Falha ao registrar snapshot de rede:", error.message);
+      });
+
       send(res, 200, {
-        cliente: clienteResumo(cliente),
+        cliente: clienteView,
         contratos,
         financeiro,
         rede,
