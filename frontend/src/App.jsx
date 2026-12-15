@@ -90,6 +90,44 @@ function classNames(...values) {
   return values.filter(Boolean).join(" ");
 }
 
+function getUptimeTone(value, online) {
+  if (!online) return "danger";
+
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds)) return "neutral";
+  if (seconds < 3600) return "danger";
+  if (seconds < 86400) return "warning";
+  return "success";
+}
+
+function getConnectionLabel(loginRede, principal) {
+  if (loginRede) return loginRede.online === "S" ? "Online" : "Offline";
+  return principal?.statusInternet || principal?.status || "—";
+}
+
+function translateStatus(value) {
+  const map = {
+    A: "Ativo",
+    I: "Inativo",
+    S: "Sim",
+    N: "Não"
+  };
+  return map[value] || value || "—";
+}
+
+function OperationalKpi({ icon: Icon, label, value, tone = "neutral", helper }) {
+  return (
+    <div className={classNames("operational-kpi", `tone-${tone}`)}>
+      <div className="operational-kpi__icon"><Icon size={17} /></div>
+      <div className="operational-kpi__body">
+        <span>{label}</span>
+        <strong>{value}</strong>
+        {helper && <small>{helper}</small>}
+      </div>
+    </div>
+  );
+}
+
 function InfoItem({ icon: Icon, label, value, wide = false }) {
   return (
     <div className={classNames("info-item", wide && "info-item--wide")}>
@@ -353,6 +391,22 @@ function Dashboard({ customerId, onBack }) {
   const principal = contratos[0] || null;
   const loginRede = rede?.principal || null;
   const onu = equipamentos?.principal || null;
+  const connectionLabel = getConnectionLabel(loginRede, principal);
+  const isOnline = loginRede ? loginRede.online === "S" : false;
+  const uptimeTone = getUptimeTone(loginRede?.tempoConectado, isOnline);
+  const signalRx = Number(onu?.sinalRx);
+  const signalTone = Number.isFinite(signalRx)
+    ? (signalRx >= -24 ? "success" : signalRx >= -27 ? "warning" : "danger")
+    : "neutral";
+
+  const operationalAlerts = [
+    !isOnline && loginRede ? { tone: "danger", text: "Cliente offline" } : null,
+    overdue.length > 0 ? { tone: "danger", text: `${overdue.length} título(s) vencido(s)` } : null,
+    isOnline ? { tone: "success", text: "Sessão PPPoE online" } : null,
+    Number.isFinite(signalRx) ? { tone: signalTone, text: `RX ${onu.sinalRx} dBm` } : null,
+    principal?.plano ? { tone: "neutral", text: principal.plano } : null
+  ].filter(Boolean);
+
   const address = [
     cliente.endereco?.logradouro,
     cliente.endereco?.numero,
@@ -398,6 +452,52 @@ function Dashboard({ customerId, onBack }) {
         </div>
       </section>
 
+      <section className="operational-strip">
+        <OperationalKpi
+          icon={Wifi}
+          label="Conexão"
+          value={connectionLabel}
+          tone={isOnline ? "success" : loginRede ? "danger" : "neutral"}
+          helper={loginRede?.login || "PPPoE"}
+        />
+        <OperationalKpi
+          icon={Activity}
+          label="Uptime"
+          value={formatDuration(loginRede?.tempoConectado)}
+          tone={uptimeTone}
+          helper={loginRede?.inicioSessao ? `desde ${loginRede.inicioSessao}` : undefined}
+        />
+        <OperationalKpi
+          icon={Gauge}
+          label="Plano"
+          value={principal?.plano || "—"}
+          tone="neutral"
+        />
+        <OperationalKpi
+          icon={Wifi}
+          label="Sinal RX"
+          value={onu?.sinalRx ? `${onu.sinalRx} dBm` : "—"}
+          tone={signalTone}
+          helper={onu?.dataSinal || undefined}
+        />
+        <OperationalKpi
+          icon={AlertCircle}
+          label="Financeiro"
+          value={overdue.length ? `${overdue.length} vencido(s)` : "Sem vencidos"}
+          tone={overdue.length ? "danger" : "success"}
+          helper={formatMoney(totalListed)}
+        />
+      </section>
+
+      <section className="operational-alerts">
+        {operationalAlerts.map((alert, index) => (
+          <span key={index} className={classNames("operational-alert", `tone-${alert.tone}`)}>
+            <span className="operational-alert__dot" />
+            {alert.text}
+          </span>
+        ))}
+      </section>
+
       <section className="dashboard-grid">
         <article className="panel personal-panel">
           <div className="panel-heading">
@@ -433,11 +533,7 @@ function Dashboard({ customerId, onBack }) {
                 <div className="network-orb"><Wifi size={28} /></div>
                 <div>
                   <span>Status da conexão</span>
-                  <strong>
-                    {loginRede
-                      ? (loginRede.online === "S" ? "Online" : "Offline")
-                      : (principal.statusInternet || principal.status || "—")}
-                  </strong>
+                  <strong>{connectionLabel}</strong>
                 </div>
               </div>
 
@@ -532,8 +628,8 @@ function Dashboard({ customerId, onBack }) {
                 {contratos.map((contract) => (
                   <tr key={contract.id}>
                     <td>#{contract.id}</td>
-                    <td>{contract.status || "—"}</td>
-                    <td>{contract.statusInternet || "—"}</td>
+                    <td>{translateStatus(contract.status)}</td>
+                    <td>{translateStatus(contract.statusInternet)}</td>
                     <td>{contract.plano || "—"}</td>
                     <td>{formatDate(contract.dataAtivacao)}</td>
                     <td>{formatDate(contract.dataRenovacao)}</td>
