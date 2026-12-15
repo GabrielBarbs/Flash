@@ -25,9 +25,24 @@ import {
 import { getCustomerDashboard, searchCustomers } from "./api";
 
 function parseMoney(value) {
-  const normalized = String(value || "0")
-    .replace(/\./g, "")
-    .replace(",", ".");
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  const raw = String(value ?? "0").trim();
+
+  if (!raw) return 0;
+
+  // IXC normalmente retorna decimal com ponto, ex.: "300.00".
+  // Também aceita formato brasileiro, ex.: "1.234,56".
+  let normalized = raw;
+
+  if (raw.includes(",") && raw.includes(".")) {
+    normalized = raw.replace(/\./g, "").replace(",", ".");
+  } else if (raw.includes(",")) {
+    normalized = raw.replace(",", ".");
+  }
+
   const number = Number(normalized);
   return Number.isFinite(number) ? number : 0;
 }
