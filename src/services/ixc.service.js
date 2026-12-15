@@ -1,7 +1,7 @@
 const https = require("https");
 const { ixc } = require("../config/env");
 
-function requestIXC(path, payload, operation = "listar") {
+function requestIXC(path, payload) {
   return new Promise((resolve, reject) => {
     const base = ixc.baseUrl.replace(/\/$/, "");
     const url = new URL(`${base}/${path.replace(/^\//, "")}`);
@@ -19,7 +19,7 @@ function requestIXC(path, payload, operation = "listar") {
         method: "GET",
         headers: {
           Authorization: `Basic ${auth}`,
-          ixcsoft: operation,
+          ixcsoft: "listar",
           "Content-Type": "application/json",
           "Content-Length": Buffer.byteLength(body)
         }
