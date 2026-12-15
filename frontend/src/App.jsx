@@ -24,9 +24,16 @@ import {
 } from "lucide-react";
 import { getCustomerDashboard, searchCustomers } from "./api";
 
+function parseMoney(value) {
+  const normalized = String(value || "0")
+    .replace(/\./g, "")
+    .replace(",", ".");
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number : 0;
+}
+
 function formatMoney(value) {
-  const number = Number(String(value || "0").replace(",", "."));
-  if (!Number.isFinite(number)) return "—";
+  const number = typeof value === "number" ? value : parseMoney(value);
 
   return number.toLocaleString("pt-BR", {
     style: "currency",
@@ -263,13 +270,28 @@ function Dashboard({ customerId, onBack }) {
   }, [titles]);
 
   const totalListed = useMemo(
-    () =>
-      titles.reduce((sum, title) => {
-        const value = Number(String(title.valor || "0").replace(",", "."));
-        return sum + (Number.isFinite(value) ? value : 0);
-      }, 0),
+    () => titles.reduce((sum, title) => sum + parseMoney(title.valor), 0),
     [titles]
   );
+
+  const overdueTotal = useMemo(
+    () => overdue.reduce((sum, title) => sum + parseMoney(title.valor), 0),
+    [overdue]
+  );
+
+  const nextDue = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    return titles
+      .filter((title) => {
+        if (!title.vencimento || title.pagamento) return false;
+        const [year, month, day] = title.vencimento.split("-").map(Number);
+        if (!year || !month || !day) return false;
+        return new Date(year, month - 1, day) >= today;
+      })
+      .sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0] || null;
+  }, [titles]);
 
   if (state.loading) {
     return (
@@ -382,6 +404,8 @@ function Dashboard({ customerId, onBack }) {
                 <Metric icon={Gauge} label="Plano" value={principal.plano || "—"} accent />
                 <Metric icon={FileText} label="Contrato" value={`#${principal.id}`} />
                 <Metric icon={CalendarDays} label="Ativação" value={formatDate(principal.dataAtivacao)} />
+                <Metric icon={CalendarDays} label="Renovação" value={formatDate(principal.dataRenovacao)} />
+                <Metric icon={CreditCard} label="Pago até" value={formatDate(principal.pagoAte)} />
                 <Metric icon={Activity} label="Uptime" value="Em breve" />
               </div>
 
@@ -408,9 +432,11 @@ function Dashboard({ customerId, onBack }) {
           </div>
 
           <div className="finance-metrics">
-            <Metric icon={CreditCard} label="Títulos listados" value={titles.length} />
-            <Metric icon={AlertCircle} label="Vencidos" value={overdue.length} accent={overdue.length > 0} />
-            <Metric icon={CircleDollarSign} label="Valor listado" value={formatMoney(totalListed)} />
+            <Metric icon={CircleDollarSign} label="Em aberto" value={formatMoney(totalListed)} />
+            <Metric icon={AlertCircle} label="Valor vencido" value={formatMoney(overdueTotal)} accent={overdue.length > 0} />
+            <Metric icon={CreditCard} label="Títulos vencidos" value={overdue.length} accent={overdue.length > 0} />
+            <Metric icon={CalendarDays} label="Próximo vencimento" value={nextDue ? formatDate(nextDue.vencimento) : "Nenhum"} />
+            <Metric icon={FileText} label="Títulos em aberto" value={titles.length} />
             <Metric icon={FileText} label="Contratos" value={contratos.length} />
           </div>
         </article>
@@ -435,6 +461,8 @@ function Dashboard({ customerId, onBack }) {
                   <th>Internet</th>
                   <th>Plano</th>
                   <th>Ativação</th>
+                  <th>Renovação</th>
+                  <th>Pago até</th>
                 </tr>
               </thead>
               <tbody>
@@ -445,6 +473,8 @@ function Dashboard({ customerId, onBack }) {
                     <td>{contract.statusInternet || "—"}</td>
                     <td>{contract.plano || "—"}</td>
                     <td>{formatDate(contract.dataAtivacao)}</td>
+                    <td>{formatDate(contract.dataRenovacao)}</td>
+                    <td>{formatDate(contract.pagoAte)}</td>
                   </tr>
                 ))}
               </tbody>
