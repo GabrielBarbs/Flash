@@ -285,6 +285,91 @@ async function obterOnus(contratos) {
   }
 }
 
+function comodatoResumo(item) {
+  return {
+    id: clean(item.id),
+    contratoId: clean(item.id_contrato),
+    produtoId: clean(item.id_produto),
+    patrimonioId: clean(item.id_patrimonio),
+    descricao: clean(item.descricao || item.produto || item.patrimonio),
+    mac: clean(item.mac),
+    numeroSerie: clean(item.numero_serie),
+    numeroPatrimonial: clean(item.numero_patrimonial),
+    data: clean(item.data),
+    quantidade: clean(item.qtde_saida || item.quantidade),
+    valorUnitario: clean(item.valor_unitario),
+    valorTotal: clean(item.valor_total),
+    status: clean(item.status_comodato),
+    tipoProduto: clean(item.tipo_produto),
+    tipo: clean(item.tipo)
+  };
+}
+
+async function obterComodatos(contratos) {
+  if (!contratos.length) {
+    return {
+      disponivel: true,
+      total: 0,
+      itens: []
+    };
+  }
+
+  try {
+    const respostas = await Promise.all(
+      contratos.map((contrato) =>
+        requestIXC("cliente_contrato_comodato", {
+          qtype: "movimento_produtos.id",
+          query: "1",
+          oper: ">=",
+          page: "1",
+          rp: "20",
+          sortname: "movimento_produtos.id",
+          sortorder: "desc",
+          grid_param: JSON.stringify([
+            { TB: "movimento_produtos.id_contrato", OP: "=", P: contrato.id },
+            { TB: "movimento_produtos.status_comodato", OP: "=", P: "E" }
+          ])
+        })
+      )
+    );
+
+    const vistos = new Set();
+    const itens = [];
+
+    for (const resposta of respostas) {
+      for (const registro of resposta.registros || []) {
+        const item = comodatoResumo(registro);
+        const chave = item.id || [
+          item.contratoId,
+          item.produtoId,
+          item.patrimonioId,
+          item.numeroSerie,
+          item.mac
+        ].join(":");
+
+        if (!vistos.has(chave)) {
+          vistos.add(chave);
+          itens.push(item);
+        }
+      }
+    }
+
+    return {
+      disponivel: true,
+      total: itens.length,
+      itens
+    };
+  } catch (error) {
+    console.error("IXC comodatos:", error.message);
+    return {
+      disponivel: false,
+      total: 0,
+      itens: [],
+      erro: "Consulta de comodatos indisponível"
+    };
+  }
+}
+
 
 async function handleIXCRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
@@ -342,10 +427,11 @@ async function handleIXCRoutes(req, res) {
       }
 
       const contratos = await obterContratos(clienteId);
-      const [financeiro, rede, equipamentos] = await Promise.all([
+      const [financeiro, rede, equipamentos, comodatos] = await Promise.all([
         obterFinanceiro(contratos),
         obterRede(clienteId),
-        obterOnus(contratos)
+        obterOnus(contratos),
+        obterComodatos(contratos)
       ]);
 
       send(res, 200, {
@@ -353,7 +439,8 @@ async function handleIXCRoutes(req, res) {
         contratos,
         financeiro,
         rede,
-        equipamentos
+        equipamentos,
+        comodatos
       });
     } catch (error) {
       console.error("IXC dashboard cliente:", error.message);
