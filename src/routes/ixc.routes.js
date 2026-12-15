@@ -202,6 +202,90 @@ async function obterFinanceiro(contratos) {
   return resultados;
 }
 
+function onuResumo(onu) {
+  return {
+    id: clean(onu.id),
+    nome: clean(onu.nome),
+    contratoId: clean(onu.id_contrato),
+    loginId: clean(onu.id_login),
+    oltId: clean(onu.id_transmissor),
+    caixaFtthId: clean(onu.id_caixa_ftth),
+    portaFtth: clean(onu.porta_ftth),
+    mac: clean(onu.mac),
+    ponId: clean(onu.ponid),
+    numero: clean(onu.onu_numero),
+    tipo: clean(onu.onu_tipo),
+    sinalRx: clean(onu.sinal_rx),
+    sinalTx: clean(onu.sinal_tx),
+    temperatura: clean(onu.temperatura),
+    dataSinal: clean(onu.data_sinal),
+    causaUltimaQueda: clean(onu.causa_ultima_queda),
+    distancia: clean(onu.distancia_onu)
+  };
+}
+
+async function obterOnus(contratos) {
+  if (!contratos.length) {
+    return {
+      disponivel: true,
+      total: 0,
+      principal: null,
+      onus: []
+    };
+  }
+
+  try {
+    const respostas = await Promise.all(
+      contratos.map((contrato) =>
+        requestIXC("radpop_radio_cliente_fibra", {
+          page: "1",
+          rp: "10",
+          sortname: "radpop_radio_cliente_fibra.id",
+          sortorder: "desc",
+          grid_param: JSON.stringify([
+            { TB: "radpop_radio_cliente_fibra.id_contrato", OP: "=", P: contrato.id }
+          ])
+        })
+      )
+    );
+
+    const vistos = new Set();
+    const onus = [];
+
+    for (const resposta of respostas) {
+      for (const registro of resposta.registros || []) {
+        const onu = onuResumo(registro);
+        if (!vistos.has(onu.id)) {
+          vistos.add(onu.id);
+          onus.push(onu);
+        }
+      }
+    }
+
+    const principal =
+      onus.find((onu) => onu.sinalRx || onu.dataSinal) ||
+      onus[0] ||
+      null;
+
+    return {
+      disponivel: true,
+      total: onus.length,
+      principal,
+      onus
+    };
+  } catch (error) {
+    console.error("IXC ONU fibra:", error.message);
+    return {
+      disponivel: false,
+      total: 0,
+      principal: null,
+      onus: [],
+      erro: "Consulta de ONU indisponível"
+    };
+  }
+}
+
+
 async function handleIXCRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
 
@@ -258,16 +342,18 @@ async function handleIXCRoutes(req, res) {
       }
 
       const contratos = await obterContratos(clienteId);
-      const [financeiro, rede] = await Promise.all([
+      const [financeiro, rede, equipamentos] = await Promise.all([
         obterFinanceiro(contratos),
-        obterRede(clienteId)
+        obterRede(clienteId),
+        obterOnus(contratos)
       ]);
 
       send(res, 200, {
         cliente: clienteResumo(cliente),
         contratos,
         financeiro,
-        rede
+        rede,
+        equipamentos
       });
     } catch (error) {
       console.error("IXC dashboard cliente:", error.message);
