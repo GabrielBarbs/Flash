@@ -22,7 +22,7 @@ import {
   Wrench,
   Boxes,
 } from "lucide-react";
-import { getCustomerDashboard, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineMetrics, searchCustomers } from "./api";
 
 function parseMoney(value) {
   if (typeof value === "number") {
@@ -186,13 +186,13 @@ function StatusBadge({ active, children }) {
   );
 }
 
-function Sidebar() {
+function Sidebar({ activeModule = "clientes", onModuleChange }) {
   const items = [
-    { label: "Clientes", icon: Users, active: true },
-    { label: "Financeiro", icon: CircleDollarSign },
-    { label: "Rede", icon: Network },
-    { label: "Chamados", icon: Wrench },
-    { label: "Equipamentos", icon: Boxes },
+    { key: "clientes", label: "Clientes", icon: Users, enabled: true },
+    { key: "financeiro", label: "Financeiro", icon: CircleDollarSign, enabled: false },
+    { key: "rede", label: "Rede", icon: Network, enabled: true },
+    { key: "chamados", label: "Chamados", icon: Wrench, enabled: false },
+    { key: "equipamentos", label: "Equipamentos", icon: Boxes, enabled: false },
   ];
 
   return (
@@ -206,16 +206,17 @@ function Sidebar() {
       </div>
 
       <nav className="sidebar-nav">
-        {items.map(({ label, icon: Icon, active }) => (
+        {items.map(({ key, label, icon: Icon, enabled }) => (
           <button
-            key={label}
-            className={classNames("sidebar-item", active && "is-active")}
+            key={key}
+            className={classNames("sidebar-item", activeModule === key && "is-active")}
             type="button"
-            disabled={!active}
+            disabled={!enabled}
+            onClick={() => enabled && onModuleChange?.(key)}
           >
             <Icon size={16} />
             <span>{label}</span>
-            {!active && <small>em breve</small>}
+            {!enabled && <small>em breve</small>}
           </button>
         ))}
       </nav>
@@ -228,7 +229,7 @@ function Sidebar() {
   );
 }
 
-function SearchScreen({ onSelect }) {
+function SearchScreen({ onSelect, hideSidebar = false }) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState({ loading: false, error: "", results: [], total: 0 });
 
@@ -264,9 +265,7 @@ function SearchScreen({ onSelect }) {
     return () => clearTimeout(timer);
   }, [query]);
 
-  return (
-    <div className="app-layout">
-      <Sidebar />
+  const content = (
       <main className="search-page">
       <section className="hero">
         <div className="brand-mark">F</div>
@@ -323,6 +322,14 @@ function SearchScreen({ onSelect }) {
       </section>
 
       </main>
+  );
+
+  if (hideSidebar) return content;
+
+  return (
+    <div className="app-layout">
+      <Sidebar activeModule="clientes" />
+      {content}
     </div>
   );
 }
@@ -333,6 +340,130 @@ function Metric({ label, value, icon: Icon, accent = false }) {
       <div className="metric-icon"><Icon size={18} /></div>
       <span>{label}</span>
       <strong>{value}</strong>
+    </div>
+  );
+}
+
+function OfflineMetricsPage({ onBackToClients }) {
+  const [state, setState] = useState({ loading: true, error: "", data: null });
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const data = await getOfflineMetrics();
+        if (active) setState({ loading: false, error: "", data });
+      } catch (error) {
+        if (active) setState({ loading: false, error: error.message, data: null });
+      }
+    }
+
+    load();
+    return () => { active = false; };
+  }, []);
+
+  if (state.loading) {
+    return (
+      <div className="app-layout">
+        <Sidebar activeModule="rede" />
+        <div className="center-state">
+          <div className="loader" />
+          <strong>Carregando métricas de indisponibilidade...</strong>
+        </div>
+      </div>
+    );
+  }
+
+  const resumo = state.data?.resumo || {};
+  const offlineAgora = state.data?.offlineAgora || [];
+
+  return (
+    <div className="app-layout">
+      <Sidebar activeModule="rede" onModuleChange={(module) => module === "clientes" && onBackToClients()} />
+      <main className="dashboard-page">
+        <header className="dashboard-topbar">
+          <button className="back-button" onClick={onBackToClients}>
+            <ArrowLeft size={17} />
+            Clientes
+          </button>
+          <div className="brand-inline">
+            <div className="brand-mark brand-mark--small">F</div>
+            <span>Métricas de indisponibilidade</span>
+          </div>
+          <div className="secure-label">
+            <ShieldCheck size={16} />
+            Dados locais
+          </div>
+        </header>
+
+        <section className="customer-header">
+          <div>
+            <p className="eyebrow">Rede</p>
+            <h1>Indisponibilidades observadas</h1>
+            <div className="customer-tags">
+              <span className="id-chip">Base local de snapshots</span>
+            </div>
+          </div>
+          <div className="header-summary">
+            <span>Observação</span>
+            <strong>Sem varredura extra no IXC</strong>
+          </div>
+        </section>
+
+        {state.error ? (
+          <div className="error-banner"><AlertCircle size={18} />{state.error}</div>
+        ) : (
+          <>
+            <section className="operational-strip">
+              <OperationalKpi icon={Users} label="Observados" value={resumo.observados || 0} />
+              <OperationalKpi icon={Wifi} label="Online" value={resumo.online || 0} tone="success" />
+              <OperationalKpi icon={AlertCircle} label="Offline" value={resumo.offline || 0} tone={(resumo.offline || 0) ? "danger" : "success"} />
+              <OperationalKpi icon={Wrench} label="Offline com OS" value={resumo.offline_com_os || 0} tone={(resumo.offline_com_os || 0) ? "warning" : "neutral"} />
+            </section>
+
+            <article className="panel table-panel">
+              <div className="panel-heading">
+                <div>
+                  <span className="panel-kicker">Agora</span>
+                  <h2>Clientes offline observados</h2>
+                </div>
+                <span className="counter">{offlineAgora.length}</span>
+              </div>
+
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Cliente</th>
+                      <th>Login</th>
+                      <th>Desde</th>
+                      <th>Motivo</th>
+                      <th>OS</th>
+                      <th>Última observação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {offlineAgora.map((item) => (
+                      <tr key={item.cliente_id}>
+                        <td>{item.cliente_nome || `#${item.cliente_id}`}</td>
+                        <td>{item.login || "—"}</td>
+                        <td>{item.fim_sessao ? formatOfflineDuration(item.fim_sessao) : "Não identificado"}</td>
+                        <td>{truncateText(item.motivo, 80)}</td>
+                        <td>{item.os_aberta_id ? `#${item.os_aberta_id}` : "—"}</td>
+                        <td>{item.ultima_observacao || "—"}</td>
+                      </tr>
+                    ))}
+                    {!offlineAgora.length && (
+                      <tr><td colSpan="6">Nenhum cliente offline observado até agora.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </>
+        )}
+      </main>
     </div>
   );
 }
@@ -482,7 +613,7 @@ function Dashboard({ customerId, onBack }) {
 
   return (
     <div className="app-layout">
-      <Sidebar />
+      <Sidebar activeModule="clientes" />
       <main className="dashboard-page">
       <header className="dashboard-topbar">
         <button className="back-button" onClick={onBack}>
@@ -879,9 +1010,19 @@ function Dashboard({ customerId, onBack }) {
 
 export default function App() {
   const [customerId, setCustomerId] = useState(null);
+  const [module, setModule] = useState("clientes");
+
+  if (module === "rede") {
+    return <OfflineMetricsPage onBackToClients={() => setModule("clientes")} />;
+  }
 
   if (!customerId) {
-    return <SearchScreen onSelect={setCustomerId} />;
+    return (
+      <div className="app-layout">
+        <Sidebar activeModule="clientes" onModuleChange={setModule} />
+        <SearchScreen onSelect={setCustomerId} hideSidebar />
+      </div>
+    );
   }
 
   return <Dashboard customerId={customerId} onBack={() => setCustomerId(null)} />;
