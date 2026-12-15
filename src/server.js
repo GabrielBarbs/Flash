@@ -1,14 +1,50 @@
 const http = require("http");
+const fs = require("fs");
+const path = require("path");
 const { validateEnv, port } = require("./config/env");
 const { handleHealthRoutes } = require("./routes/health.routes");
 const { handleIXCRoutes } = require("./routes/ixc.routes");
 
 validateEnv();
 
-const server = http.createServer(async (req, res) => {
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
+const publicDir = path.join(__dirname, "..", "public");
+
+function serveStatic(req, res) {
+  const url = new URL(req.url, "http://localhost");
+  const files = {
+    "/": ["index.html", "text/html; charset=utf-8"],
+    "/index.html": ["index.html", "text/html; charset=utf-8"],
+    "/styles.css": ["styles.css", "text/css; charset=utf-8"],
+    "/app.js": ["app.js", "application/javascript; charset=utf-8"]
+  };
+
+  const target = files[url.pathname];
+  if (!target) return false;
+
+  const [fileName, contentType] = target;
+  const filePath = path.join(publicDir, fileName);
 
   try {
+    const content = fs.readFileSync(filePath);
+    res.writeHead(200, {
+      "Content-Type": contentType,
+      "Cache-Control": "no-store"
+    });
+    res.end(content);
+  } catch {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Arquivo não encontrado");
+  }
+
+  return true;
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    if (serveStatic(req, res)) return;
+
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+
     if (await handleHealthRoutes(req, res)) return;
     if (await handleIXCRoutes(req, res)) return;
 
@@ -18,7 +54,7 @@ const server = http.createServer(async (req, res) => {
     console.error("Unhandled request error:", error);
 
     if (!res.headersSent) {
-      res.writeHead(500);
+      res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
     }
 
     res.end(JSON.stringify({ error: "Internal server error" }));
@@ -26,5 +62,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, "0.0.0.0", () => {
-  console.log(`Flash Dashboard API rodando na porta ${port}`);
+  console.log(`Flash Dashboard rodando na porta ${port}`);
 });
