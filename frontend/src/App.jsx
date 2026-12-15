@@ -66,6 +66,26 @@ function formatDate(value) {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+function formatDuration(value) {
+  const totalSeconds = Number(value);
+
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
+    return value || "—";
+  }
+
+  const seconds = Math.floor(totalSeconds);
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+
+  const parts = [];
+  if (days) parts.push(`${days}d`);
+  if (hours || days) parts.push(`${hours}h`);
+  parts.push(`${minutes}min`);
+
+  return parts.join(" ");
+}
+
 function classNames(...values) {
   return values.filter(Boolean).join(" ");
 }
@@ -329,9 +349,10 @@ function Dashboard({ customerId, onBack }) {
     );
   }
 
-  const { cliente, contratos = [], rede } = state.data;
+  const { cliente, contratos = [], rede, equipamentos } = state.data;
   const principal = contratos[0] || null;
   const loginRede = rede?.principal || null;
+  const onu = equipamentos?.principal || null;
   const address = [
     cliente.endereco?.logradouro,
     cliente.endereco?.numero,
@@ -425,12 +446,20 @@ function Dashboard({ customerId, onBack }) {
                 <Metric icon={FileText} label="Contrato" value={`#${principal.id}`} />
                 <Metric icon={Wifi} label="Login PPPoE" value={loginRede?.login || "—"} />
                 <Metric icon={Network} label="IP atual" value={loginRede?.ip || "—"} />
-                <Metric icon={HardDrive} label="MAC" value={loginRede?.mac || "—"} />
-                <Metric icon={Activity} label="Uptime" value={loginRede?.tempoConectado || "—"} />
+                <Metric icon={HardDrive} label="MAC" value={loginRede?.mac || onu?.mac || "—"} />
+                <Metric icon={Activity} label="Uptime" value={formatDuration(loginRede?.tempoConectado)} />
                 <Metric icon={Network} label="Concentrador" value={loginRede?.concentrador || loginRede?.concentradorId || "—"} />
                 <Metric icon={CalendarDays} label="Início da sessão" value={loginRede?.inicioSessao || "—"} />
                 <Metric icon={CalendarDays} label="Fim da sessão" value={loginRede?.fimSessao || "—"} />
                 <Metric icon={CreditCard} label="Pago até" value={formatDate(principal.pagoAte)} />
+                <Metric icon={Wifi} label="Sinal RX" value={onu?.sinalRx ? `${onu.sinalRx} dBm` : "—"} />
+                <Metric icon={Wifi} label="Sinal TX" value={onu?.sinalTx ? `${onu.sinalTx} dBm` : "—"} />
+                <Metric icon={Gauge} label="Temperatura ONU" value={onu?.temperatura ? `${onu.temperatura} °C` : "—"} />
+                <Metric icon={Network} label="PON" value={onu?.ponId || "—"} />
+                <Metric icon={HardDrive} label="ONU" value={onu?.tipo || onu?.numero || onu?.nome || "—"} />
+                <Metric icon={CalendarDays} label="Leitura do sinal" value={onu?.dataSinal || "—"} />
+                <Metric icon={AlertCircle} label="Última queda" value={onu?.causaUltimaQueda || "—"} />
+                <Metric icon={Network} label="Distância ONU" value={onu?.distancia || "—"} />
               </div>
 
               {!rede?.disponivel && (
@@ -438,6 +467,15 @@ function Dashboard({ customerId, onBack }) {
                   <div><HardDrive size={18} /></div>
                   <p>
                     A consulta de PPPoE/Radius não está disponível para este usuário da API do IXC.
+                  </p>
+                </div>
+              )}
+
+              {!equipamentos?.disponivel && (
+                <div className="network-placeholder">
+                  <div><HardDrive size={18} /></div>
+                  <p>
+                    A consulta de ONU/sinal óptico não está disponível para este usuário da API do IXC.
                   </p>
                 </div>
               )}
