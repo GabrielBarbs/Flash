@@ -86,6 +86,27 @@ function formatDuration(value) {
   return parts.join(" ");
 }
 
+function parseIXCDateTime(value) {
+  if (!value) return null;
+  const normalized = String(value).replace(" ", "T");
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatOfflineDuration(lastDisconnect) {
+  const start = parseIXCDateTime(lastDisconnect);
+  if (!start) return "Tempo indisponível";
+
+  const seconds = Math.max(0, Math.floor((Date.now() - start.getTime()) / 1000));
+  return formatDuration(seconds);
+}
+
+function truncateText(value, max = 180) {
+  const text = String(value || "").trim();
+  if (!text) return "Sem descrição";
+  return text.length > max ? `${text.slice(0, max).trim()}…` : text;
+}
+
 function classNames(...values) {
   return values.filter(Boolean).join(" ");
 }
@@ -424,7 +445,7 @@ function Dashboard({ customerId, onBack }) {
     );
   }
 
-  const { cliente, contratos = [], rede, equipamentos, comodatos } = state.data;
+  const { cliente, contratos = [], rede, equipamentos, comodatos, ordensServico } = state.data;
   const principal = contratos[0] || null;
   const loginRede = rede?.principal || null;
   const onu = equipamentos?.principal || null;
@@ -443,6 +464,13 @@ function Dashboard({ customerId, onBack }) {
     Number.isFinite(signalRx) ? { tone: signalTone, text: `RX ${onu.sinalRx} dBm` } : null,
     principal?.plano ? { tone: "neutral", text: principal.plano } : null
   ].filter(Boolean);
+
+  const osAberta = ordensServico?.principalAberta || null;
+  const tempoOffline = !isOnline ? formatOfflineDuration(loginRede?.fimSessao) : null;
+  const motivoOffline =
+    onu?.causaUltimaQueda ||
+    osAberta?.mensagem ||
+    "Motivo ainda não identificado";
 
   const address = [
     cliente.endereco?.logradouro,
@@ -499,10 +527,14 @@ function Dashboard({ customerId, onBack }) {
         />
         <OperationalKpi
           icon={Activity}
-          label="Uptime"
-          value={formatDuration(loginRede?.tempoConectado)}
-          tone={uptimeTone}
-          helper={loginRede?.inicioSessao ? `desde ${loginRede.inicioSessao}` : undefined}
+          label={isOnline ? "Uptime" : "Tempo offline"}
+          value={isOnline ? formatDuration(loginRede?.tempoConectado) : tempoOffline}
+          tone={isOnline ? uptimeTone : "danger"}
+          helper={
+            isOnline
+              ? (loginRede?.inicioSessao ? `desde ${loginRede.inicioSessao}` : undefined)
+              : (loginRede?.fimSessao ? `desde ${loginRede.fimSessao}` : "última desconexão indisponível")
+          }
         />
         <OperationalKpi
           icon={Gauge}
@@ -551,6 +583,56 @@ function Dashboard({ customerId, onBack }) {
           {Number.isFinite(signalRx) ? ` • RX ${onu.sinalRx} dBm` : ""}
         </small>
       </section>
+
+      {!isOnline && loginRede && (
+        <section className="offline-diagnostic-panel">
+          <div className="offline-diagnostic-panel__header">
+            <div>
+              <span className="panel-kicker">Diagnóstico de indisponibilidade</span>
+              <h2>Cliente offline</h2>
+            </div>
+            <AlertCircle size={20} />
+          </div>
+
+          <div className="offline-diagnostic-grid">
+            <div className="offline-diagnostic-card danger">
+              <span>Tempo offline</span>
+              <strong>{tempoOffline}</strong>
+              <small>{loginRede?.fimSessao ? `Última desconexão: ${loginRede.fimSessao}` : "Sem horário de desconexão"}</small>
+            </div>
+
+            <div className="offline-diagnostic-card">
+              <span>Motivo provável</span>
+              <strong>{truncateText(motivoOffline, 90)}</strong>
+              <small>{onu?.causaUltimaQueda ? "Origem: ONU" : osAberta ? "Origem: ordem de serviço" : "Sem causa técnica registrada"}</small>
+            </div>
+
+            <div className={classNames("offline-diagnostic-card", osAberta ? "warning" : "success")}>
+              <span>Ordem de serviço</span>
+              <strong>{osAberta ? `OS #${osAberta.id}` : "Nenhuma OS aberta"}</strong>
+              <small>
+                {osAberta
+                  ? [osAberta.protocolo && `Protocolo ${osAberta.protocolo}`, osAberta.prioridade && `Prioridade ${osAberta.prioridade}`].filter(Boolean).join(" • ") || "OS aberta"
+                  : "Sem atendimento aberto no momento"}
+              </small>
+            </div>
+          </div>
+
+          {osAberta?.mensagem && (
+            <div className="offline-os-summary">
+              <div>
+                <span>Descrição da OS</span>
+                <strong>{truncateText(osAberta.mensagem, 260)}</strong>
+              </div>
+              <div className="offline-os-meta">
+                <span>{osAberta.dataAbertura || "Data indisponível"}</span>
+                {osAberta.setor && <span>{osAberta.setor}</span>}
+                {osAberta.dataAgenda && <span>Agenda: {osAberta.dataAgenda}</span>}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="dashboard-grid">
         <article className="panel personal-panel">
