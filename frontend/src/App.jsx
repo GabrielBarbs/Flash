@@ -300,6 +300,51 @@ function SearchScreen({ onSelect }) {
           </div>
         )}
       </section>
+
+      <section className="equipment-section">
+        <article className="panel table-panel">
+          <div className="panel-heading">
+            <div>
+              <span className="panel-kicker">Equipamentos</span>
+              <h2>Equipamentos em comodato</h2>
+            </div>
+            <span className="counter">{comodatos?.total || 0}</span>
+          </div>
+
+          {comodatos?.disponivel === false ? (
+            <div className="empty-panel">Consulta de comodatos indisponível para este usuário do IXC.</div>
+          ) : (comodatos?.itens || []).length ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Contrato</th>
+                    <th>Descrição</th>
+                    <th>MAC</th>
+                    <th>Série</th>
+                    <th>Patrimônio</th>
+                    <th>Data</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {comodatos.itens.map((item, index) => (
+                    <tr key={item.id || `${item.contratoId}-${index}`}>
+                      <td>#{item.contratoId || "—"}</td>
+                      <td>{item.descricao || "—"}</td>
+                      <td>{item.mac || "—"}</td>
+                      <td>{item.numeroSerie || "—"}</td>
+                      <td>{item.numeroPatrimonial || "—"}</td>
+                      <td>{formatDate(item.data)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="empty-panel">Nenhum equipamento em comodato encontrado.</div>
+          )}
+        </article>
+      </section>
       </main>
     </div>
   );
@@ -423,7 +468,7 @@ function Dashboard({ customerId, onBack }) {
     );
   }
 
-  const { cliente, contratos = [], rede, equipamentos } = state.data;
+  const { cliente, contratos = [], rede, equipamentos, comodatos } = state.data;
   const principal = contratos[0] || null;
   const loginRede = rede?.principal || null;
   const onu = equipamentos?.principal || null;
