@@ -67,13 +67,13 @@ function formatDate(value) {
 }
 
 function formatDuration(value) {
-  const totalSeconds = Number(value);
+  const numericValue = Number(value);
 
-  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) {
+  if (!Number.isFinite(numericValue)) {
     return value || "—";
   }
 
-  const seconds = Math.floor(totalSeconds);
+  const seconds = Math.max(0, Math.floor(numericValue));
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);

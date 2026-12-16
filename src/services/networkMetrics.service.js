@@ -5,6 +5,8 @@ const {
   resolveConcentradorLabel
 } = require("./popDirectory.service");
 
+let invalidDurationRepairDone = false;
+
 async function withDb(fn) {
   const client = new Client(db);
   try {
@@ -79,6 +81,15 @@ async function ensureTables(client) {
     CREATE INDEX IF NOT EXISTS idx_offline_eventos_inicio
       ON cliente_offline_eventos (inicio_offline DESC)
   `);
+
+  if (!invalidDurationRepairDone) {
+    await client.query(`
+      DELETE FROM cliente_offline_eventos
+      WHERE fim_offline IS NOT NULL
+        AND fim_offline < inicio_offline
+    `);
+    invalidDurationRepairDone = true;
+  }
 }
 
 function parseDate(value) {
@@ -286,7 +297,7 @@ async function syncCurrentOffline(logins, recuperacoes = {}) {
     );
 
     const abertos = await client.query(`
-      SELECT id, login_id, cliente_id
+      SELECT id, login_id, cliente_id, inicio_offline
       FROM cliente_offline_eventos
       WHERE fim_offline IS NULL
     `);
@@ -345,21 +356,37 @@ async function syncCurrentOffline(logins, recuperacoes = {}) {
 
     for (const aberto of abertos.rows) {
       const loginId = String(aberto.login_id || "");
-      if (loginId && !idsAtuais.has(loginId)) {
-        const recuperacao = recuperacoes[loginId] || null;
-        const fimReal = parseDate(recuperacao?.inicioSessao) || agora;
-        const estimado = !parseDate(recuperacao?.inicioSessao);
+      if (!loginId || idsAtuais.has(loginId)) continue;
 
+      const recuperacao = recuperacoes[loginId] || null;
+      const inicioEvento = parseDate(aberto.inicio_offline);
+      const inicioSessao = parseDate(recuperacao?.inicioSessao);
+
+      if (inicioEvento && inicioSessao && inicioSessao <= inicioEvento) {
         await client.query(
-          `
-          UPDATE cliente_offline_eventos
-          SET fim_offline = $2,
-              fim_estimado = $3
-          WHERE id = $1
-          `,
-          [aberto.id, fimReal, estimado]
+          "DELETE FROM cliente_offline_eventos WHERE id = $1",
+          [aberto.id]
         );
+        continue;
       }
+
+      let fimReal = inicioSessao || agora;
+      let estimado = !inicioSessao;
+
+      if (inicioEvento && fimReal <= inicioEvento) {
+        fimReal = inicioEvento;
+        estimado = true;
+      }
+
+      await client.query(
+        `
+        UPDATE cliente_offline_eventos
+        SET fim_offline = $2,
+            fim_estimado = $3
+        WHERE id = $1
+        `,
+        [aberto.id, fimReal, estimado]
+      );
     }
 
     return {
@@ -386,7 +413,7 @@ async function getOfflineHistory() {
             AND fim_offline IS NOT NULL
             AND EXTRACT(EPOCH FROM (fim_offline - inicio_offline)) < 60
         )::int AS quedas_curtas,
-        COALESCE(AVG(EXTRACT(EPOCH FROM (fim_offline - inicio_offline)))
+        COALESCE(AVG(GREATEST(0, EXTRACT(EPOCH FROM (fim_offline - inicio_offline))))
           FILTER (WHERE fim_offline IS NOT NULL), 0)::bigint AS duracao_media_seg
       FROM cliente_offline_eventos
     `);
@@ -411,11 +438,7 @@ async function getOfflineHistory() {
         motivo,
         os_aberta_id,
         os_mensagem,
-        CASE
-          WHEN fim_offline IS NOT NULL
-          THEN EXTRACT(EPOCH FROM (fim_offline - inicio_offline))::bigint
-          ELSE EXTRACT(EPOCH FROM (NOW() - inicio_offline))::bigint
-        END AS duracao_seg
+        GREATEST(0, EXTRACT(EPOCH FROM (COALESCE(fim_offline, NOW()) - inicio_offline)))::bigint AS duracao_seg
       FROM cliente_offline_eventos
       ORDER BY inicio_offline DESC
       LIMIT 5000
