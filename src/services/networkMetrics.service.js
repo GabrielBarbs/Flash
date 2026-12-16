@@ -1,7 +1,8 @@
 const { Client } = require("pg");
 const { db } = require("../config/env");
 const {
-  resolveConcentradorForLogin
+  resolveConcentradorForLogin,
+  resolveConcentradoresForItems
 } = require("./popDirectory.service");
 const { formatCustomerAddress } = require("../utils/address");
 
@@ -450,12 +451,11 @@ async function getOfflineHistory() {
       LIMIT 5000
     `);
 
-    await Promise.all(eventos.rows.map(async (evento) => {
-      evento.concentrador = await resolveConcentradorForLogin(
-        evento.concentrador,
-        evento.login_id
-      );
-    }));
+    await resolveConcentradoresForItems(eventos.rows, {
+      valueKey: "concentrador",
+      loginKey: "login_id",
+      concurrency: 5
+    });
 
     return {
       resumo: resumo.rows[0],
