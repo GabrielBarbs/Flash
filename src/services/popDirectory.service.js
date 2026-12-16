@@ -183,7 +183,8 @@ function resolveConcentradorLabel(value, directory, loginId) {
 module.exports = {
   getPopDirectory,
   resolveConcentradorLabel,
-  resolveConcentradorForLogin
+  resolveConcentradorForLogin,
+  resolveConcentradoresForItems
 };
 
 
@@ -245,4 +246,51 @@ async function resolveConcentradorForLogin(value, loginId) {
   });
 
   return popName || resolved || raw;
+}
+
+
+async function resolveConcentradoresForItems(
+  items,
+  { valueKey = "concentrador", loginKey = "loginId", concurrency = 5 } = {}
+) {
+  const list = Array.isArray(items) ? items : [];
+  const unique = new Map();
+
+  for (const item of list) {
+    const loginId = clean(item?.[loginKey]);
+    if (!loginId || unique.has(loginId)) continue;
+    unique.set(loginId, clean(item?.[valueKey]));
+  }
+
+  const entries = [...unique.entries()];
+  const resolvedByLogin = new Map();
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < entries.length) {
+      const index = cursor;
+      cursor += 1;
+      const [loginId, value] = entries[index];
+      const resolved = await resolveConcentradorForLogin(value, loginId);
+      resolvedByLogin.set(loginId, resolved);
+    }
+  }
+
+  const workerCount = Math.min(
+    Math.max(1, Number(concurrency) || 5),
+    entries.length || 1
+  );
+
+  await Promise.all(
+    Array.from({ length: workerCount }, () => worker())
+  );
+
+  for (const item of list) {
+    const loginId = clean(item?.[loginKey]);
+    if (!loginId) continue;
+    const resolved = resolvedByLogin.get(loginId);
+    if (resolved) item[valueKey] = resolved;
+  }
+
+  return list;
 }
