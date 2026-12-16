@@ -585,9 +585,12 @@ async function handleIXCRoutes(req, res) {
   if (req.method === "GET" && url.pathname === "/api/ixc/radacct/amostra") {
     try {
       const response = await requestIXC("radacct", {
+        qtype: "radacct.radacctid",
+        query: "1",
+        oper: ">=",
         page: "1",
         rp: "1",
-        sortname: "radacct.id",
+        sortname: "radacct.radacctid",
         sortorder: "desc"
       });
 
