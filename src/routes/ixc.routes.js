@@ -669,9 +669,52 @@ async function handleIXCRoutes(req, res) {
       popError = error.message;
     }
 
+    let nas10 = null;
+    let radios = null;
+    let radioCliente = null;
+    let extraError = null;
+
+    try {
+      nas10 = await requestIXC("nas", {
+        qtype: "nas.id",
+        query: "10",
+        oper: "=",
+        page: "1",
+        rp: "5",
+        sortname: "nas.id",
+        sortorder: "asc"
+      });
+
+      radios = await requestIXC("radpop_radio", {
+        qtype: "radpop_radio.id",
+        query: "1",
+        oper: ">=",
+        page: "1",
+        rp: "2000",
+        sortname: "radpop_radio.id",
+        sortorder: "asc"
+      });
+
+      radioCliente = await requestIXC("radpop_radio_cliente", {
+        qtype: "radpop_radio_cliente.id",
+        query: "1",
+        oper: ">=",
+        page: "1",
+        rp: "20",
+        sortname: "radpop_radio_cliente.id",
+        sortorder: "asc",
+        grid_param: JSON.stringify([
+          { TB: "radpop_radio_cliente.id_radusuarios", OP: "=", P: "276" }
+        ])
+      });
+    } catch (error) {
+      extraError = error.message;
+    }
+
     send(res, 200, {
       nasError,
       popError,
+      extraError,
       nasTotal: nas ? Number(nas.total || 0) : 0,
       popTotal: pops ? Number(pops.total || 0) : 0,
       nas: (nas?.registros || []).map((row) => ({
@@ -681,12 +724,30 @@ async function handleIXCRoutes(req, res) {
         nasname: row.nasname,
         description: row.description
       })),
-      pops: (pops?.registros || []).map((row) => ({
+      nas10: (nas10?.registros || []).map((row) => ({
         id: row.id,
-        pop: row.pop,
-        nome: row.nome,
-        descricao: row.descricao
-      }))
+        id_radpop: row.id_radpop,
+        shortname: row.shortname,
+        nasname: row.nasname,
+        description: row.description
+      })),
+      radios: (radios?.registros || []).map((row) => ({
+        id: row.id,
+        id_pop: row.id_pop,
+        descricao: row.descricao,
+        ip: row.ip,
+        ativo: row.ativo
+      })),
+      radioCliente: (radioCliente?.registros || []).map((row) => ({
+        id: row.id,
+        id_radusuarios: row.id_radusuarios,
+        id_pop_radio: row.id_pop_radio,
+        id_pop: row.id_pop,
+        name: row.name,
+        mac: row.mac,
+        interface: row.interface
+      })),
+      pops: (pops?.registros || []).map((row) => ({ id: row.id, pop: row.pop }))
     });
 
     return true;
