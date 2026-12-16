@@ -345,7 +345,7 @@ function Metric({ label, value, icon: Icon, accent = false }) {
   );
 }
 
-function OfflineCustomersPage({ onBackToClients, onSelect }) {
+function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
   const [period, setPeriod] = useState("all");
   const [sort, setSort] = useState({ key: null, direction: "asc" });
@@ -440,7 +440,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect }) {
   if (state.loading) {
     return (
       <div className="app-layout">
-        <Sidebar activeModule="rede" onModuleChange={(module) => module === "clientes" && onBackToClients()} />
+        <Sidebar activeModule="rede" onModuleChange={(module) => module === "clientes" ? onBackToClients() : onNavigate?.(module)} />
         <div className="center-state">
           <div className="loader" />
           <strong>Consultando clientes offline no IXC...</strong>
@@ -452,7 +452,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect }) {
 
   return (
     <div className="app-layout">
-      <Sidebar activeModule="rede" onModuleChange={(module) => module === "clientes" && onBackToClients()} />
+      <Sidebar activeModule="rede" onModuleChange={(module) => module === "clientes" ? onBackToClients() : onNavigate?.(module)} />
       <main className="dashboard-page">
         <header className="dashboard-topbar">
           <button className="back-button" onClick={onBackToClients}>
@@ -575,7 +575,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect }) {
   );
 }
 
-function OfflineHistoryPage({ onBackToClients, onSelect }) {
+function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
   const [period, setPeriod] = useState("day");
   const [sort, setSort] = useState({ key: "inicio", direction: "desc" });
@@ -656,7 +656,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect }) {
   if (state.loading) {
     return (
       <div className="app-layout">
-        <Sidebar activeModule="historico" onModuleChange={(module) => module === "clientes" && onBackToClients()} />
+        <Sidebar activeModule="historico" onModuleChange={(module) => module === "clientes" ? onBackToClients() : onNavigate?.(module)} />
         <div className="center-state">
           <div className="loader" />
           <strong>Carregando histórico de quedas...</strong>
@@ -671,9 +671,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect }) {
     <div className="app-layout">
       <Sidebar
         activeModule="historico"
-        onModuleChange={(module) => {
-          if (module === "clientes") onBackToClients();
-        }}
+        onModuleChange={(module) => module === "clientes" ? onBackToClients() : onNavigate?.(module)}
       />
       <main className="dashboard-page">
         <header className="dashboard-topbar">
@@ -1325,11 +1323,11 @@ export default function App() {
   const [module, setModule] = useState("clientes");
 
   if (module === "rede") {
-    return <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} />;
+    return <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
   }
 
   if (module === "historico") {
-    return <OfflineHistoryPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} />;
+    return <OfflineHistoryPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
   }
 
   if (!customerId) {
