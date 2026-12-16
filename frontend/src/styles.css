@@ -1143,3 +1143,42 @@ tbody tr:hover { background: #151515; }
     white-space: normal;
   }
 }
+
+
+.offline-list-help {
+  margin: -2px 0 12px;
+  color: #868686;
+  font-size: 11px;
+}
+
+.offline-row {
+  cursor: pointer;
+}
+
+.offline-row:hover td {
+  background: #191919;
+  color: #fff;
+}
+
+.offline-row td:first-child strong,
+.table-secondary {
+  display: block;
+}
+
+.table-secondary {
+  margin-top: 3px;
+  color: #707070;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.offline-duration {
+  display: inline-flex;
+  padding: 4px 7px;
+  border: 1px solid #5a2424;
+  border-radius: 4px;
+  background: #211010;
+  color: #fca5a5;
+  font-size: 11px;
+  font-weight: 800;
+}
