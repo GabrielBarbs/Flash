@@ -3,6 +3,7 @@ const {
   getPopDirectory,
   resolveConcentradorLabel
 } = require("./popDirectory.service");
+const { formatCustomerAddress } = require("../utils/address");
 const { Client } = require("pg");
 const { db } = require("../config/env");
 
@@ -59,6 +60,7 @@ async function ensureTables(client) {
   await client.query(`
     ALTER TABLE cliente_offline_eventos
       ADD COLUMN IF NOT EXISTS origem TEXT NOT NULL DEFAULT 'polling',
+      ADD COLUMN IF NOT EXISTS cliente_endereco TEXT,
       ADD COLUMN IF NOT EXISTS radacct_anterior_id BIGINT,
       ADD COLUMN IF NOT EXISTS radacct_atual_id BIGINT,
       ADD COLUMN IF NOT EXISTS causa_radius TEXT
@@ -155,8 +157,8 @@ async function resolveLogin(username) {
   };
 }
 
-async function resolveCustomerName(clienteId) {
-  if (!clienteId) return "";
+async function resolveCustomer(clienteId) {
+  if (!clienteId) return { nome: "", endereco: "" };
   const response = await requestIXC("cliente", {
     qtype: "cliente.id",
     query: clienteId,
@@ -167,7 +169,10 @@ async function resolveCustomerName(clienteId) {
     sortorder: "asc"
   });
   const row = (response.registros || [])[0] || null;
-  return clean(row?.razao || row?.fantasia);
+  return {
+    nome: clean(row?.razao || row?.fantasia),
+    endereco: formatCustomerAddress(row)
+  };
 }
 
 async function saveGapEvent(current, previous) {
@@ -188,7 +193,7 @@ async function saveGapEvent(current, previous) {
     return { saved: false, reason: "login_nao_resolvido" };
   }
 
-  const customerName = await resolveCustomerName(loginInfo.clienteId);
+  const customer = await resolveCustomer(loginInfo.clienteId);
   const directory = await getPopDirectory();
   const concentrador = resolveConcentradorLabel(
     loginInfo.concentrador || current.nasIp || previous.nasIp || "",
@@ -217,6 +222,7 @@ async function saveGapEvent(current, previous) {
       INSERT INTO cliente_offline_eventos (
         cliente_id,
         cliente_nome,
+        cliente_endereco,
         login_id,
         login,
         concentrador,
@@ -229,12 +235,13 @@ async function saveGapEvent(current, previous) {
         radacct_atual_id,
         causa_radius
       )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,FALSE,FALSE,'radacct',$8,$9,$10)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,FALSE,FALSE,'radacct',$9,$10,$11)
       ON CONFLICT DO NOTHING
       `,
       [
         loginInfo.clienteId,
-        customerName || null,
+        customer.nome || null,
+        customer.endereco || null,
         loginInfo.loginId || null,
         loginInfo.login || current.username,
         concentrador || null,

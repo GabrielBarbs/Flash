@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -18,9 +18,11 @@ import {
   ShieldCheck,
   UserRound,
   Wifi,
+  WifiOff,
   Users,
   Wrench,
   Boxes,
+  X,
 } from "lucide-react";
 import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, searchCustomers } from "./api";
 
@@ -115,6 +117,60 @@ function truncateText(value, max = 180) {
 
 function classNames(...values) {
   return values.filter(Boolean).join(" ");
+}
+
+let alertAudioContext = null;
+
+function getAlertAudioContext() {
+  if (typeof window === "undefined") return null;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return null;
+
+  if (!alertAudioContext) {
+    try {
+      alertAudioContext = new AudioContextClass();
+    } catch {
+      return null;
+    }
+  }
+
+  return alertAudioContext;
+}
+
+function unlockAlertAudio() {
+  const context = getAlertAudioContext();
+  if (context?.state === "suspended") {
+    context.resume().catch(() => {});
+  }
+}
+
+function playOfflineAlertSound() {
+  const context = getAlertAudioContext();
+  if (!context) return;
+
+  if (context.state === "suspended") {
+    context.resume().catch(() => {});
+  }
+
+  const start = context.currentTime + 0.02;
+  const notes = [
+    { frequency: 980, offset: 0, duration: 0.14 },
+    { frequency: 740, offset: 0.18, duration: 0.2 },
+  ];
+
+  for (const note of notes) {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(note.frequency, start + note.offset);
+    gain.gain.setValueAtTime(0.0001, start + note.offset);
+    gain.gain.exponentialRampToValueAtTime(0.24, start + note.offset + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + note.offset + note.duration);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start + note.offset);
+    oscillator.stop(start + note.offset + note.duration + 0.03);
+  }
 }
 
 function getUptimeTone(value, online) {
@@ -1374,26 +1430,151 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
   );
 }
 
+function OfflineAlertToast({ alert, onDismiss }) {
+  useEffect(() => {
+    const timer = setTimeout(() => onDismiss(alert.id), alert.resumo ? 15000 : 20000);
+    return () => clearTimeout(timer);
+  }, [alert.id, alert.resumo, onDismiss]);
+
+  return (
+    <div className={classNames("offline-alert-toast", alert.resumo && "is-summary")} role="alert">
+      <div className="offline-alert-toast__icon">
+        {alert.resumo ? <AlertCircle size={18} /> : <WifiOff size={18} />}
+      </div>
+      <div className="offline-alert-toast__body">
+        {alert.resumo ? (
+          <strong>{alert.resumo}</strong>
+        ) : (
+          <>
+            <span>Cliente caiu</span>
+            <strong>{alert.nome}</strong>
+            <small>{alert.endereco || "Endereço não informado"}</small>
+          </>
+        )}
+      </div>
+      <button
+        type="button"
+        className="offline-alert-toast__close"
+        onClick={() => onDismiss(alert.id)}
+        aria-label="Fechar aviso"
+      >
+        <X size={15} />
+      </button>
+    </div>
+  );
+}
+
+const ALERT_POLL_MS = 20000;
+const MAX_VISIBLE_OFFLINE_ALERTS = 5;
+
 export default function App() {
   const [customerId, setCustomerId] = useState(null);
   const [module, setModule] = useState("clientes");
+  const [offlineAlerts, setOfflineAlerts] = useState([]);
+
+  const dismissOfflineAlert = useCallback((id) => {
+    setOfflineAlerts((current) => current.filter((alert) => alert.id !== id));
+  }, []);
+
+  useEffect(() => {
+    const unlock = () => unlockAlertAudio();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+    let knownEvents = null;
+
+    function pushAlerts(items) {
+      const base = Date.now();
+      const alerts = items.map((item, index) => ({
+        id: `${base}-${index}`,
+        nome: item.cliente_nome || `Cliente #${item.cliente_id || "?"}`,
+        endereco: item.cliente_endereco || "",
+      }));
+
+      const visiveis = alerts.slice(0, MAX_VISIBLE_OFFLINE_ALERTS);
+      const excedente = alerts.length - visiveis.length;
+      const lista = excedente > 0
+        ? [...visiveis, { id: `${base}-mais`, resumo: `+${excedente} cliente(s) ficaram offline agora`, nome: "", endereco: "" }]
+        : visiveis;
+
+      setOfflineAlerts((current) => [...current, ...lista].slice(-(MAX_VISIBLE_OFFLINE_ALERTS + 1)));
+    }
+
+    async function checkOfflineEvents() {
+      if (inFlight) return;
+      inFlight = true;
+
+      try {
+        const data = await getOfflineHistory();
+        if (!active) return;
+
+        const eventos = data?.eventos || [];
+        const idsAtuais = eventos.map((evento) => String(evento.id));
+
+        if (knownEvents === null) {
+          knownEvents = new Set(idsAtuais);
+          return;
+        }
+
+        const novos = eventos
+          .filter((evento) => !knownEvents.has(String(evento.id)))
+          .sort((a, b) => Number(a.id) - Number(b.id));
+
+        for (const id of idsAtuais) knownEvents.add(id);
+
+        if (novos.length) {
+          playOfflineAlertSound();
+          pushAlerts(novos);
+        }
+      } catch {
+        // nova tentativa no próximo ciclo
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    checkOfflineEvents();
+    const timer = setInterval(checkOfflineEvents, ALERT_POLL_MS);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  let content = null;
 
   if (module === "rede") {
-    return <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
-  }
-
-  if (module === "historico") {
-    return <OfflineHistoryPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
-  }
-
-  if (!customerId) {
-    return (
+    content = <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
+  } else if (module === "historico") {
+    content = <OfflineHistoryPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
+  } else if (!customerId) {
+    content = (
       <div className="app-layout">
         <Sidebar activeModule="clientes" onModuleChange={setModule} />
         <SearchScreen onSelect={setCustomerId} hideSidebar />
       </div>
     );
+  } else {
+    content = <Dashboard customerId={customerId} onBack={() => setCustomerId(null)} onOpenOffline={() => setModule("rede")} />;
   }
 
-  return <Dashboard customerId={customerId} onBack={() => setCustomerId(null)} onOpenOffline={() => setModule("rede")} />;
+  return (
+    <>
+      {content}
+      <div className="offline-alert-stack" aria-live="assertive">
+        {offlineAlerts.map((alert) => (
+          <OfflineAlertToast key={alert.id} alert={alert} onDismiss={dismissOfflineAlert} />
+        ))}
+      </div>
+    </>
+  );
 }

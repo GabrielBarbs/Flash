@@ -3,6 +3,7 @@ const {
   getPopDirectory,
   resolveConcentradorLabel
 } = require("./popDirectory.service");
+const { formatCustomerAddress } = require("../utils/address");
 const {
   syncCurrentOffline,
   getOpenOfflineEvents,
@@ -65,6 +66,7 @@ async function fetchOfflineLogins() {
     (resposta.registros || []).map((login) => ({
       clienteId: clean(login.id_cliente),
       clienteNome: "",
+      clienteEndereco: "",
       loginId: clean(login.id),
       login: clean(login.login),
       concentrador: clean(login.concentrador || login.id_concentrador),
@@ -92,15 +94,20 @@ async function fetchOfflineLogins() {
         sortorder: "asc"
       });
 
-      const nomes = new Map(
+      const dadosClientes = new Map(
         (clientes.registros || []).map((cliente) => [
           clean(cliente.id),
-          clean(cliente.razao || cliente.fantasia)
+          {
+            nome: clean(cliente.razao || cliente.fantasia),
+            endereco: formatCustomerAddress(cliente)
+          }
         ])
       );
 
       for (const item of logins) {
-        item.clienteNome = nomes.get(item.clienteId) || "";
+        const dados = dadosClientes.get(item.clienteId);
+        item.clienteNome = dados?.nome || "";
+        item.clienteEndereco = dados?.endereco || "";
       }
     } catch (error) {
       console.warn("Monitor offline: não foi possível resolver nomes:", error.message);

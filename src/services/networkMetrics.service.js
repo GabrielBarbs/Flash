@@ -4,6 +4,7 @@ const {
   getPopDirectory,
   resolveConcentradorLabel
 } = require("./popDirectory.service");
+const { formatCustomerAddress } = require("../utils/address");
 
 let invalidDurationRepairDone = false;
 
@@ -43,6 +44,7 @@ async function ensureTables(client) {
       id BIGSERIAL PRIMARY KEY,
       cliente_id TEXT NOT NULL,
       cliente_nome TEXT,
+      cliente_endereco TEXT,
       login_id TEXT,
       inicio_offline TIMESTAMPTZ NOT NULL,
       fim_offline TIMESTAMPTZ,
@@ -66,6 +68,7 @@ async function ensureTables(client) {
 
   await client.query(`
     ALTER TABLE cliente_offline_eventos
+      ADD COLUMN IF NOT EXISTS cliente_endereco TEXT,
       ADD COLUMN IF NOT EXISTS login TEXT,
       ADD COLUMN IF NOT EXISTS concentrador TEXT,
       ADD COLUMN IF NOT EXISTS ultima_conexao_final TIMESTAMPTZ,
@@ -115,6 +118,7 @@ async function recordNetworkSnapshot({ cliente, rede, equipamentos, ordensServic
   const fimSessao = parseDate(login.fimSessao);
   const inicioSessao = parseDate(login.inicioSessao);
   const tempoConectado = Number(login.tempoConectado);
+  const endereco = formatCustomerAddress(cliente);
 
   await withDb(async (client) => {
     await ensureTables(client);
@@ -184,14 +188,15 @@ async function recordNetworkSnapshot({ cliente, rede, equipamentos, ordensServic
       await client.query(
         `
         INSERT INTO cliente_offline_eventos (
-          cliente_id, cliente_nome, login_id, inicio_offline, inicio_estimado,
+          cliente_id, cliente_nome, cliente_endereco, login_id, inicio_offline, inicio_estimado,
           motivo, os_aberta_id, os_mensagem
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
         `,
         [
           cliente.id,
           cliente.nome,
+          endereco || null,
           login.id,
           inicioOffline,
           !fimSessao,
@@ -317,14 +322,15 @@ async function syncCurrentOffline(logins, recuperacoes = {}) {
         await client.query(
           `
           INSERT INTO cliente_offline_eventos (
-            cliente_id, cliente_nome, login_id, login, concentrador,
+            cliente_id, cliente_nome, cliente_endereco, login_id, login, concentrador,
             inicio_offline, inicio_estimado, ultima_conexao_final
           )
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
           `,
           [
             clienteId,
             item.clienteNome || null,
+            item.clienteEndereco || null,
             loginId,
             item.login || null,
             item.concentrador || null,
@@ -333,19 +339,21 @@ async function syncCurrentOffline(logins, recuperacoes = {}) {
             parseDate(item.fimSessao || item.ultimaConexaoFinal)
           ]
         );
-      } else if (item.clienteNome) {
+      } else if (item.clienteNome || item.clienteEndereco) {
         await client.query(
           `
           UPDATE cliente_offline_eventos
           SET cliente_nome = COALESCE(NULLIF($2,''), cliente_nome),
-              login = COALESCE(NULLIF($3,''), login),
-              concentrador = COALESCE(NULLIF($4,''), concentrador),
-              ultima_conexao_final = COALESCE($5, ultima_conexao_final)
+              cliente_endereco = COALESCE(NULLIF($3,''), cliente_endereco),
+              login = COALESCE(NULLIF($4,''), login),
+              concentrador = COALESCE(NULLIF($5,''), concentrador),
+              ultima_conexao_final = COALESCE($6, ultima_conexao_final)
           WHERE id = $1
           `,
           [
             abertosPorLogin.get(loginId).id,
             item.clienteNome,
+            item.clienteEndereco || "",
             item.login || "",
             item.concentrador || "",
             parseDate(item.fimSessao || item.ultimaConexaoFinal)
@@ -423,6 +431,7 @@ async function getOfflineHistory() {
         id,
         cliente_id,
         cliente_nome,
+        cliente_endereco,
         login_id,
         login,
         concentrador,

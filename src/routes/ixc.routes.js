@@ -3,6 +3,7 @@ const {
   getPopDirectory,
   resolveConcentradorLabel
 } = require("../services/popDirectory.service");
+const { formatCustomerAddress } = require("../utils/address");
 const {
   recordNetworkSnapshot,
   getOfflineMetrics
@@ -170,6 +171,7 @@ function offlineResumo(login) {
       login.cliente ||
       login.nome
     ),
+    endereco: "",
     loginId: clean(login.id),
     login: clean(login.login),
     ativo: clean(login.ativo),
@@ -242,15 +244,21 @@ async function listarClientesOffline() {
         sortorder: "asc"
       });
 
-      const nomes = new Map(
+      const dadosClientes = new Map(
         (respostaClientes.registros || []).map((cliente) => [
           clean(cliente.id),
-          clean(cliente.razao || cliente.fantasia)
+          {
+            nome: clean(cliente.razao || cliente.fantasia),
+            endereco: formatCustomerAddress(cliente)
+          }
         ])
       );
 
       for (const item of clientes) {
-        item.clienteNome = nomes.get(item.clienteId) || item.clienteNome;
+        const dados = dadosClientes.get(item.clienteId);
+        if (!dados) continue;
+        item.clienteNome = dados.nome || item.clienteNome;
+        item.endereco = dados.endereco || item.endereco;
       }
     }
   } catch (error) {
