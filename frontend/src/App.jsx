@@ -607,10 +607,6 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
                 </button>
               </div>
 
-              <p className="offline-list-help">
-                Clique no cabeçalho para ordenar. Clique no cliente para abrir o diagnóstico completo: tempo offline, ONU, motivo e ordem de serviço.
-              </p>
-
               <div className="table-scroll">
                 <table>
                   <thead>
