@@ -40,3 +40,8 @@ export function getOfflineMetrics() {
 export function getOfflineCustomers() {
   return request("/api/clientes/offline");
 }
+
+
+export function getOfflineHistory() {
+  return request("/api/clientes/offline/historico");
+}
