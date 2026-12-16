@@ -368,12 +368,9 @@ function StatusBadge({ active, children }) {
 
 function Sidebar({ activeModule = "clientes", onModuleChange }) {
   const items = [
-    { key: "clientes", label: "Clientes", icon: Users, enabled: true },
-    { key: "financeiro", label: "Financeiro", icon: CircleDollarSign, enabled: false },
-    { key: "rede", label: "Clientes offline", icon: Network, enabled: true },
-    { key: "historico", label: "Histórico de quedas", icon: Activity, enabled: true },
-    { key: "chamados", label: "Chamados", icon: Wrench, enabled: false },
-    { key: "equipamentos", label: "Equipamentos", icon: Boxes, enabled: false },
+    { key: "clientes", label: "Clientes", icon: Users },
+    { key: "rede", label: "Clientes offline", icon: Network },
+    { key: "historico", label: "Histórico de quedas", icon: Activity },
   ];
 
   return (
@@ -383,13 +380,12 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
       </div>
 
       <nav className="sidebar-nav">
-        {items.map(({ key, label, icon: Icon, enabled }) => (
+        {items.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             className={classNames("sidebar-item", activeModule === key && "is-active")}
             type="button"
-            disabled={!enabled}
-            onClick={() => enabled && onModuleChange?.(key)}
+            onClick={() => onModuleChange?.(key)}
           >
             <Icon size={16} />
             <span>{label}</span>
