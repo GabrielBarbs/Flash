@@ -1396,14 +1396,37 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
   );
 }
 
-function OfflineAlertToast({ alert, onDismiss }) {
+function OfflineAlertToast({ alert, onDismiss, onOpen }) {
   useEffect(() => {
     const timer = setTimeout(() => onDismiss(alert.id), alert.resumo ? 15000 : 20000);
     return () => clearTimeout(timer);
   }, [alert.id, alert.resumo, onDismiss]);
 
+  const clicavel = Boolean(alert.clienteId && onOpen);
+
+  function abrirCliente() {
+    if (!clicavel) return;
+    onDismiss(alert.id);
+    onOpen(alert);
+  }
+
+  function abrirPeloTeclado(event) {
+    if (!clicavel) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      abrirCliente();
+    }
+  }
+
   return (
-    <div className={classNames("offline-alert-toast", alert.resumo && "is-summary")} role="alert">
+    <div
+      className={classNames("offline-alert-toast", alert.resumo && "is-summary", clicavel && "is-clickable")}
+      role={clicavel ? "button" : "alert"}
+      tabIndex={clicavel ? 0 : undefined}
+      title={clicavel ? "Abrir cadastro do cliente" : undefined}
+      onClick={clicavel ? abrirCliente : undefined}
+      onKeyDown={clicavel ? abrirPeloTeclado : undefined}
+    >
       <div className="offline-alert-toast__icon">
         {alert.resumo ? <AlertCircle size={18} /> : <WifiOff size={18} />}
       </div>
@@ -1421,7 +1444,10 @@ function OfflineAlertToast({ alert, onDismiss }) {
       <button
         type="button"
         className="offline-alert-toast__close"
-        onClick={() => onDismiss(alert.id)}
+        onClick={(event) => {
+          event.stopPropagation();
+          onDismiss(alert.id);
+        }}
         aria-label="Fechar aviso"
       >
         <X size={15} />
@@ -1440,6 +1466,12 @@ export default function App() {
 
   const dismissOfflineAlert = useCallback((id) => {
     setOfflineAlerts((current) => current.filter((alert) => alert.id !== id));
+  }, []);
+
+  const openOfflineAlert = useCallback((alert) => {
+    if (!alert.clienteId) return;
+    setCustomerId(alert.clienteId);
+    setModule("clientes");
   }, []);
 
   useEffect(() => {
@@ -1461,6 +1493,7 @@ export default function App() {
       const base = Date.now();
       const alerts = items.map((item, index) => ({
         id: `${base}-${index}`,
+        clienteId: item.cliente_id,
         nome: item.cliente_nome || `Cliente #${item.cliente_id || "?"}`,
         endereco: item.cliente_endereco || "",
       }));
@@ -1538,7 +1571,7 @@ export default function App() {
       {content}
       <div className="offline-alert-stack" aria-live="assertive">
         {offlineAlerts.map((alert) => (
-          <OfflineAlertToast key={alert.id} alert={alert} onDismiss={dismissOfflineAlert} />
+          <OfflineAlertToast key={alert.id} alert={alert} onDismiss={dismissOfflineAlert} onOpen={openOfflineAlert} />
         ))}
       </div>
     </>
