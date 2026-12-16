@@ -4,6 +4,8 @@ const path = require("path");
 const { validateEnv, port } = require("./config/env");
 const { handleHealthRoutes } = require("./routes/health.routes");
 const { handleIXCRoutes } = require("./routes/ixc.routes");
+const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
+const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 
 validateEnv();
 
@@ -74,6 +76,7 @@ const server = http.createServer(async (req, res) => {
 
     if (await handleHealthRoutes(req, res)) return;
     if (await handleIXCRoutes(req, res)) return;
+    if (await handleOfflineHistoryRoutes(req, res)) return;
 
     res.writeHead(404);
     res.end(JSON.stringify({ error: "Not found" }));
@@ -90,4 +93,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(port, "0.0.0.0", () => {
   console.log(`Flash Dashboard rodando na porta ${port}`);
+  startOfflineMonitor();
 });
