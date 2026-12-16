@@ -374,6 +374,12 @@ async function getOfflineHistory() {
         COUNT(*)::int AS total_eventos,
         COUNT(*) FILTER (WHERE fim_offline IS NOT NULL)::int AS normalizados,
         COUNT(*) FILTER (WHERE fim_offline IS NULL)::int AS ainda_offline,
+        COUNT(*) FILTER (WHERE origem = 'radacct')::int AS via_radacct,
+        COUNT(*) FILTER (
+          WHERE origem = 'radacct'
+            AND fim_offline IS NOT NULL
+            AND EXTRACT(EPOCH FROM (fim_offline - inicio_offline)) < 60
+        )::int AS quedas_curtas,
         COALESCE(AVG(EXTRACT(EPOCH FROM (fim_offline - inicio_offline)))
           FILTER (WHERE fim_offline IS NOT NULL), 0)::bigint AS duracao_media_seg
       FROM cliente_offline_eventos
@@ -392,6 +398,10 @@ async function getOfflineHistory() {
         inicio_estimado,
         ultima_conexao_final,
         fim_estimado,
+        origem,
+        radacct_anterior_id,
+        radacct_atual_id,
+        causa_radius,
         motivo,
         os_aberta_id,
         os_mensagem,
