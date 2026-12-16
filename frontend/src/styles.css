@@ -31,26 +31,18 @@ button { color: inherit; }
   text-align: left;
 }
 
-.brand-mark {
-  width: 42px;
-  height: 42px;
-  display: grid;
-  place-items: center;
-  margin: 0 0 18px;
-  border: 1px solid #2b2b2b;
-  border-radius: 8px;
-  color: #fff;
-  background: #111;
-  font-size: 18px;
-  font-weight: 800;
+.brand-mark-svg {
+  width: auto;
+  height: 28px;
+  display: block;
+  flex: 0 0 auto;
 }
 
-.brand-mark--small {
-  width: 30px;
-  height: 30px;
-  margin: 0;
-  border-radius: 6px;
-  font-size: 13px;
+.sidebar-logo {
+  display: block;
+  width: 100%;
+  max-width: 184px;
+  height: auto;
 }
 
 .eyebrow {
@@ -922,26 +914,9 @@ tbody tr:hover { background: #151515; }
 .sidebar-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 6px 16px;
+  padding: 6px 6px 16px;
   margin-bottom: 8px;
   border-bottom: 1px solid #1f1f1f;
-}
-
-.sidebar-brand strong,
-.sidebar-brand span {
-  display: block;
-}
-
-.sidebar-brand strong {
-  font-size: 13px;
-  color: #f4f4f5;
-}
-
-.sidebar-brand span {
-  margin-top: 2px;
-  font-size: 10px;
-  color: #666;
 }
 
 .sidebar-nav {

@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, searchCustomers } from "./api";
+import { FlashLogo, FlashMark } from "./FlashLogo";
 
 function parseMoney(value) {
   if (typeof value === "number") {
@@ -378,11 +379,7 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <div className="brand-mark brand-mark--small">F</div>
-        <div>
-          <strong>Flash</strong>
-          <span>Operação interna</span>
-        </div>
+        <FlashLogo className="sidebar-logo" />
       </div>
 
       <nav className="sidebar-nav">
@@ -631,7 +628,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
             Clientes
           </button>
           <div className="brand-inline">
-            <div className="brand-mark brand-mark--small">F</div>
+            <FlashMark className="brand-mark-svg" />
             <span>Clientes offline</span>
           </div>
           <div className="secure-label">
@@ -877,7 +874,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
             Clientes
           </button>
           <div className="brand-inline">
-            <div className="brand-mark brand-mark--small">F</div>
+            <FlashMark className="brand-mark-svg" />
             <span>Histórico de quedas</span>
           </div>
           <div className="secure-label">
@@ -1251,7 +1248,7 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
           Nova busca
         </button>
         <div className="brand-inline">
-          <div className="brand-mark brand-mark--small">F</div>
+          <FlashMark className="brand-mark-svg" />
           <span>Flash Cliente 360</span>
         </div>
         <div className="secure-label">
