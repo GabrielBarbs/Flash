@@ -594,7 +594,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
 
               <div className="offline-filters" aria-label="Filtrar por tempo offline">
                 <button className={classNames("offline-filter", period === "today" && "is-active")} type="button" onClick={() => setPeriod("today")}>
-                  Hoje <small>a partir de 00:00</small>
+                  Hoje
                 </button>
                 <button className={classNames("offline-filter", period === "day" && "is-active")} type="button" onClick={() => setPeriod("day")}>
                   24 horas
@@ -782,15 +782,11 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
               </div>
 
               <div className="offline-filters">
-                <button className={classNames("offline-filter", period === "today" && "is-active")} onClick={() => setPeriod("today")}>Hoje <small>a partir de 00:00</small></button>
+                <button className={classNames("offline-filter", period === "today" && "is-active")} onClick={() => setPeriod("today")}>Hoje</button>
                 <button className={classNames("offline-filter", period === "day" && "is-active")} onClick={() => setPeriod("day")}>24 horas</button>
                 <button className={classNames("offline-filter", period === "week" && "is-active")} onClick={() => setPeriod("week")}>7 dias</button>
                 <button className={classNames("offline-filter", period === "all" && "is-active")} onClick={() => setPeriod("all")}>Tempo todo</button>
               </div>
-
-              <p className="offline-list-help">
-                Cada linha representa uma indisponibilidade detectada e posteriormente normalizada.
-              </p>
 
               <div className="table-scroll">
                 <table>
