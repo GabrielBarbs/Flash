@@ -635,6 +635,63 @@ async function handleIXCRoutes(req, res) {
     return true;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/ixc/pop-diagnostico") {
+    let nas = null;
+    let pops = null;
+    let nasError = null;
+    let popError = null;
+
+    try {
+      nas = await requestIXC("nas", {
+        qtype: "nas.id",
+        query: "1",
+        oper: ">=",
+        page: "1",
+        rp: "500",
+        sortname: "nas.id",
+        sortorder: "asc"
+      });
+    } catch (error) {
+      nasError = error.message;
+    }
+
+    try {
+      pops = await requestIXC("radpop", {
+        qtype: "radpop.id",
+        query: "1",
+        oper: ">=",
+        page: "1",
+        rp: "500",
+        sortname: "radpop.id",
+        sortorder: "asc"
+      });
+    } catch (error) {
+      popError = error.message;
+    }
+
+    send(res, 200, {
+      nasError,
+      popError,
+      nasTotal: nas ? Number(nas.total || 0) : 0,
+      popTotal: pops ? Number(pops.total || 0) : 0,
+      nas: (nas?.registros || []).map((row) => ({
+        id: row.id,
+        id_radpop: row.id_radpop,
+        shortname: row.shortname,
+        nasname: row.nasname,
+        description: row.description
+      })),
+      pops: (pops?.registros || []).map((row) => ({
+        id: row.id,
+        pop: row.pop,
+        nome: row.nome,
+        descricao: row.descricao
+      }))
+    });
+
+    return true;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/clientes/offline") {
     try {
       send(res, 200, await listarClientesOffline());
