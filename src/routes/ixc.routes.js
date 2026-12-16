@@ -582,6 +582,32 @@ async function handleIXCRoutes(req, res) {
     return true;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/ixc/radacct/amostra") {
+    try {
+      const response = await requestIXC("radacct", {
+        page: "1",
+        rp: "1",
+        sortname: "radacct.id",
+        sortorder: "desc"
+      });
+
+      const registro = (response.registros || [])[0] || null;
+      send(res, 200, {
+        disponivel: true,
+        total: Number(response.total || 0),
+        campos: registro ? Object.keys(registro).sort() : []
+      });
+    } catch (error) {
+      console.error("IXC radacct:", error.message);
+      send(res, 502, {
+        disponivel: false,
+        error: error.message
+      });
+    }
+
+    return true;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/clientes/offline") {
     try {
       send(res, 200, await listarClientesOffline());
