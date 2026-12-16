@@ -96,7 +96,7 @@ async function obterRede(clienteId) {
 
     for (const login of logins) {
       const rawConcentrador = login.concentrador || login.concentradorId;
-      login.concentrador = resolveConcentradorLabel(rawConcentrador, directory);
+      login.concentrador = resolveConcentradorLabel(rawConcentrador, directory, login.id);
     }
 
     logins.sort((a, b) => {
@@ -270,7 +270,7 @@ async function listarClientesOffline() {
   const directory = await getPopDirectory();
 
   for (const item of clientes) {
-    item.concentrador = resolveConcentradorLabel(item.concentrador, directory);
+    item.concentrador = resolveConcentradorLabel(item.concentrador, directory, item.loginId);
   }
 
   return {
@@ -631,169 +631,6 @@ async function handleIXCRoutes(req, res) {
         error: error.message
       });
     }
-
-    return true;
-  }
-
-  if (req.method === "GET" && url.pathname === "/api/ixc/pop-diagnostico") {
-    let nas = null;
-    let pops = null;
-    let nasError = null;
-    let popError = null;
-
-    try {
-      nas = await requestIXC("nas", {
-        qtype: "nas.id",
-        query: "1",
-        oper: ">=",
-        page: "1",
-        rp: "500",
-        sortname: "nas.id",
-        sortorder: "asc"
-      });
-    } catch (error) {
-      nasError = error.message;
-    }
-
-    try {
-      pops = await requestIXC("radpop", {
-        qtype: "radpop.id",
-        query: "1",
-        oper: ">=",
-        page: "1",
-        rp: "500",
-        sortname: "radpop.id",
-        sortorder: "asc"
-      });
-    } catch (error) {
-      popError = error.message;
-    }
-
-    let nas10 = null;
-    let radios = null;
-    let radioCliente = null;
-    let extraError = null;
-
-    try {
-      nas10 = await requestIXC("nas", {
-        qtype: "nas.id",
-        query: "10",
-        oper: "=",
-        page: "1",
-        rp: "5",
-        sortname: "nas.id",
-        sortorder: "asc"
-      });
-
-      radios = await requestIXC("radpop_radio", {
-        qtype: "radpop_radio.id",
-        query: "1",
-        oper: ">=",
-        page: "1",
-        rp: "2000",
-        sortname: "radpop_radio.id",
-        sortorder: "asc"
-      });
-
-      radioCliente = await requestIXC("radpop_radio_cliente", {
-        qtype: "radpop_radio_cliente.id",
-        query: "1",
-        oper: ">=",
-        page: "1",
-        rp: "20",
-        sortname: "radpop_radio_cliente.id",
-        sortorder: "asc",
-        grid_param: JSON.stringify([
-          { TB: "radpop_radio_cliente.id_radusuarios", OP: "=", P: "276" }
-        ])
-      });
-    } catch (error) {
-      extraError = error.message;
-    }
-
-    let radioClienteTotal = 0;
-    let fibraCliente = null;
-    let fibraTotal = 0;
-    let fibraError = null;
-
-    try {
-      const amostra = await requestIXC("radpop_radio_cliente", {
-        qtype: "radpop_radio_cliente.id",
-        query: "1",
-        oper: ">=",
-        page: "1",
-        rp: "1",
-        sortname: "radpop_radio_cliente.id",
-        sortorder: "asc"
-      });
-      radioClienteTotal = Number(amostra.total || 0);
-
-      fibraCliente = await requestIXC("radpop_radio_cliente_fibra", {
-        qtype: "radpop_radio_cliente_fibra.id",
-        query: "1",
-        oper: ">=",
-        page: "1",
-        rp: "5",
-        sortname: "radpop_radio_cliente_fibra.id",
-        sortorder: "asc",
-        grid_param: JSON.stringify([
-          { TB: "radpop_radio_cliente_fibra.id_login", OP: "=", P: "276" }
-        ])
-      });
-      fibraTotal = Number(fibraCliente.total || 0);
-    } catch (error) {
-      fibraError = error.message;
-    }
-
-    send(res, 200, {
-      radioClienteTotal,
-      fibraTotal,
-      fibraError,
-      fibraCliente: (fibraCliente?.registros || []).map((row) => ({
-        id: row.id,
-        id_login: row.id_login,
-        id_transmissor: row.id_transmissor,
-        nome: row.nome,
-        mac: row.mac,
-        onu_tipo: row.onu_tipo
-      })),
-      nasError,
-      popError,
-      extraError,
-      nasTotal: nas ? Number(nas.total || 0) : 0,
-      popTotal: pops ? Number(pops.total || 0) : 0,
-      nas: (nas?.registros || []).map((row) => ({
-        id: row.id,
-        id_radpop: row.id_radpop,
-        shortname: row.shortname,
-        nasname: row.nasname,
-        description: row.description
-      })),
-      nas10: (nas10?.registros || []).map((row) => ({
-        id: row.id,
-        id_radpop: row.id_radpop,
-        shortname: row.shortname,
-        nasname: row.nasname,
-        description: row.description
-      })),
-      radios: (radios?.registros || []).map((row) => ({
-        id: row.id,
-        id_pop: row.id_pop,
-        descricao: row.descricao,
-        ip: row.ip,
-        ativo: row.ativo
-      })),
-      radioCliente: (radioCliente?.registros || []).map((row) => ({
-        id: row.id,
-        id_radusuarios: row.id_radusuarios,
-        id_pop_radio: row.id_pop_radio,
-        id_pop: row.id_pop,
-        name: row.name,
-        mac: row.mac,
-        interface: row.interface
-      })),
-      pops: (pops?.registros || []).map((row) => ({ id: row.id, pop: row.pop }))
-    });
 
     return true;
   }

@@ -77,7 +77,7 @@ async function fetchOfflineLogins() {
   const directory = await getPopDirectory();
 
   for (const item of logins) {
-    item.concentrador = resolveConcentradorLabel(item.concentrador, directory);
+    item.concentrador = resolveConcentradorLabel(item.concentrador, directory, item.loginId);
   }
 
   const ids = [...new Set(logins.map((item) => item.clienteId).filter(Boolean))];

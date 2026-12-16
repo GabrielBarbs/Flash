@@ -454,7 +454,7 @@ async function getOfflineHistory() {
     `);
 
     for (const evento of eventos.rows) {
-      evento.concentrador = resolveConcentradorLabel(evento.concentrador, directory);
+      evento.concentrador = resolveConcentradorLabel(evento.concentrador, directory, evento.login_id);
     }
 
     return {

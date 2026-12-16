@@ -197,7 +197,8 @@ async function saveGapEvent(current, previous) {
   const directory = await getPopDirectory();
   const concentrador = resolveConcentradorLabel(
     loginInfo.concentrador || current.nasIp || previous.nasIp || "",
-    directory
+    directory,
+    loginInfo.loginId
   );
 
   return withDb(async (client) => {

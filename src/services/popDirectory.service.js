@@ -4,6 +4,7 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 const ERROR_RETRY_MS = 60 * 1000;
 const PAGE_SIZE = 500;
 const MAX_PAGES = 40;
+const IPV4_PATTERN = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 let directoryCache = null;
 let directoryLoadedAt = 0;
@@ -38,7 +39,16 @@ async function listAll(endpoint) {
   return rows;
 }
 
-function buildDirectory(nasRows, popRows) {
+async function optionalListAll(endpoint, label) {
+  try {
+    return await listAll(endpoint);
+  } catch (error) {
+    console.warn(`Diretório PoP: falha ao listar ${label}:`, error.message);
+    return [];
+  }
+}
+
+function buildDirectory(nasRows, popRows, radioRows, radioClientRows) {
   const popById = new Map();
 
   for (const row of popRows) {
@@ -70,20 +80,44 @@ function buildDirectory(nasRows, popRows) {
     if (popName) byPopName.set(popName.toLowerCase(), label);
   }
 
-  return { byNasId, byNasIp, byNasShortname, byNasDescription, byPopName };
+  const popNameByRadioId = new Map();
+
+  for (const row of radioRows) {
+    const id = clean(row.id);
+    const popName = popById.get(clean(row.id_pop));
+    if (id && popName) popNameByRadioId.set(id, popName);
+  }
+
+  const popNameByLoginId = new Map();
+
+  for (const row of radioClientRows) {
+    const loginId = clean(row.id_radusuarios);
+    if (!loginId || popNameByLoginId.has(loginId)) continue;
+    const radioId = clean(row.id_pop_radio || row.id_pop);
+    const popName = popNameByRadioId.get(radioId);
+    if (popName) popNameByLoginId.set(loginId, popName);
+  }
+
+  return {
+    byNasId,
+    byNasIp,
+    byNasShortname,
+    byNasDescription,
+    byPopName,
+    popNameByRadioId,
+    popNameByLoginId
+  };
 }
 
 async function loadDirectory() {
-  const nasRows = await listAll("nas");
-  let popRows = [];
+  const [nasRows, popRows, radioRows, radioClientRows] = await Promise.all([
+    optionalListAll("nas", "NAS"),
+    optionalListAll("radpop", "PoPs"),
+    optionalListAll("radpop_radio", "transmissores"),
+    optionalListAll("radpop_radio_cliente", "clientes de transmissores")
+  ]);
 
-  try {
-    popRows = await listAll("radpop");
-  } catch (error) {
-    console.warn("Diretório PoP: falha ao listar pontos de transmissão:", error.message);
-  }
-
-  return buildDirectory(nasRows, popRows);
+  return buildDirectory(nasRows, popRows, radioRows, radioClientRows);
 }
 
 async function getPopDirectory() {
@@ -118,20 +152,30 @@ async function getPopDirectory() {
   return directoryPromise;
 }
 
-function resolveConcentradorLabel(value, directory) {
+function resolveConcentradorLabel(value, directory, loginId) {
   const raw = clean(value);
-  if (!raw || !directory) return raw;
-
+  const loginKey = clean(loginId);
   const lower = raw.toLowerCase();
 
-  return (
-    directory.byNasId.get(raw) ||
-    directory.byNasIp.get(raw) ||
-    directory.byNasShortname.get(lower) ||
-    directory.byNasDescription.get(lower) ||
-    directory.byPopName.get(lower) ||
-    raw
-  );
+  const byDirectory = directory && raw
+    ? directory.byNasId.get(raw) ||
+      directory.byNasIp.get(raw) ||
+      directory.byNasShortname.get(lower) ||
+      directory.byNasDescription.get(lower) ||
+      directory.byPopName.get(lower) ||
+      raw
+    : raw;
+
+  if (!directory) return raw;
+
+  const byLogin = loginKey ? directory.popNameByLoginId.get(loginKey) || "" : "";
+  const directoryIsIp = IPV4_PATTERN.test(byDirectory);
+
+  if (byLogin && (!byDirectory || directoryIsIp)) {
+    return byLogin;
+  }
+
+  return byDirectory;
 }
 
 module.exports = {
