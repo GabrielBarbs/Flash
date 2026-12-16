@@ -6,6 +6,7 @@ const { handleHealthRoutes } = require("./routes/health.routes");
 const { handleIXCRoutes } = require("./routes/ixc.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { startOfflineMonitor } = require("./services/offlineMonitor.service");
+const { processRadacctIncremental } = require("./services/radacctMonitor.service");
 
 validateEnv();
 
@@ -94,4 +95,19 @@ const server = http.createServer(async (req, res) => {
 server.listen(port, "0.0.0.0", () => {
   console.log(`Flash Dashboard rodando na porta ${port}`);
   startOfflineMonitor();
+
+  const runRadacct = async () => {
+    try {
+      const result = await processRadacctIncremental();
+      console.log(
+        `Radacct monitor: ${result.processed || 0} sessao(oes), ${result.gaps || 0} queda(s), checkpoint ${result.checkpoint || 0}`
+      );
+    } catch (error) {
+      console.error("Radacct monitor:", error.message);
+    }
+  };
+
+  runRadacct();
+  const radacctTimer = setInterval(runRadacct, 30000);
+  radacctTimer.unref?.();
 });
