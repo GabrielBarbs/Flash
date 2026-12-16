@@ -22,7 +22,7 @@ import {
   Wrench,
   Boxes,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineCustomers, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, searchCustomers } from "./api";
 
 function parseMoney(value) {
   if (typeof value === "number") {
@@ -191,6 +191,7 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
     { key: "clientes", label: "Clientes", icon: Users, enabled: true },
     { key: "financeiro", label: "Financeiro", icon: CircleDollarSign, enabled: false },
     { key: "rede", label: "Clientes offline", icon: Network, enabled: true },
+    { key: "historico", label: "Histórico de quedas", icon: Activity, enabled: true },
     { key: "chamados", label: "Chamados", icon: Wrench, enabled: false },
     { key: "equipamentos", label: "Equipamentos", icon: Boxes, enabled: false },
   ];
@@ -562,6 +563,211 @@ function OfflineCustomersPage({ onBackToClients, onSelect }) {
                     ))}
                     {!clientesVisiveis.length && (
                       <tr><td colSpan="6">Nenhum cliente se encaixa no período selecionado.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function OfflineHistoryPage({ onBackToClients, onSelect }) {
+  const [state, setState] = useState({ loading: true, error: "", data: null });
+  const [period, setPeriod] = useState("day");
+  const [sort, setSort] = useState({ key: "inicio", direction: "desc" });
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const data = await getOfflineHistory();
+        if (active) setState({ loading: false, error: "", data });
+      } catch (error) {
+        if (active) setState({ loading: false, error: error.message, data: null });
+      }
+    }
+
+    load();
+    return () => { active = false; };
+  }, []);
+
+  const eventos = state.data?.eventos || [];
+
+  const eventosVisiveis = useMemo(() => {
+    const now = Date.now();
+    const inicioHoje = new Date();
+    inicioHoje.setHours(0, 0, 0, 0);
+
+    const inicioPorPeriodo = {
+      today: inicioHoje.getTime(),
+      day: now - (24 * 60 * 60 * 1000),
+      week: now - (7 * 24 * 60 * 60 * 1000),
+      all: null,
+    };
+
+    const limite = inicioPorPeriodo[period];
+
+    const filtrados = eventos.filter((evento) => {
+      if (!evento.fim_offline) return false;
+      if (!limite) return true;
+      const inicio = new Date(evento.inicio_offline).getTime();
+      return Number.isFinite(inicio) && inicio >= limite;
+    });
+
+    const valor = (evento) => {
+      if (sort.key === "inicio") return new Date(evento.inicio_offline).getTime() || 0;
+      if (sort.key === "fim") return new Date(evento.fim_offline).getTime() || 0;
+      if (sort.key === "duracao") return Number(evento.duracao_seg || 0);
+      return String(evento[sort.key] || "").toLocaleLowerCase("pt-BR");
+    };
+
+    return [...filtrados].sort((a, b) => {
+      const av = valor(a);
+      const bv = valor(b);
+      const result = typeof av === "number" ? av - bv : av.localeCompare(bv, "pt-BR");
+      return sort.direction === "asc" ? result : -result;
+    });
+  }, [eventos, period, sort]);
+
+  function ordenar(key) {
+    setSort((atual) => ({
+      key,
+      direction: atual.key === key && atual.direction === "asc" ? "desc" : "asc",
+    }));
+  }
+
+  function cabecalho(key, label) {
+    const ativo = sort.key === key;
+    const indicador = ativo ? (sort.direction === "asc" ? "↑" : "↓") : "↕";
+    return (
+      <th>
+        <button type="button" className={classNames("table-sort-button", ativo && "is-active")} onClick={() => ordenar(key)}>
+          {label}<span>{indicador}</span>
+        </button>
+      </th>
+    );
+  }
+
+  if (state.loading) {
+    return (
+      <div className="app-layout">
+        <Sidebar activeModule="historico" onModuleChange={(module) => module === "clientes" && onBackToClients()} />
+        <div className="center-state">
+          <div className="loader" />
+          <strong>Carregando histórico de quedas...</strong>
+        </div>
+      </div>
+    );
+  }
+
+  const resumo = state.data?.resumo || {};
+
+  return (
+    <div className="app-layout">
+      <Sidebar
+        activeModule="historico"
+        onModuleChange={(module) => {
+          if (module === "clientes") onBackToClients();
+        }}
+      />
+      <main className="dashboard-page">
+        <header className="dashboard-topbar">
+          <button className="back-button" onClick={onBackToClients}>
+            <ArrowLeft size={17} />
+            Clientes
+          </button>
+          <div className="brand-inline">
+            <div className="brand-mark brand-mark--small">F</div>
+            <span>Histórico de quedas</span>
+          </div>
+          <div className="secure-label">
+            <ShieldCheck size={16} />
+            PostgreSQL local
+          </div>
+        </header>
+
+        <section className="customer-header">
+          <div>
+            <p className="eyebrow">Monitoramento persistente</p>
+            <h1>Clientes que caíram e voltaram</h1>
+            <div className="customer-tags">
+              <span className="id-chip">Coleta a cada 60s</span>
+              <span className="id-chip">Histórico local</span>
+            </div>
+          </div>
+          <div className="header-summary">
+            <span>Total de eventos</span>
+            <strong>{resumo.total_eventos || 0}</strong>
+          </div>
+        </section>
+
+        {state.error ? (
+          <div className="error-banner"><AlertCircle size={18} />{state.error}</div>
+        ) : (
+          <>
+            <section className="operational-strip">
+              <OperationalKpi icon={Activity} label="Normalizados" value={resumo.normalizados || 0} tone="success" />
+              <OperationalKpi icon={AlertCircle} label="Ainda offline" value={resumo.ainda_offline || 0} tone={(resumo.ainda_offline || 0) ? "danger" : "success"} />
+              <OperationalKpi icon={CalendarDays} label="Duração média" value={formatDuration(resumo.duracao_media_seg || 0)} />
+            </section>
+
+            <article className="panel table-panel">
+              <div className="panel-heading">
+                <div>
+                  <span className="panel-kicker">Histórico</span>
+                  <h2>Quedas normalizadas</h2>
+                </div>
+                <span className="counter">{eventosVisiveis.length}</span>
+              </div>
+
+              <div className="offline-filters">
+                <button className={classNames("offline-filter", period === "today" && "is-active")} onClick={() => setPeriod("today")}>Hoje <small>a partir de 00:00</small></button>
+                <button className={classNames("offline-filter", period === "day" && "is-active")} onClick={() => setPeriod("day")}>24 horas</button>
+                <button className={classNames("offline-filter", period === "week" && "is-active")} onClick={() => setPeriod("week")}>7 dias</button>
+                <button className={classNames("offline-filter", period === "all" && "is-active")} onClick={() => setPeriod("all")}>Tempo todo</button>
+              </div>
+
+              <p className="offline-list-help">
+                Cada linha representa uma indisponibilidade detectada e posteriormente normalizada.
+              </p>
+
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {cabecalho("cliente_nome", "Cliente")}
+                      {cabecalho("login", "Login")}
+                      {cabecalho("inicio", "Caiu em")}
+                      {cabecalho("fim", "Voltou em")}
+                      {cabecalho("duracao", "Tempo offline")}
+                      {cabecalho("concentrador", "Concentrador")}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {eventosVisiveis.map((evento) => (
+                      <tr
+                        className="offline-row"
+                        key={evento.id}
+                        onClick={() => evento.cliente_id && onSelect(evento.cliente_id)}
+                      >
+                        <td>
+                          <strong>{evento.cliente_nome || `Cliente #${evento.cliente_id}`}</strong>
+                          <small className="table-secondary">ID {evento.cliente_id}</small>
+                        </td>
+                        <td>{evento.login || "—"}</td>
+                        <td>{evento.inicio_offline ? new Date(evento.inicio_offline).toLocaleString("pt-BR") : "—"}</td>
+                        <td>{evento.fim_offline ? new Date(evento.fim_offline).toLocaleString("pt-BR") : "—"}</td>
+                        <td><span className="offline-duration">{formatDuration(evento.duracao_seg || 0)}</span></td>
+                        <td>{evento.concentrador || "—"}</td>
+                      </tr>
+                    ))}
+                    {!eventosVisiveis.length && (
+                      <tr><td colSpan="6">Nenhuma queda normalizada no período selecionado.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -1120,6 +1326,10 @@ export default function App() {
 
   if (module === "rede") {
     return <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} />;
+  }
+
+  if (module === "historico") {
+    return <OfflineHistoryPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} />;
   }
 
   if (!customerId) {
