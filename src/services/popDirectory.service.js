@@ -207,6 +207,52 @@ async function resolveConcentradorForLogin(value, loginId) {
 
   let popName = "";
 
+  // Alguns logins não possuem linha em radpop_radio_cliente, mas trazem
+  // diretamente o transmissor no registro radusuarios.
+  try {
+    const loginResponse = await requestIXC("radusuarios", {
+      qtype: "radusuarios.id",
+      query: loginKey,
+      oper: "=",
+      page: "1",
+      rp: "1",
+      sortname: "radusuarios.id",
+      sortorder: "asc"
+    });
+    const loginRow = (loginResponse.registros || [])[0];
+    const transmitterId = clean(loginRow?.id_transmissor);
+
+    if (transmitterId) {
+      const radioResponse = await requestIXC("radpop_radio", {
+        qtype: "radpop_radio.id",
+        query: transmitterId,
+        oper: "=",
+        page: "1",
+        rp: "1",
+        sortname: "radpop_radio.id",
+        sortorder: "asc"
+      });
+      const radio = (radioResponse.registros || [])[0];
+      const popId = clean(radio?.id_pop);
+
+      if (popId) {
+        const popResponse = await requestIXC("radpop", {
+          qtype: "radpop.id",
+          query: popId,
+          oper: "=",
+          page: "1",
+          rp: "1",
+          sortname: "radpop.id",
+          sortorder: "asc"
+        });
+        const pop = (popResponse.registros || [])[0];
+        popName = clean(pop?.pop || pop?.nome || pop?.descricao);
+      }
+    }
+  } catch (error) {
+    console.warn("Diretório PoP: falha ao resolver transmissor do login " + loginKey + ":", error.message);
+  }
+
   // Clientes de rádio usam radpop_radio_cliente; fibra usa a tabela _fibra.
   try {
     const response = await requestIXC("radpop_radio_cliente", {
