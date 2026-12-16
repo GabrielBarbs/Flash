@@ -927,7 +927,7 @@ tbody tr:hover { background: #151515; }
 .sidebar-item {
   width: 100%;
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   padding: 9px 10px;

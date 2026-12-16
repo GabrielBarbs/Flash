@@ -393,7 +393,6 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
           >
             <Icon size={16} />
             <span>{label}</span>
-            {!enabled && <small>em breve</small>}
           </button>
         ))}
       </nav>
