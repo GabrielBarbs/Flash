@@ -62,7 +62,8 @@ async function ensureTables(client) {
     ALTER TABLE cliente_offline_eventos
       ADD COLUMN IF NOT EXISTS login TEXT,
       ADD COLUMN IF NOT EXISTS concentrador TEXT,
-      ADD COLUMN IF NOT EXISTS ultima_conexao_final TIMESTAMPTZ
+      ADD COLUMN IF NOT EXISTS ultima_conexao_final TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS fim_estimado BOOLEAN NOT NULL DEFAULT TRUE
   `);
 
   await client.query(`
@@ -252,11 +253,14 @@ module.exports = {
   recordNetworkSnapshot,
   getOfflineMetrics,
   syncCurrentOffline,
-  getOfflineHistory
+  getOfflineHistory,
+  getOpenOfflineEvents,
+  getRecentEstimatedRecoveries,
+  correctRecoveredEvent
 };
 
 
-async function syncCurrentOffline(logins) {
+async function syncCurrentOffline(logins, recuperacoes = {}) {
   return withDb(async (client) => {
     await ensureTables(client);
 
@@ -326,9 +330,18 @@ async function syncCurrentOffline(logins) {
     for (const aberto of abertos.rows) {
       const loginId = String(aberto.login_id || "");
       if (loginId && !idsAtuais.has(loginId)) {
+        const recuperacao = recuperacoes[loginId] || null;
+        const fimReal = parseDate(recuperacao?.inicioSessao) || agora;
+        const estimado = !parseDate(recuperacao?.inicioSessao);
+
         await client.query(
-          "UPDATE cliente_offline_eventos SET fim_offline = $2 WHERE id = $1",
-          [aberto.id, agora]
+          `
+          UPDATE cliente_offline_eventos
+          SET fim_offline = $2,
+              fim_estimado = $3
+          WHERE id = $1
+          `,
+          [aberto.id, fimReal, estimado]
         );
       }
     }
@@ -366,6 +379,7 @@ async function getOfflineHistory() {
         fim_offline,
         inicio_estimado,
         ultima_conexao_final,
+        fim_estimado,
         motivo,
         os_aberta_id,
         os_mensagem,
@@ -383,5 +397,52 @@ async function getOfflineHistory() {
       resumo: resumo.rows[0],
       eventos: eventos.rows
     };
+  });
+}
+
+
+async function getOpenOfflineEvents() {
+  return withDb(async (client) => {
+    await ensureTables(client);
+    const result = await client.query(`
+      SELECT id, login_id, cliente_id, inicio_offline
+      FROM cliente_offline_eventos
+      WHERE fim_offline IS NULL
+    `);
+    return result.rows;
+  });
+}
+
+async function getRecentEstimatedRecoveries(hours = 48) {
+  return withDb(async (client) => {
+    await ensureTables(client);
+    const result = await client.query(`
+      SELECT id, login_id, cliente_id, inicio_offline, fim_offline
+      FROM cliente_offline_eventos
+      WHERE fim_offline IS NOT NULL
+        AND fim_estimado = TRUE
+        AND fim_offline >= NOW() - ($1::text || ' hours')::interval
+      ORDER BY fim_offline DESC
+      LIMIT 200
+    `, [String(Math.max(1, Number(hours) || 48))]);
+    return result.rows;
+  });
+}
+
+async function correctRecoveredEvent(eventId, recoveredAt) {
+  const fim = parseDate(recoveredAt);
+  if (!fim) return false;
+
+  return withDb(async (client) => {
+    await ensureTables(client);
+    const result = await client.query(`
+      UPDATE cliente_offline_eventos
+      SET fim_offline = $2,
+          fim_estimado = FALSE
+      WHERE id = $1
+        AND inicio_offline <= $2
+      RETURNING id
+    `, [eventId, fim]);
+    return result.rowCount > 0;
   });
 }
