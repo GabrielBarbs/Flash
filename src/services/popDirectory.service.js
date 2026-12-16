@@ -207,7 +207,32 @@ async function resolveConcentradorForLogin(value, loginId) {
 
   let popName = "";
 
+  // Clientes de rádio usam radpop_radio_cliente; fibra usa a tabela _fibra.
   try {
+    const response = await requestIXC("radpop_radio_cliente", {
+      page: "1",
+      rp: "10",
+      sortname: "radpop_radio_cliente.id",
+      sortorder: "desc",
+      grid_param: JSON.stringify([
+        { TB: "radpop_radio_cliente.id_radusuarios", OP: "=", P: loginKey }
+      ])
+    });
+
+    for (const row of response.registros || []) {
+      const radioId = clean(row.id_pop_radio || row.id_pop);
+      const popId = clean(row.id_pop);
+      popName =
+        (radioId && directory?.popNameByRadioId.get(radioId)) ||
+        (popId && directory?.popById.get(popId)) ||
+        "";
+      if (popName) break;
+    }
+  } catch (error) {
+    console.warn("Diretório PoP: falha ao resolver rádio do login " + loginKey + ":", error.message);
+  }
+
+  if (!popName) try {
     const response = await requestIXC("radpop_radio_cliente_fibra", {
       qtype: "radpop_radio_cliente_fibra.id_login",
       query: loginKey,
