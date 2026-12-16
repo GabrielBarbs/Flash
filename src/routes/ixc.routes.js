@@ -150,6 +150,81 @@ async function buscarClientes(query) {
   };
 }
 
+function offlineResumo(login) {
+  return {
+    clienteId: clean(login.id_cliente),
+    clienteNome: clean(
+      login.razao ||
+      login.nome_cliente ||
+      login.cliente_razao ||
+      login.cliente ||
+      login.nome
+    ),
+    loginId: clean(login.id),
+    login: clean(login.login),
+    ativo: clean(login.ativo),
+    online: clean(login.online),
+    ip: clean(login.ip),
+    mac: clean(login.mac),
+    concentrador: clean(login.concentrador || login.id_concentrador),
+    inicioSessao: clean(login.ultima_conexao_inicial),
+    fimSessao: clean(login.ultima_conexao_final),
+    tempoConectado: clean(login.tempo_conectado)
+  };
+}
+
+async function listarClientesOffline() {
+  const pageSize = 500;
+  const maxRegistros = 5000;
+  const primeira = await requestIXC("radusuarios", {
+    page: "1",
+    rp: String(pageSize),
+    sortname: "radusuarios.ultima_conexao_final",
+    sortorder: "asc",
+    grid_param: JSON.stringify([
+      { TB: "radusuarios.online", OP: "=", P: "N" },
+      { TB: "radusuarios.ativo", OP: "=", P: "S" }
+    ])
+  });
+
+  const total = Math.min(Number(primeira.total || 0), maxRegistros);
+  const paginas = Math.min(Math.ceil(total / pageSize), Math.ceil(maxRegistros / pageSize));
+  const respostas = [primeira];
+
+  for (let pagina = 2; pagina <= paginas; pagina += 1) {
+    respostas.push(await requestIXC("radusuarios", {
+      page: String(pagina),
+      rp: String(pageSize),
+      sortname: "radusuarios.ultima_conexao_final",
+      sortorder: "asc",
+      grid_param: JSON.stringify([
+        { TB: "radusuarios.online", OP: "=", P: "N" },
+        { TB: "radusuarios.ativo", OP: "=", P: "S" }
+      ])
+    }));
+  }
+
+  const vistos = new Set();
+  const clientes = [];
+
+  for (const resposta of respostas) {
+    for (const login of resposta.registros || []) {
+      const item = offlineResumo(login);
+      if (!item.clienteId || vistos.has(item.loginId || item.clienteId)) continue;
+      vistos.add(item.loginId || item.clienteId);
+      clientes.push(item);
+    }
+  }
+
+  return {
+    total,
+    exibidos: clientes.length,
+    limitado: Number(primeira.total || 0) > maxRegistros,
+    consultadoEm: new Date().toISOString(),
+    clientes
+  };
+}
+
 async function obterCliente(id) {
   const response = await requestIXC("cliente", {
     qtype: "cliente.id",
@@ -468,6 +543,17 @@ async function handleIXCRoutes(req, res) {
     } catch (error) {
       console.error("IXC busca clientes:", error.message);
       send(res, 502, { error: "Falha ao pesquisar clientes no IXC" });
+    }
+
+    return true;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/clientes/offline") {
+    try {
+      send(res, 200, await listarClientesOffline());
+    } catch (error) {
+      console.error("IXC clientes offline:", error.message);
+      send(res, 502, { error: "Falha ao consultar clientes offline no IXC" });
     }
 
     return true;
