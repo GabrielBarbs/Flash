@@ -36,3 +36,7 @@ export function getCustomerDashboard(id) {
 export function getOfflineMetrics() {
   return request("/api/metricas/offs");
 }
+
+export function getOfflineCustomers() {
+  return request("/api/clientes/offline");
+}
