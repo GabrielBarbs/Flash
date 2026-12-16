@@ -18,6 +18,15 @@ function clean(value) {
   return value == null ? "" : String(value);
 }
 
+function parseIXCLocalDate(value) {
+  if (!value) return null;
+  const raw = String(value).trim();
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const normalized = raw.replace(" ", "T");
+  const date = new Date(hasTimezone ? normalized : `${normalized}-03:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 async function fetchOfflineLogins() {
   const pageSize = 500;
   const primeira = await requestIXC("radusuarios", {
@@ -146,13 +155,18 @@ async function reconciliarRecuperacoesEstimadas() {
       const estado = await fetchLoginState(loginId);
       if (estado?.online !== "S" || !estado.inicioSessao) continue;
 
-      const inicioSessao = new Date(String(estado.inicioSessao).replace(" ", "T"));
+      const inicioSessao = parseIXCLocalDate(estado.inicioSessao);
       const inicioOffline = new Date(evento.inicio_offline);
+      const fimAtual = new Date(evento.fim_offline);
+      const diferencaFim = inicioSessao && !Number.isNaN(fimAtual.getTime())
+        ? Math.abs(inicioSessao.getTime() - fimAtual.getTime())
+        : Infinity;
 
       if (
-        !Number.isNaN(inicioSessao.getTime()) &&
+        inicioSessao &&
         !Number.isNaN(inicioOffline.getTime()) &&
-        inicioSessao >= inicioOffline
+        inicioSessao >= inicioOffline &&
+        diferencaFim <= 6 * 60 * 60 * 1000
       ) {
         await correctRecoveredEvent(evento.id, estado.inicioSessao);
       }
