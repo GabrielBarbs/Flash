@@ -1,7 +1,6 @@
 const { requestIXC } = require("./ixc.service");
 const {
-  getPopDirectory,
-  resolveConcentradorLabel
+  resolveConcentradorForLogin
 } = require("./popDirectory.service");
 const { formatCustomerAddress } = require("../utils/address");
 const { Client } = require("pg");
@@ -194,10 +193,8 @@ async function saveGapEvent(current, previous) {
   }
 
   const customer = await resolveCustomer(loginInfo.clienteId);
-  const directory = await getPopDirectory();
-  const concentrador = resolveConcentradorLabel(
+  const concentrador = await resolveConcentradorForLogin(
     loginInfo.concentrador || current.nasIp || previous.nasIp || "",
-    directory,
     loginInfo.loginId
   );
 
