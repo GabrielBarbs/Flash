@@ -380,7 +380,7 @@ function Metric({ label, value, icon: Icon, accent = false }) {
 
 function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
-  const [period, setPeriod] = useState("all");
+  const [period, setPeriod] = useState("today");
   const [sort, setSort] = useState({ key: null, direction: "asc" });
 
   useEffect(() => {
@@ -610,7 +610,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
 
 function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
-  const [period, setPeriod] = useState("day");
+  const [period, setPeriod] = useState("today");
   const [sort, setSort] = useState({ key: "inicio", direction: "desc" });
 
   useEffect(() => {
