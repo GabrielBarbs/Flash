@@ -1,6 +1,7 @@
 const { requestIXC } = require("./ixc.service");
 const {
-  resolveConcentradorForLogin
+  resolveConcentradorForLogin,
+  resolveConcentradoresForItems
 } = require("./popDirectory.service");
 const { formatCustomerAddress } = require("../utils/address");
 const {
@@ -73,9 +74,11 @@ async function fetchOfflineLogins() {
     }))
   );
 
-  await Promise.all(logins.map(async (item) => {
-    item.concentrador = await resolveConcentradorForLogin(item.concentrador, item.loginId);
-  }));
+  await resolveConcentradoresForItems(logins, {
+    valueKey: "concentrador",
+    loginKey: "loginId",
+    concurrency: 5
+  });
 
   const ids = [...new Set(logins.map((item) => item.clienteId).filter(Boolean))];
 
