@@ -216,9 +216,43 @@ async function listarClientesOffline() {
     }
   }
 
+  const idsClientes = [...new Set(clientes.map((item) => item.clienteId).filter(Boolean))];
+
+  // radusuarios não expõe razão social nesta instalação. Resolve os nomes
+  // numa única leitura em lote, evitando uma requisição por cliente.
+  try {
+    if (idsClientes.length) {
+      const respostaClientes = await requestIXC("cliente", {
+        qtype: "cliente.id",
+        query: idsClientes.join(","),
+        oper: "IN",
+        page: "1",
+        rp: String(idsClientes.length),
+        sortname: "cliente.id",
+        sortorder: "asc"
+      });
+
+      const nomes = new Map(
+        (respostaClientes.registros || []).map((cliente) => [
+          clean(cliente.id),
+          clean(cliente.razao || cliente.fantasia)
+        ])
+      );
+
+      for (const item of clientes) {
+        item.clienteNome = nomes.get(item.clienteId) || item.clienteNome;
+      }
+    }
+  } catch (error) {
+    // A listagem de indisponibilidade continua disponível mesmo se o IXC
+    // recusar a operação IN para clientes.
+    console.warn("IXC nomes clientes offline:", error.message);
+  }
+
   return {
     total,
     exibidos: clientes.length,
+    nomesResolvidos: clientes.filter((item) => item.clienteNome).length,
     limitado: Number(primeira.total || 0) > maxRegistros,
     consultadoEm: new Date().toISOString(),
     clientes
