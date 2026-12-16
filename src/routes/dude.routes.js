@@ -100,6 +100,24 @@ async function handleDudeRoutes(req, res) {
 
     const result = await withDb(async (client) => {
       await ensureTables(client);
+      const recent = await client.query(`
+        SELECT id, received_at
+        FROM dude_monitor_events
+        WHERE incident_key = $1
+          AND status = $2
+          AND received_at >= NOW() - INTERVAL '10 seconds'
+        ORDER BY id DESC
+        LIMIT 1
+      `, [incidentKey, status]);
+
+      if (recent.rows.length) {
+        return {
+          duplicate: true,
+          event: recent.rows[0],
+          incident: null
+        };
+      }
+
       const event = await client.query(`
         INSERT INTO dude_monitor_events
           (device_name, device_ip, service_name, status, metric, value, threshold, message, occurred_at, incident_key, raw_payload)
@@ -134,9 +152,9 @@ async function handleDudeRoutes(req, res) {
           incident = { id: open.rows[0].id, action: "closed", durationSeconds: duration };
         }
       }
-      return { event: event.rows[0], incident };
+      return { duplicate: false, event: event.rows[0], incident };
     });
-    send(res, 202, { accepted: true, eventId: result.event.id, status, incident: result.incident });
+    send(res, 202, { accepted: true, duplicate: result.duplicate, eventId: result.event.id, status, incident: result.incident });
   } catch (error) {
     console.error("The Dude webhook:", error.message);
     send(res, error.message === "payload_too_large" ? 413 : 400, { error: error.message === "payload_too_large" ? "payload_too_large" : "invalid_payload" });
