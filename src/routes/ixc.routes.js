@@ -747,6 +747,52 @@ async function handleIXCRoutes(req, res) {
     return true;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/ixc/concentrador-probe") {
+    const candidatos = [
+      "radconcentradores",
+      "rad_concentradores",
+      "concentrador",
+      "concentradores",
+      "radpop_concentrador",
+      "radpop_concentradores",
+      "nas"
+    ];
+
+    const resultados = [];
+
+    for (const recurso of candidatos) {
+      try {
+        const response = await requestIXC(recurso, {
+          qtype: `${recurso}.id`,
+          query: "1",
+          oper: ">=",
+          page: "1",
+          rp: "1",
+          sortname: `${recurso}.id`,
+          sortorder: "asc"
+        });
+
+        const registro = (response.registros || [])[0] || null;
+
+        resultados.push({
+          recurso,
+          disponivel: true,
+          total: Number(response.total || 0),
+          campos: registro ? Object.keys(registro).sort() : []
+        });
+      } catch (error) {
+        resultados.push({
+          recurso,
+          disponivel: false,
+          erro: error.message
+        });
+      }
+    }
+
+    send(res, 200, { resultados });
+    return true;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/clientes/offline") {
     try {
       send(res, 200, await listarClientesOffline());
