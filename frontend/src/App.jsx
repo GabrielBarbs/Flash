@@ -346,6 +346,8 @@ function Metric({ label, value, icon: Icon, accent = false }) {
 
 function OfflineCustomersPage({ onBackToClients, onSelect }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
+  const [period, setPeriod] = useState("all");
+  const [sort, setSort] = useState({ key: null, direction: "asc" });
 
   useEffect(() => {
     let active = true;
@@ -363,6 +365,77 @@ function OfflineCustomersPage({ onBackToClients, onSelect }) {
     return () => { active = false; };
   }, []);
 
+  const clientes = state.data?.clientes || [];
+
+  const clientesVisiveis = useMemo(() => {
+    const now = Date.now();
+    const inicioHoje = new Date();
+    inicioHoje.setHours(0, 0, 0, 0);
+
+    const inicioPorPeriodo = {
+      today: inicioHoje.getTime(),
+      day: now - (24 * 60 * 60 * 1000),
+      week: now - (7 * 24 * 60 * 60 * 1000),
+      all: null,
+    };
+
+    const inicio = inicioPorPeriodo[period];
+
+    const filtrados = clientes.filter((item) => {
+      if (!inicio) return true;
+      const data = parseIXCDateTime(item.fimSessao);
+      return data && data.getTime() >= inicio;
+    });
+
+    if (!sort.key) return filtrados;
+
+    const valor = (item) => {
+      if (sort.key === "offline") {
+        const inicioOffline = parseIXCDateTime(item.fimSessao);
+        return inicioOffline ? Math.max(0, now - inicioOffline.getTime()) : -1;
+      }
+      if (sort.key === "lastSession") {
+        return parseIXCDateTime(item.fimSessao)?.getTime() || 0;
+      }
+      return String(item[sort.key] || "").toLocaleLowerCase("pt-BR");
+    };
+
+    return [...filtrados].sort((a, b) => {
+      const primeiro = valor(a);
+      const segundo = valor(b);
+      const resultado = typeof primeiro === "number"
+        ? primeiro - segundo
+        : primeiro.localeCompare(segundo, "pt-BR");
+
+      return sort.direction === "asc" ? resultado : -resultado;
+    });
+  }, [clientes, period, sort]);
+
+  function ordenar(key) {
+    setSort((atual) => ({
+      key,
+      direction: atual.key === key && atual.direction === "asc" ? "desc" : "asc",
+    }));
+  }
+
+  function cabecalhoOrdenavel(key, label) {
+    const ativo = sort.key === key;
+    const indicador = ativo ? (sort.direction === "asc" ? "↑" : "↓") : "↕";
+
+    return (
+      <th>
+        <button
+          type="button"
+          className={classNames("table-sort-button", ativo && "is-active")}
+          onClick={() => ordenar(key)}
+          title={ativo ? "Clique para inverter a ordem" : "Clique para ordenar"}
+        >
+          {label}<span>{indicador}</span>
+        </button>
+      </th>
+    );
+  }
+
   if (state.loading) {
     return (
       <div className="app-layout">
@@ -375,8 +448,6 @@ function OfflineCustomersPage({ onBackToClients, onSelect }) {
       </div>
     );
   }
-
-  const clientes = state.data?.clientes || [];
 
   return (
     <div className="app-layout">
@@ -418,7 +489,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect }) {
           <>
             <section className="operational-strip">
               <OperationalKpi icon={AlertCircle} label="Offline agora" value={state.data?.total || 0} tone={(state.data?.total || 0) ? "danger" : "success"} />
-              <OperationalKpi icon={Users} label="Exibidos" value={state.data?.exibidos || 0} />
+              <OperationalKpi icon={Users} label="No filtro" value={clientesVisiveis.length} />
               <OperationalKpi icon={Wifi} label="Filtro" value="PPPoE ativo" tone="neutral" />
               <OperationalKpi icon={ShieldCheck} label="Consulta" value="Somente leitura" tone="success" />
             </section>
@@ -436,27 +507,42 @@ function OfflineCustomersPage({ onBackToClients, onSelect }) {
                   <span className="panel-kicker">Tempo real</span>
                   <h2>Lista de clientes sem sessão</h2>
                 </div>
-                <span className="counter">{clientes.length}</span>
+                <span className="counter">{clientesVisiveis.length}</span>
+              </div>
+
+              <div className="offline-filters" aria-label="Filtrar por tempo offline">
+                <button className={classNames("offline-filter", period === "today" && "is-active")} type="button" onClick={() => setPeriod("today")}>
+                  Hoje <small>a partir de 00:00</small>
+                </button>
+                <button className={classNames("offline-filter", period === "day" && "is-active")} type="button" onClick={() => setPeriod("day")}>
+                  24 horas
+                </button>
+                <button className={classNames("offline-filter", period === "week" && "is-active")} type="button" onClick={() => setPeriod("week")}>
+                  7 dias
+                </button>
+                <button className={classNames("offline-filter", period === "all" && "is-active")} type="button" onClick={() => setPeriod("all")}>
+                  Tempo todo
+                </button>
               </div>
 
               <p className="offline-list-help">
-                Clique em um cliente para abrir o diagnóstico completo: tempo offline, ONU, motivo e ordem de serviço.
+                Clique no cabeçalho para ordenar. Clique no cliente para abrir o diagnóstico completo: tempo offline, ONU, motivo e ordem de serviço.
               </p>
 
               <div className="table-scroll">
                 <table>
                   <thead>
                     <tr>
-                      <th>Cliente</th>
-                      <th>Login</th>
-                      <th>Tempo offline</th>
-                      <th>Última sessão</th>
-                      <th>Concentrador</th>
-                      <th>IP anterior</th>
+                      {cabecalhoOrdenavel("clienteNome", "Cliente")}
+                      {cabecalhoOrdenavel("login", "Login")}
+                      {cabecalhoOrdenavel("offline", "Tempo offline")}
+                      {cabecalhoOrdenavel("lastSession", "Última sessão")}
+                      {cabecalhoOrdenavel("concentrador", "Concentrador")}
+                      {cabecalhoOrdenavel("ip", "IP anterior")}
                     </tr>
                   </thead>
                   <tbody>
-                    {clientes.map((item) => (
+                    {clientesVisiveis.map((item) => (
                       <tr
                         className="offline-row"
                         key={item.loginId || item.clienteId}
@@ -474,8 +560,8 @@ function OfflineCustomersPage({ onBackToClients, onSelect }) {
                         <td>{item.ip || "—"}</td>
                       </tr>
                     ))}
-                    {!clientes.length && (
-                      <tr><td colSpan="6">Nenhum cliente ativo está offline neste momento.</td></tr>
+                    {!clientesVisiveis.length && (
+                      <tr><td colSpan="6">Nenhum cliente se encaixa no período selecionado.</td></tr>
                     )}
                   </tbody>
                 </table>
