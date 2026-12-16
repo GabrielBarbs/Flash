@@ -221,11 +221,30 @@ async function resolveConcentradorForLogin(value, loginId) {
 
     for (const row of response.registros || []) {
       const radioId = clean(row.id_pop_radio || row.id_pop);
-      const popId = clean(row.id_pop);
+      const popIdFromLink = clean(row.id_pop);
       popName =
         (radioId && directory?.popNameByRadioId.get(radioId)) ||
-        (popId && directory?.popById.get(popId)) ||
+        (popIdFromLink && directory?.popById.get(popIdFromLink)) ||
         "";
+
+      // O endpoint de listagem global pode retornar zero por permissão.
+      // Nesse caso, consulta diretamente o rádio e o PoP referenciados pelo login.
+      if (!popName && radioId) {
+        const radioResponse = await requestIXC("radpop_radio", {
+          qtype: "radpop_radio.id", query: radioId, oper: "=", page: "1", rp: "1",
+          sortname: "radpop_radio.id", sortorder: "asc"
+        });
+        const radio = (radioResponse.registros || [])[0];
+        const radioPopId = clean(radio?.id_pop || popIdFromLink);
+        if (radioPopId) {
+          const popResponse = await requestIXC("radpop", {
+            qtype: "radpop.id", query: radioPopId, oper: "=", page: "1", rp: "1",
+            sortname: "radpop.id", sortorder: "asc"
+          });
+          const pop = (popResponse.registros || [])[0];
+          popName = clean(pop?.pop || pop?.nome || pop?.descricao);
+        }
+      }
       if (popName) break;
     }
   } catch (error) {
