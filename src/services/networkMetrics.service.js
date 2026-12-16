@@ -79,7 +79,13 @@ async function ensureTables(client) {
 
 function parseDate(value) {
   if (!value) return null;
-  const d = new Date(String(value).replace(" ", "T"));
+
+  const raw = String(value).trim();
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
+  const normalized = raw.replace(" ", "T");
+  const input = hasTimezone ? normalized : `${normalized}-03:00`;
+  const d = new Date(input);
+
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
@@ -423,12 +429,13 @@ async function getRecentEstimatedRecoveries(hours = 48) {
   return withDb(async (client) => {
     await ensureTables(client);
     const result = await client.query(`
-      SELECT id, login_id, cliente_id, inicio_offline, fim_offline
+      SELECT DISTINCT ON (login_id)
+        id, login_id, cliente_id, inicio_offline, fim_offline, fim_estimado
       FROM cliente_offline_eventos
       WHERE fim_offline IS NOT NULL
-        AND fim_estimado = TRUE
+        AND login_id IS NOT NULL
         AND fim_offline >= NOW() - ($1::text || ' hours')::interval
-      ORDER BY fim_offline DESC
+      ORDER BY login_id, fim_offline DESC
       LIMIT 200
     `, [String(Math.max(1, Number(hours) || 48))]);
     return result.rows;
