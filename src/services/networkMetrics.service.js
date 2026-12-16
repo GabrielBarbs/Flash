@@ -182,9 +182,15 @@ async function recordNetworkSnapshot({ cliente, rede, equipamentos, ordensServic
     }
 
     if (online && openEvent.rows.length) {
+      const fimReal = inicioSessao || new Date();
       await client.query(
-        "UPDATE cliente_offline_eventos SET fim_offline = NOW() WHERE id = $1",
-        [openEvent.rows[0].id]
+        `
+        UPDATE cliente_offline_eventos
+        SET fim_offline = $2,
+            fim_estimado = $3
+        WHERE id = $1
+        `,
+        [openEvent.rows[0].id, fimReal, !inicioSessao]
       );
     }
 
