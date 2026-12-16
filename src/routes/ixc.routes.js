@@ -747,6 +747,61 @@ async function handleIXCRoutes(req, res) {
     return true;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/ixc/radusuario-diagnostico") {
+    const loginId = clean(url.searchParams.get("login")).trim();
+
+    if (!loginId) {
+      send(res, 400, { error: "Informe ?login=<id_radusuarios>" });
+      return true;
+    }
+
+    try {
+      const response = await requestIXC("radusuarios", {
+        qtype: "radusuarios.id",
+        query: loginId,
+        oper: "=",
+        page: "1",
+        rp: "1",
+        sortname: "radusuarios.id",
+        sortorder: "asc"
+      });
+
+      const row = (response.registros || [])[0] || null;
+      if (!row) {
+        send(res, 404, { loginId, encontrado: false });
+        return true;
+      }
+
+      const camposTecnicos = {};
+      for (const [key, value] of Object.entries(row)) {
+        const normalized = key.toLowerCase();
+        if (
+          normalized.includes("concentr") ||
+          normalized.includes("transmiss") ||
+          normalized.includes("pop") ||
+          normalized.includes("radio") ||
+          normalized.includes("nas") ||
+          normalized.includes("login") ||
+          normalized === "id" ||
+          normalized.includes("cliente")
+        ) {
+          camposTecnicos[key] = value;
+        }
+      }
+
+      send(res, 200, {
+        loginId,
+        encontrado: true,
+        camposTecnicos
+      });
+    } catch (error) {
+      console.error("Diagnóstico radusuarios:", error.message);
+      send(res, 502, { error: error.message });
+    }
+
+    return true;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/ixc/concentrador-probe") {
     const candidatos = [
       "radconcentradores",
