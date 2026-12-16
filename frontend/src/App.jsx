@@ -800,8 +800,19 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
       popCounts.set(nome, (popCounts.get(nome) || 0) + 1);
     }
 
+    const popDurations = new Map();
+    for (const evento of normalizados) {
+      const nome = evento.concentrador || "Não informado";
+      const lista = popDurations.get(nome) || [];
+      lista.push(Math.max(0, Number(evento.duracao_seg || 0)));
+      popDurations.set(nome, lista);
+    }
     const pops = [...popCounts.entries()]
-      .map(([nome, count]) => ({ nome, count }))
+      .map(([nome, count]) => ({
+        nome,
+        count,
+        duracaoMedia: (popDurations.get(nome) || []).reduce((a, b) => a + b, 0) / count
+      }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 6);
 
@@ -816,6 +827,8 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
       duracaoMedia: duracoes.length ? duracoes.reduce((total, item) => total + item, 0) / duracoes.length : 0,
       faixas,
       pops,
+      popMaisQuedas: pops[0] || null,
+      popMaiorDuracao: [...pops].sort((a, b) => b.duracaoMedia - a.duracaoMedia)[0] || null,
       serie,
     };
   }, [eventosPeriodo, period]);
@@ -929,6 +942,8 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                     <OperationalKpi icon={Network} label="Via Radacct" value={metricas.viaRadacct} tone="neutral" helper="Sessões Radius" />
                     <OperationalKpi icon={Activity} label="Quedas < 1 min" value={metricas.quedasCurtas} tone={metricas.quedasCurtas ? "warning" : "neutral"} />
                     <OperationalKpi icon={CalendarDays} label="Duração média" value={formatDuration(metricas.duracaoMedia)} />
+                    <OperationalKpi icon={Network} label="PoP com mais quedas" value={metricas.popMaisQuedas?.nome || "—"} helper={metricas.popMaisQuedas ? `${metricas.popMaisQuedas.count} evento(s)` : "Sem dados"} tone={metricas.popMaisQuedas ? "warning" : "neutral"} />
+                    <OperationalKpi icon={AlertCircle} label="PoP com maior impacto" value={metricas.popMaiorDuracao?.nome || "—"} helper={metricas.popMaiorDuracao ? `média ${formatDuration(metricas.popMaiorDuracao.duracaoMedia)}` : "Sem dados"} tone={metricas.popMaiorDuracao ? "danger" : "neutral"} />
                   </div>
 
                   <div className="history-charts">
