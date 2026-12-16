@@ -358,14 +358,6 @@ function SearchScreen({ onSelect, hideSidebar = false }) {
   const content = (
       <main className="search-page">
       <section className="hero">
-        <div className="brand-mark">F</div>
-        <p className="eyebrow">Flash • Operação</p>
-        <h1>Cliente 360</h1>
-        <p className="hero-copy">
-          Encontre qualquer cliente e visualize cadastro, contratos,
-          financeiro e conectividade em um único painel.
-        </p>
-
         <div className="search-box">
           <Search size={21} />
           <input
