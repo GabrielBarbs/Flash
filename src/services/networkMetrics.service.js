@@ -57,6 +57,23 @@ async function ensureTables(client) {
     CREATE INDEX IF NOT EXISTS idx_snapshot_online
       ON cliente_rede_snapshot (online)
   `);
+
+  await client.query(`
+    ALTER TABLE cliente_offline_eventos
+      ADD COLUMN IF NOT EXISTS login TEXT,
+      ADD COLUMN IF NOT EXISTS concentrador TEXT,
+      ADD COLUMN IF NOT EXISTS ultima_conexao_final TIMESTAMPTZ
+  `);
+
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS idx_offline_eventos_login_aberto
+      ON cliente_offline_eventos (login_id, fim_offline)
+  `);
+
+  await client.query(`
+    CREATE INDEX IF NOT EXISTS idx_offline_eventos_inicio
+      ON cliente_offline_eventos (inicio_offline DESC)
+  `);
 }
 
 function parseDate(value) {
@@ -233,5 +250,138 @@ async function getOfflineMetrics() {
 
 module.exports = {
   recordNetworkSnapshot,
-  getOfflineMetrics
+  getOfflineMetrics,
+  syncCurrentOffline,
+  getOfflineHistory
 };
+
+
+async function syncCurrentOffline(logins) {
+  return withDb(async (client) => {
+    await ensureTables(client);
+
+    const agora = new Date();
+    const idsAtuais = new Set(
+      (logins || []).map((item) => String(item.loginId || item.id || "")).filter(Boolean)
+    );
+
+    const abertos = await client.query(`
+      SELECT id, login_id, cliente_id
+      FROM cliente_offline_eventos
+      WHERE fim_offline IS NULL
+    `);
+
+    const abertosPorLogin = new Map(
+      abertos.rows.map((row) => [String(row.login_id || ""), row])
+    );
+
+    for (const item of logins || []) {
+      const loginId = String(item.loginId || item.id || "");
+      const clienteId = String(item.clienteId || item.idCliente || "");
+      if (!loginId || !clienteId) continue;
+
+      if (!abertosPorLogin.has(loginId)) {
+        const inicio = parseDate(item.fimSessao || item.ultimaConexaoFinal) || agora;
+
+        await client.query(
+          `
+          INSERT INTO cliente_offline_eventos (
+            cliente_id, cliente_nome, login_id, login, concentrador,
+            inicio_offline, inicio_estimado, ultima_conexao_final
+          )
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+          `,
+          [
+            clienteId,
+            item.clienteNome || null,
+            loginId,
+            item.login || null,
+            item.concentrador || null,
+            inicio,
+            !(item.fimSessao || item.ultimaConexaoFinal),
+            parseDate(item.fimSessao || item.ultimaConexaoFinal)
+          ]
+        );
+      } else if (item.clienteNome) {
+        await client.query(
+          `
+          UPDATE cliente_offline_eventos
+          SET cliente_nome = COALESCE(NULLIF($2,''), cliente_nome),
+              login = COALESCE(NULLIF($3,''), login),
+              concentrador = COALESCE(NULLIF($4,''), concentrador),
+              ultima_conexao_final = COALESCE($5, ultima_conexao_final)
+          WHERE id = $1
+          `,
+          [
+            abertosPorLogin.get(loginId).id,
+            item.clienteNome,
+            item.login || "",
+            item.concentrador || "",
+            parseDate(item.fimSessao || item.ultimaConexaoFinal)
+          ]
+        );
+      }
+    }
+
+    for (const aberto of abertos.rows) {
+      const loginId = String(aberto.login_id || "");
+      if (loginId && !idsAtuais.has(loginId)) {
+        await client.query(
+          "UPDATE cliente_offline_eventos SET fim_offline = $2 WHERE id = $1",
+          [aberto.id, agora]
+        );
+      }
+    }
+
+    return {
+      offlineAgora: idsAtuais.size,
+      eventosAbertosAntes: abertos.rows.length
+    };
+  });
+}
+
+async function getOfflineHistory() {
+  return withDb(async (client) => {
+    await ensureTables(client);
+
+    const resumo = await client.query(`
+      SELECT
+        COUNT(*)::int AS total_eventos,
+        COUNT(*) FILTER (WHERE fim_offline IS NOT NULL)::int AS normalizados,
+        COUNT(*) FILTER (WHERE fim_offline IS NULL)::int AS ainda_offline,
+        COALESCE(AVG(EXTRACT(EPOCH FROM (fim_offline - inicio_offline)))
+          FILTER (WHERE fim_offline IS NOT NULL), 0)::bigint AS duracao_media_seg
+      FROM cliente_offline_eventos
+    `);
+
+    const eventos = await client.query(`
+      SELECT
+        id,
+        cliente_id,
+        cliente_nome,
+        login_id,
+        login,
+        concentrador,
+        inicio_offline,
+        fim_offline,
+        inicio_estimado,
+        ultima_conexao_final,
+        motivo,
+        os_aberta_id,
+        os_mensagem,
+        CASE
+          WHEN fim_offline IS NOT NULL
+          THEN EXTRACT(EPOCH FROM (fim_offline - inicio_offline))::bigint
+          ELSE EXTRACT(EPOCH FROM (NOW() - inicio_offline))::bigint
+        END AS duracao_seg
+      FROM cliente_offline_eventos
+      ORDER BY inicio_offline DESC
+      LIMIT 5000
+    `);
+
+    return {
+      resumo: resumo.rows[0],
+      eventos: eventos.rows
+    };
+  });
+}
