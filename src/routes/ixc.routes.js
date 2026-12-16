@@ -639,6 +639,114 @@ async function handleIXCRoutes(req, res) {
     return true;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/ixc/pop-login-diagnostico") {
+    const loginId = clean(url.searchParams.get("login")).trim();
+
+    if (!loginId) {
+      send(res, 400, { error: "Informe ?login=<id_radusuarios>" });
+      return true;
+    }
+
+    try {
+      const [radioCliente, fibraCliente] = await Promise.all([
+        requestIXC("radpop_radio_cliente", {
+          page: "1",
+          rp: "20",
+          sortname: "radpop_radio_cliente.id",
+          sortorder: "asc",
+          grid_param: JSON.stringify([
+            { TB: "radpop_radio_cliente.id_radusuarios", OP: "=", P: loginId }
+          ])
+        }),
+        requestIXC("radpop_radio_cliente_fibra", {
+          page: "1",
+          rp: "20",
+          sortname: "radpop_radio_cliente_fibra.id",
+          sortorder: "asc",
+          grid_param: JSON.stringify([
+            { TB: "radpop_radio_cliente_fibra.id_login", OP: "=", P: loginId }
+          ])
+        })
+      ]);
+
+      const radioIds = [
+        ...(radioCliente.registros || []).map((row) => clean(row.id_pop_radio || row.id_pop)),
+        ...(fibraCliente.registros || []).map((row) => clean(row.id_transmissor || row.id_pop_radio || row.id_pop))
+      ].filter(Boolean);
+
+      let radios = [];
+      if (radioIds.length) {
+        const response = await requestIXC("radpop_radio", {
+          qtype: "radpop_radio.id",
+          query: [...new Set(radioIds)].join(","),
+          oper: "IN",
+          page: "1",
+          rp: "100",
+          sortname: "radpop_radio.id",
+          sortorder: "asc"
+        });
+        radios = response.registros || [];
+      }
+
+      const popIds = [
+        ...(radioCliente.registros || []).map((row) => clean(row.id_pop)),
+        ...(fibraCliente.registros || []).map((row) => clean(row.id_pop)),
+        ...radios.map((row) => clean(row.id_pop))
+      ].filter(Boolean);
+
+      let pops = [];
+      if (popIds.length) {
+        const response = await requestIXC("radpop", {
+          qtype: "radpop.id",
+          query: [...new Set(popIds)].join(","),
+          oper: "IN",
+          page: "1",
+          rp: "100",
+          sortname: "radpop.id",
+          sortorder: "asc"
+        });
+        pops = response.registros || [];
+      }
+
+      send(res, 200, {
+        loginId,
+        radioCliente: (radioCliente.registros || []).map((row) => ({
+          id: clean(row.id),
+          id_radusuarios: clean(row.id_radusuarios),
+          id_pop_radio: clean(row.id_pop_radio),
+          id_pop: clean(row.id_pop),
+          name: clean(row.name)
+        })),
+        fibraCliente: (fibraCliente.registros || []).map((row) => ({
+          id: clean(row.id),
+          id_login: clean(row.id_login),
+          id_transmissor: clean(row.id_transmissor),
+          id_pop_radio: clean(row.id_pop_radio),
+          id_pop: clean(row.id_pop),
+          nome: clean(row.nome)
+        })),
+        radios: radios.map((row) => ({
+          id: clean(row.id),
+          id_pop: clean(row.id_pop),
+          descricao: clean(row.descricao),
+          ip: clean(row.ip),
+          ativo: clean(row.ativo)
+        })),
+        pops: pops.map((row) => ({
+          id: clean(row.id),
+          pop: clean(row.pop),
+          nome: clean(row.nome),
+          descricao: clean(row.descricao)
+        }))
+      });
+    } catch (error) {
+      console.error("Diagnóstico PoP por login:", error.message);
+      send(res, 502, { error: error.message });
+    }
+
+    return true;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/clientes/offline") {
     try {
       send(res, 200, await listarClientesOffline());
