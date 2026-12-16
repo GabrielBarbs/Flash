@@ -694,7 +694,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
                         <td>{item.login || "—"}</td>
                         <td><span className="offline-duration">{item.fimSessao ? formatOfflineDuration(item.fimSessao) : "Sem horário"}</span></td>
                         <td>{item.fimSessao || "Não informado"}</td>
-                        <td>{item.concentrador || "—"}</td>
+                        <td>{item.concentrador === "201.216.83.0" ? <><strong>PoP não identificado</strong><small className="table-secondary">Concentrador 201.216.83.0</small></> : (item.concentrador || "—")}</td>
                         <td>{item.ip || "—"}</td>
                       </tr>
                     ))}
