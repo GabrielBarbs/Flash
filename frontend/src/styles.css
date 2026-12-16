@@ -1182,3 +1182,76 @@ tbody tr:hover { background: #151515; }
   font-size: 11px;
   font-weight: 800;
 }
+
+
+.offline-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 2px 0 11px;
+}
+
+.offline-filter {
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 1px solid #303030;
+  border-radius: 5px;
+  background: #141414;
+  color: #a3a3a3;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, color .15s ease;
+}
+
+.offline-filter small {
+  margin-left: 4px;
+  color: #6e6e6e;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.offline-filter:hover {
+  border-color: #555;
+  color: #f1f1f1;
+}
+
+.offline-filter.is-active {
+  border-color: #8a2424;
+  background: #291212;
+  color: #fecaca;
+}
+
+.offline-filter.is-active small {
+  color: #fca5a5;
+}
+
+.table-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+
+.table-sort-button span {
+  color: #656565;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.table-sort-button:hover,
+.table-sort-button.is-active {
+  color: #ececec;
+}
+
+.table-sort-button.is-active span {
+  color: #f87171;
+}
