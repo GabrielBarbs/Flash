@@ -1,5 +1,10 @@
 const { requestIXC } = require("./ixc.service");
-const { syncCurrentOffline } = require("./networkMetrics.service");
+const {
+  syncCurrentOffline,
+  getOpenOfflineEvents,
+  getRecentEstimatedRecoveries,
+  correctRecoveredEvent
+} = require("./networkMetrics.service");
 
 const INTERVAL_MS = Math.max(
   30000,
@@ -86,13 +91,86 @@ async function fetchOfflineLogins() {
   return logins;
 }
 
+async function fetchLoginState(loginId) {
+  const response = await requestIXC("radusuarios", {
+    qtype: "radusuarios.id",
+    query: String(loginId),
+    oper: "=",
+    page: "1",
+    rp: "1",
+    sortname: "radusuarios.id",
+    sortorder: "asc"
+  });
+
+  const login = (response.registros || [])[0] || null;
+  if (!login) return null;
+
+  return {
+    loginId: clean(login.id),
+    online: clean(login.online),
+    inicioSessao: clean(login.ultima_conexao_inicial),
+    fimSessao: clean(login.ultima_conexao_final)
+  };
+}
+
+async function obterRecuperacoes(loginsOffline) {
+  const idsAtuais = new Set(loginsOffline.map((item) => String(item.loginId || "")));
+  const abertos = await getOpenOfflineEvents();
+  const recuperacoes = {};
+
+  for (const evento of abertos) {
+    const loginId = String(evento.login_id || "");
+    if (!loginId || idsAtuais.has(loginId)) continue;
+
+    try {
+      const estado = await fetchLoginState(loginId);
+      if (estado?.online === "S" && estado.inicioSessao) {
+        recuperacoes[loginId] = estado;
+      }
+    } catch (error) {
+      console.warn(`Monitor offline: falha ao confirmar recuperação do login ${loginId}:`, error.message);
+    }
+  }
+
+  return recuperacoes;
+}
+
+async function reconciliarRecuperacoesEstimadas() {
+  const eventos = await getRecentEstimatedRecoveries(48);
+
+  for (const evento of eventos) {
+    const loginId = String(evento.login_id || "");
+    if (!loginId) continue;
+
+    try {
+      const estado = await fetchLoginState(loginId);
+      if (estado?.online !== "S" || !estado.inicioSessao) continue;
+
+      const inicioSessao = new Date(String(estado.inicioSessao).replace(" ", "T"));
+      const inicioOffline = new Date(evento.inicio_offline);
+
+      if (
+        !Number.isNaN(inicioSessao.getTime()) &&
+        !Number.isNaN(inicioOffline.getTime()) &&
+        inicioSessao >= inicioOffline
+      ) {
+        await correctRecoveredEvent(evento.id, estado.inicioSessao);
+      }
+    } catch (error) {
+      console.warn(`Monitor offline: falha ao reconciliar evento ${evento.id}:`, error.message);
+    }
+  }
+}
+
 async function runOfflineMonitor() {
   if (running) return;
   running = true;
 
   try {
     const logins = await fetchOfflineLogins();
-    const resultado = await syncCurrentOffline(logins);
+    const recuperacoes = await obterRecuperacoes(logins);
+    const resultado = await syncCurrentOffline(logins, recuperacoes);
+    await reconciliarRecuperacoesEstimadas();
     console.log(
       `Monitor offline: ${resultado.offlineAgora} offline(s) observados`
     );
