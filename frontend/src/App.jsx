@@ -77,11 +77,17 @@ function formatDuration(value) {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+
+  if (seconds < 60) {
+    return `${remainingSeconds}s`;
+  }
 
   const parts = [];
   if (days) parts.push(`${days}d`);
   if (hours || days) parts.push(`${hours}h`);
   parts.push(`${minutes}min`);
+  if (!days && !hours && remainingSeconds) parts.push(`${remainingSeconds}s`);
 
   return parts.join(" ");
 }
@@ -124,6 +130,33 @@ function getUptimeTone(value, online) {
 function getConnectionLabel(loginRede, principal) {
   if (loginRede) return loginRede.online === "S" ? "Online" : "Offline";
   return principal?.statusInternet || principal?.status || "—";
+}
+
+function translateRadiusCause(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "Não informado";
+
+  const key = raw.toLowerCase().replace(/[_\\s]+/g, "-");
+  const map = {
+    "user-request": "Encerrado pelo cliente",
+    "lost-carrier": "Perda de sinal / portadora",
+    "lost-service": "Perda de serviço",
+    "idle-timeout": "Timeout por inatividade",
+    "session-timeout": "Tempo limite da sessão",
+    "admin-reset": "Reset administrativo",
+    "admin-reboot": "Reinício administrativo",
+    "port-error": "Erro de porta",
+    "nas-error": "Erro no concentrador",
+    "nas-request": "Encerrado pelo concentrador",
+    "nas-reboot": "Reinício do concentrador",
+    "port-unneeded": "Porta não necessária",
+    "service-unavailable": "Serviço indisponível",
+    "callback": "Callback",
+    "user-error": "Erro do usuário",
+    "host-request": "Solicitação do host"
+  };
+
+  return map[key] || raw;
 }
 
 function translateStatus(value) {
@@ -694,7 +727,8 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
             <p className="eyebrow">Monitoramento persistente</p>
             <h1>Clientes que caíram e voltaram</h1>
             <div className="customer-tags">
-              <span className="id-chip">Coleta a cada 60s</span>
+              <span className="id-chip">Radacct a cada 30s</span>
+              <span className="id-chip">Polling a cada 60s</span>
               <span className="id-chip">Histórico local</span>
             </div>
           </div>
@@ -711,6 +745,8 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
             <section className="operational-strip">
               <OperationalKpi icon={Activity} label="Normalizados" value={resumo.normalizados || 0} tone="success" />
               <OperationalKpi icon={AlertCircle} label="Ainda offline" value={resumo.ainda_offline || 0} tone={(resumo.ainda_offline || 0) ? "danger" : "success"} />
+              <OperationalKpi icon={Network} label="Via Radacct" value={resumo.via_radacct || 0} tone="neutral" helper="Sessões Radius" />
+              <OperationalKpi icon={Activity} label="Quedas < 1 min" value={resumo.quedas_curtas || 0} tone={(resumo.quedas_curtas || 0) ? "warning" : "neutral"} />
               <OperationalKpi icon={CalendarDays} label="Duração média" value={formatDuration(resumo.duracao_media_seg || 0)} />
             </section>
 
@@ -743,6 +779,8 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                       {cabecalho("inicio", "Caiu em")}
                       {cabecalho("fim", "Voltou em")}
                       {cabecalho("duracao", "Tempo offline")}
+                      {cabecalho("causa_radius", "Causa Radius")}
+                      {cabecalho("origem", "Origem")}
                       {cabecalho("concentrador", "Concentrador")}
                     </tr>
                   </thead>
@@ -760,12 +798,30 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                         <td>{evento.login || "—"}</td>
                         <td>{evento.inicio_offline ? new Date(evento.inicio_offline).toLocaleString("pt-BR") : "—"}</td>
                         <td>{evento.fim_offline ? new Date(evento.fim_offline).toLocaleString("pt-BR") : "—"}</td>
-                        <td><span className="offline-duration">{formatDuration(evento.duracao_seg || 0)}</span></td>
+                        <td>
+                          <span className={classNames("offline-duration", Number(evento.duracao_seg || 0) < 60 && "is-short")}>
+                            {formatDuration(evento.duracao_seg || 0)}
+                          </span>
+                        </td>
+                        <td>
+                          <strong>{translateRadiusCause(evento.causa_radius)}</strong>
+                          {evento.causa_radius && <small className="table-secondary">{evento.causa_radius}</small>}
+                        </td>
+                        <td>
+                          <span className={classNames("source-badge", evento.origem === "radacct" ? "is-radacct" : "is-polling")}>
+                            {evento.origem === "radacct" ? "Radacct" : "Monitor"}
+                          </span>
+                          {evento.origem === "radacct" && evento.radacct_anterior_id && evento.radacct_atual_id && (
+                            <small className="table-secondary">
+                              #{evento.radacct_anterior_id} → #{evento.radacct_atual_id}
+                            </small>
+                          )}
+                        </td>
                         <td>{evento.concentrador || "—"}</td>
                       </tr>
                     ))}
                     {!eventosVisiveis.length && (
-                      <tr><td colSpan="6">Nenhuma queda normalizada no período selecionado.</td></tr>
+                      <tr><td colSpan="8">Nenhuma queda normalizada no período selecionado.</td></tr>
                     )}
                   </tbody>
                 </table>
