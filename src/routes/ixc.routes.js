@@ -711,7 +711,52 @@ async function handleIXCRoutes(req, res) {
       extraError = error.message;
     }
 
+    let radioClienteTotal = 0;
+    let fibraCliente = null;
+    let fibraTotal = 0;
+    let fibraError = null;
+
+    try {
+      const amostra = await requestIXC("radpop_radio_cliente", {
+        qtype: "radpop_radio_cliente.id",
+        query: "1",
+        oper: ">=",
+        page: "1",
+        rp: "1",
+        sortname: "radpop_radio_cliente.id",
+        sortorder: "asc"
+      });
+      radioClienteTotal = Number(amostra.total || 0);
+
+      fibraCliente = await requestIXC("radpop_radio_cliente_fibra", {
+        qtype: "radpop_radio_cliente_fibra.id",
+        query: "1",
+        oper: ">=",
+        page: "1",
+        rp: "5",
+        sortname: "radpop_radio_cliente_fibra.id",
+        sortorder: "asc",
+        grid_param: JSON.stringify([
+          { TB: "radpop_radio_cliente_fibra.id_login", OP: "=", P: "276" }
+        ])
+      });
+      fibraTotal = Number(fibraCliente.total || 0);
+    } catch (error) {
+      fibraError = error.message;
+    }
+
     send(res, 200, {
+      radioClienteTotal,
+      fibraTotal,
+      fibraError,
+      fibraCliente: (fibraCliente?.registros || []).map((row) => ({
+        id: row.id,
+        id_login: row.id_login,
+        id_transmissor: row.id_transmissor,
+        nome: row.nome,
+        mac: row.mac,
+        onu_tipo: row.onu_tipo
+      })),
       nasError,
       popError,
       extraError,
