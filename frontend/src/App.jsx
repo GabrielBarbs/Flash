@@ -746,8 +746,6 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
     );
   }
 
-  const resumo = state.data?.resumo || {};
-
   return (
     <div className="app-layout">
       <Sidebar
@@ -770,34 +768,10 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
           </div>
         </header>
 
-        <section className="customer-header">
-          <div>
-            <p className="eyebrow">Monitoramento persistente</p>
-            <h1>Clientes que caíram e voltaram</h1>
-            <div className="customer-tags">
-              <span className="id-chip">Radacct a cada 30s</span>
-              <span className="id-chip">Polling a cada 60s</span>
-              <span className="id-chip">Histórico local</span>
-            </div>
-          </div>
-          <div className="header-summary">
-            <span>Total de eventos</span>
-            <strong>{resumo.total_eventos || 0}</strong>
-          </div>
-        </section>
-
         {state.error ? (
           <div className="error-banner"><AlertCircle size={18} />{state.error}</div>
         ) : (
           <>
-            <section className="operational-strip">
-              <OperationalKpi icon={Activity} label="Normalizados" value={resumo.normalizados || 0} tone="success" />
-              <OperationalKpi icon={AlertCircle} label="Ainda offline" value={resumo.ainda_offline || 0} tone={(resumo.ainda_offline || 0) ? "danger" : "success"} />
-              <OperationalKpi icon={Network} label="Via Radacct" value={resumo.via_radacct || 0} tone="neutral" helper="Sessões Radius" />
-              <OperationalKpi icon={Activity} label="Quedas < 1 min" value={resumo.quedas_curtas || 0} tone={(resumo.quedas_curtas || 0) ? "warning" : "neutral"} />
-              <OperationalKpi icon={CalendarDays} label="Duração média" value={formatDuration(resumo.duracao_media_seg || 0)} />
-            </section>
-
             <article className="panel table-panel">
               <div className="panel-heading">
                 <div>
