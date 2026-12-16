@@ -1,7 +1,8 @@
 const { requestIXC } = require("../services/ixc.service");
 const {
   getPopDirectory,
-  resolveConcentradorLabel
+  resolveConcentradorLabel,
+  resolveConcentradorForLogin
 } = require("../services/popDirectory.service");
 const { formatCustomerAddress } = require("../utils/address");
 const {
@@ -92,12 +93,10 @@ async function obterRede(clienteId) {
     });
 
     const logins = (response.registros || []).map(loginResumo);
-    const directory = await getPopDirectory();
-
-    for (const login of logins) {
+    await Promise.all(logins.map(async (login) => {
       const rawConcentrador = login.concentrador || login.concentradorId;
-      login.concentrador = resolveConcentradorLabel(rawConcentrador, directory, login.id);
-    }
+      login.concentrador = await resolveConcentradorForLogin(rawConcentrador, login.id);
+    }));
 
     logins.sort((a, b) => {
       if (a.online === "S" && b.online !== "S") return -1;
@@ -267,11 +266,9 @@ async function listarClientesOffline() {
     console.warn("IXC nomes clientes offline:", error.message);
   }
 
-  const directory = await getPopDirectory();
-
-  for (const item of clientes) {
-    item.concentrador = resolveConcentradorLabel(item.concentrador, directory, item.loginId);
-  }
+  await Promise.all(clientes.map(async (item) => {
+    item.concentrador = await resolveConcentradorForLogin(item.concentrador, item.loginId);
+  }));
 
   return {
     total,
