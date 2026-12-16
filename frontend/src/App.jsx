@@ -22,7 +22,7 @@ import {
   Wrench,
   Boxes,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineMetrics, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, searchCustomers } from "./api";
 
 function parseMoney(value) {
   if (typeof value === "number") {
@@ -190,7 +190,7 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
   const items = [
     { key: "clientes", label: "Clientes", icon: Users, enabled: true },
     { key: "financeiro", label: "Financeiro", icon: CircleDollarSign, enabled: false },
-    { key: "rede", label: "Rede", icon: Network, enabled: true },
+    { key: "rede", label: "Clientes offline", icon: Network, enabled: true },
     { key: "chamados", label: "Chamados", icon: Wrench, enabled: false },
     { key: "equipamentos", label: "Equipamentos", icon: Boxes, enabled: false },
   ];
@@ -344,7 +344,7 @@ function Metric({ label, value, icon: Icon, accent = false }) {
   );
 }
 
-function OfflineMetricsPage({ onBackToClients }) {
+function OfflineCustomersPage({ onBackToClients, onSelect }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
 
   useEffect(() => {
@@ -352,7 +352,7 @@ function OfflineMetricsPage({ onBackToClients }) {
 
     async function load() {
       try {
-        const data = await getOfflineMetrics();
+        const data = await getOfflineCustomers();
         if (active) setState({ loading: false, error: "", data });
       } catch (error) {
         if (active) setState({ loading: false, error: error.message, data: null });
@@ -366,17 +366,17 @@ function OfflineMetricsPage({ onBackToClients }) {
   if (state.loading) {
     return (
       <div className="app-layout">
-        <Sidebar activeModule="rede" />
+        <Sidebar activeModule="rede" onModuleChange={(module) => module === "clientes" && onBackToClients()} />
         <div className="center-state">
           <div className="loader" />
-          <strong>Carregando métricas de indisponibilidade...</strong>
+          <strong>Consultando clientes offline no IXC...</strong>
+          <span>Leitura paginada de sessões PPPoE ativas.</span>
         </div>
       </div>
     );
   }
 
-  const resumo = state.data?.resumo || {};
-  const offlineAgora = state.data?.offlineAgora || [];
+  const clientes = state.data?.clientes || [];
 
   return (
     <div className="app-layout">
@@ -389,25 +389,26 @@ function OfflineMetricsPage({ onBackToClients }) {
           </button>
           <div className="brand-inline">
             <div className="brand-mark brand-mark--small">F</div>
-            <span>Métricas de indisponibilidade</span>
+            <span>Clientes offline</span>
           </div>
           <div className="secure-label">
             <ShieldCheck size={16} />
-            Dados locais
+            IXC • somente leitura
           </div>
         </header>
 
         <section className="customer-header">
           <div>
-            <p className="eyebrow">Rede</p>
-            <h1>Indisponibilidades observadas</h1>
+            <p className="eyebrow">Monitoramento de rede</p>
+            <h1>Clientes offline</h1>
             <div className="customer-tags">
-              <span className="id-chip">Base local de snapshots</span>
+              <span className="id-chip">Sessões PPPoE ativas</span>
+              <span className="id-chip">Atualização sob demanda</span>
             </div>
           </div>
           <div className="header-summary">
-            <span>Observação</span>
-            <strong>Sem varredura extra no IXC</strong>
+            <span>Última consulta</span>
+            <strong>{state.data?.consultadoEm ? new Date(state.data.consultadoEm).toLocaleString("pt-BR") : "—"}</strong>
           </div>
         </section>
 
@@ -416,20 +417,31 @@ function OfflineMetricsPage({ onBackToClients }) {
         ) : (
           <>
             <section className="operational-strip">
-              <OperationalKpi icon={Users} label="Observados" value={resumo.observados || 0} />
-              <OperationalKpi icon={Wifi} label="Online" value={resumo.online || 0} tone="success" />
-              <OperationalKpi icon={AlertCircle} label="Offline" value={resumo.offline || 0} tone={(resumo.offline || 0) ? "danger" : "success"} />
-              <OperationalKpi icon={Wrench} label="Offline com OS" value={resumo.offline_com_os || 0} tone={(resumo.offline_com_os || 0) ? "warning" : "neutral"} />
+              <OperationalKpi icon={AlertCircle} label="Offline agora" value={state.data?.total || 0} tone={(state.data?.total || 0) ? "danger" : "success"} />
+              <OperationalKpi icon={Users} label="Exibidos" value={state.data?.exibidos || 0} />
+              <OperationalKpi icon={Wifi} label="Filtro" value="PPPoE ativo" tone="neutral" />
+              <OperationalKpi icon={ShieldCheck} label="Consulta" value="Somente leitura" tone="success" />
             </section>
+
+            {state.data?.limitado && (
+              <div className="error-banner">
+                <AlertCircle size={18} />
+                A lista foi limitada a 5.000 registros para proteger o IXC.
+              </div>
+            )}
 
             <article className="panel table-panel">
               <div className="panel-heading">
                 <div>
-                  <span className="panel-kicker">Agora</span>
-                  <h2>Clientes offline observados</h2>
+                  <span className="panel-kicker">Tempo real</span>
+                  <h2>Lista de clientes sem sessão</h2>
                 </div>
-                <span className="counter">{offlineAgora.length}</span>
+                <span className="counter">{clientes.length}</span>
               </div>
+
+              <p className="offline-list-help">
+                Clique em um cliente para abrir o diagnóstico completo: tempo offline, ONU, motivo e ordem de serviço.
+              </p>
 
               <div className="table-scroll">
                 <table>
@@ -437,25 +449,33 @@ function OfflineMetricsPage({ onBackToClients }) {
                     <tr>
                       <th>Cliente</th>
                       <th>Login</th>
-                      <th>Desde</th>
-                      <th>Motivo</th>
-                      <th>OS</th>
-                      <th>Última observação</th>
+                      <th>Tempo offline</th>
+                      <th>Última sessão</th>
+                      <th>Concentrador</th>
+                      <th>IP anterior</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {offlineAgora.map((item) => (
-                      <tr key={item.cliente_id}>
-                        <td>{item.cliente_nome || `#${item.cliente_id}`}</td>
+                    {clientes.map((item) => (
+                      <tr
+                        className="offline-row"
+                        key={item.loginId || item.clienteId}
+                        onClick={() => item.clienteId && onSelect(item.clienteId)}
+                        title="Abrir diagnóstico do cliente"
+                      >
+                        <td>
+                          <strong>{item.clienteNome || `Cliente #${item.clienteId}`}</strong>
+                          <small className="table-secondary">ID {item.clienteId}</small>
+                        </td>
                         <td>{item.login || "—"}</td>
-                        <td>{item.fim_sessao ? formatOfflineDuration(item.fim_sessao) : "Não identificado"}</td>
-                        <td>{truncateText(item.motivo, 80)}</td>
-                        <td>{item.os_aberta_id ? `#${item.os_aberta_id}` : "—"}</td>
-                        <td>{item.ultima_observacao || "—"}</td>
+                        <td><span className="offline-duration">{item.fimSessao ? formatOfflineDuration(item.fimSessao) : "Sem horário"}</span></td>
+                        <td>{item.fimSessao || "Não informado"}</td>
+                        <td>{item.concentrador || "—"}</td>
+                        <td>{item.ip || "—"}</td>
                       </tr>
                     ))}
-                    {!offlineAgora.length && (
-                      <tr><td colSpan="6">Nenhum cliente offline observado até agora.</td></tr>
+                    {!clientes.length && (
+                      <tr><td colSpan="6">Nenhum cliente ativo está offline neste momento.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -468,7 +488,7 @@ function OfflineMetricsPage({ onBackToClients }) {
   );
 }
 
-function Dashboard({ customerId, onBack }) {
+function Dashboard({ customerId, onBack, onOpenOffline }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
 
   useEffect(() => {
@@ -613,7 +633,7 @@ function Dashboard({ customerId, onBack }) {
 
   return (
     <div className="app-layout">
-      <Sidebar activeModule="clientes" />
+      <Sidebar activeModule="clientes" onModuleChange={(module) => module === "rede" && onOpenOffline?.()} />
       <main className="dashboard-page">
       <header className="dashboard-topbar">
         <button className="back-button" onClick={onBack}>
@@ -1013,7 +1033,7 @@ export default function App() {
   const [module, setModule] = useState("clientes");
 
   if (module === "rede") {
-    return <OfflineMetricsPage onBackToClients={() => setModule("clientes")} />;
+    return <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} />;
   }
 
   if (!customerId) {
@@ -1025,5 +1045,5 @@ export default function App() {
     );
   }
 
-  return <Dashboard customerId={customerId} onBack={() => setCustomerId(null)} />;
+  return <Dashboard customerId={customerId} onBack={() => setCustomerId(null)} onOpenOffline={() => setModule("rede")} />;
 }
