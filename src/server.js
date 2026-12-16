@@ -4,6 +4,7 @@ const path = require("path");
 const { validateEnv, port } = require("./config/env");
 const { handleHealthRoutes } = require("./routes/health.routes");
 const { handleIXCRoutes } = require("./routes/ixc.routes");
+const { handleDudeRoutes } = require("./routes/dude.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 const { processRadacctIncremental } = require("./services/radacctMonitor.service");
@@ -76,6 +77,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
 
     if (await handleHealthRoutes(req, res)) return;
+    if (await handleDudeRoutes(req, res)) return;
     if (await handleIXCRoutes(req, res)) return;
     if (await handleOfflineHistoryRoutes(req, res)) return;
 
