@@ -1255,3 +1255,34 @@ tbody tr:hover { background: #151515; }
 .table-sort-button.is-active span {
   color: #f87171;
 }
+
+
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 7px;
+  border-radius: 4px;
+  border: 1px solid #333;
+  background: #171717;
+  color: #b7b7b7;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.source-badge.is-radacct {
+  border-color: #234b33;
+  background: #0f1913;
+  color: #86efac;
+}
+
+.source-badge.is-polling {
+  border-color: #3a3a3a;
+  color: #a3a3a3;
+}
+
+.offline-duration.is-short {
+  border-color: #5b4518;
+  background: #1f1808;
+  color: #fde68a;
+}
