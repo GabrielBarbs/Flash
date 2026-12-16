@@ -1,4 +1,8 @@
 const { requestIXC } = require("./ixc.service");
+const {
+  getPopDirectory,
+  resolveConcentradorLabel
+} = require("./popDirectory.service");
 const { Client } = require("pg");
 const { db } = require("../config/env");
 
@@ -185,6 +189,11 @@ async function saveGapEvent(current, previous) {
   }
 
   const customerName = await resolveCustomerName(loginInfo.clienteId);
+  const directory = await getPopDirectory();
+  const concentrador = resolveConcentradorLabel(
+    loginInfo.concentrador || current.nasIp || previous.nasIp || "",
+    directory
+  );
 
   return withDb(async (client) => {
     await ensureTables(client);
@@ -228,7 +237,7 @@ async function saveGapEvent(current, previous) {
         customerName || null,
         loginInfo.loginId || null,
         loginInfo.login || current.username,
-        loginInfo.concentrador || current.nasIp || previous.nasIp || null,
+        concentrador || null,
         startOffline,
         recoveredAt,
         previous.id,

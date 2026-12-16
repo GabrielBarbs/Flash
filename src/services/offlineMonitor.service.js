@@ -1,5 +1,9 @@
 const { requestIXC } = require("./ixc.service");
 const {
+  getPopDirectory,
+  resolveConcentradorLabel
+} = require("./popDirectory.service");
+const {
   syncCurrentOffline,
   getOpenOfflineEvents,
   getRecentEstimatedRecoveries,
@@ -67,6 +71,12 @@ async function fetchOfflineLogins() {
       fimSessao: clean(login.ultima_conexao_final)
     }))
   );
+
+  const directory = await getPopDirectory();
+
+  for (const item of logins) {
+    item.concentrador = resolveConcentradorLabel(item.concentrador, directory);
+  }
 
   const ids = [...new Set(logins.map((item) => item.clienteId).filter(Boolean))];
 

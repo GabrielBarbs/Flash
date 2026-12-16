@@ -1,5 +1,9 @@
 const { requestIXC } = require("../services/ixc.service");
 const {
+  getPopDirectory,
+  resolveConcentradorLabel
+} = require("../services/popDirectory.service");
+const {
   recordNetworkSnapshot,
   getOfflineMetrics
 } = require("../services/networkMetrics.service");
@@ -87,6 +91,12 @@ async function obterRede(clienteId) {
     });
 
     const logins = (response.registros || []).map(loginResumo);
+    const directory = await getPopDirectory();
+
+    for (const login of logins) {
+      const rawConcentrador = login.concentrador || login.concentradorId;
+      login.concentrador = resolveConcentradorLabel(rawConcentrador, directory);
+    }
 
     logins.sort((a, b) => {
       if (a.online === "S" && b.online !== "S") return -1;
@@ -247,6 +257,12 @@ async function listarClientesOffline() {
     // A listagem de indisponibilidade continua disponível mesmo se o IXC
     // recusar a operação IN para clientes.
     console.warn("IXC nomes clientes offline:", error.message);
+  }
+
+  const directory = await getPopDirectory();
+
+  for (const item of clientes) {
+    item.concentrador = resolveConcentradorLabel(item.concentrador, directory);
   }
 
   return {

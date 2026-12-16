@@ -1,5 +1,9 @@
 const { Client } = require("pg");
 const { db } = require("../config/env");
+const {
+  getPopDirectory,
+  resolveConcentradorLabel
+} = require("./popDirectory.service");
 
 async function withDb(fn) {
   const client = new Client(db);
@@ -366,6 +370,8 @@ async function syncCurrentOffline(logins, recuperacoes = {}) {
 }
 
 async function getOfflineHistory() {
+  const directory = await getPopDirectory().catch(() => null);
+
   return withDb(async (client) => {
     await ensureTables(client);
 
@@ -414,6 +420,10 @@ async function getOfflineHistory() {
       ORDER BY inicio_offline DESC
       LIMIT 5000
     `);
+
+    for (const evento of eventos.rows) {
+      evento.concentrador = resolveConcentradorLabel(evento.concentrador, directory);
+    }
 
     return {
       resumo: resumo.rows[0],

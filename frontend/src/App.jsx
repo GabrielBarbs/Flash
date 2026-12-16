@@ -571,7 +571,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
                       {cabecalhoOrdenavel("login", "Login")}
                       {cabecalhoOrdenavel("offline", "Tempo offline")}
                       {cabecalhoOrdenavel("lastSession", "Última sessão")}
-                      {cabecalhoOrdenavel("concentrador", "Concentrador")}
+                      {cabecalhoOrdenavel("concentrador", "PoP")}
                       {cabecalhoOrdenavel("ip", "IP anterior")}
                     </tr>
                   </thead>
@@ -781,7 +781,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                       {cabecalho("duracao", "Tempo offline")}
                       {cabecalho("causa_radius", "Causa Radius")}
                       {cabecalho("origem", "Origem")}
-                      {cabecalho("concentrador", "Concentrador")}
+                      {cabecalho("concentrador", "PoP")}
                     </tr>
                   </thead>
                   <tbody>
@@ -1180,7 +1180,7 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
                   <Metric icon={Network} label="IP atual" value={loginRede?.ip || "—"} />
                   <Metric icon={Activity} label="Uptime" value={formatDuration(loginRede?.tempoConectado)} accent />
                   <Metric icon={HardDrive} label="MAC" value={loginRede?.mac || onu?.mac || "—"} />
-                  <Metric icon={Network} label="Concentrador" value={loginRede?.concentrador || loginRede?.concentradorId || "—"} />
+                  <Metric icon={Network} label="PoP" value={loginRede?.concentrador || loginRede?.concentradorId || "—"} />
                   <Metric icon={CalendarDays} label="Início" value={loginRede?.inicioSessao || "—"} />
                 </DiagnosticGroup>
 
