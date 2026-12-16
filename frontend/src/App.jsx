@@ -624,7 +624,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
   return (
     <div className="app-layout">
       <Sidebar activeModule="rede" onModuleChange={(module) => module === "clientes" ? onBackToClients() : onNavigate?.(module)} />
-      <main className="dashboard-page">
+      <main className="dashboard-page history-page">
         <header className="dashboard-topbar">
           <button className="back-button" onClick={onBackToClients}>
             <ArrowLeft size={17} />
@@ -640,32 +640,10 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
           </div>
         </header>
 
-        <section className="customer-header">
-          <div>
-            <p className="eyebrow">Monitoramento de rede</p>
-            <h1>Clientes offline</h1>
-            <div className="customer-tags">
-              <span className="id-chip">Sessões PPPoE ativas</span>
-              <span className="id-chip">Atualização sob demanda</span>
-            </div>
-          </div>
-          <div className="header-summary">
-            <span>Última consulta</span>
-            <strong>{state.data?.consultadoEm ? new Date(state.data.consultadoEm).toLocaleString("pt-BR") : "—"}</strong>
-          </div>
-        </section>
-
         {state.error ? (
           <div className="error-banner"><AlertCircle size={18} />{state.error}</div>
         ) : (
           <>
-            <section className="operational-strip">
-              <OperationalKpi icon={AlertCircle} label="Offline agora" value={state.data?.total || 0} tone={(state.data?.total || 0) ? "danger" : "success"} />
-              <OperationalKpi icon={Users} label="No filtro" value={clientesVisiveis.length} />
-              <OperationalKpi icon={Wifi} label="Filtro" value="PPPoE ativo" tone="neutral" />
-              <OperationalKpi icon={ShieldCheck} label="Consulta" value="Somente leitura" tone="success" />
-            </section>
-
             {state.data?.limitado && (
               <div className="error-banner">
                 <AlertCircle size={18} />
