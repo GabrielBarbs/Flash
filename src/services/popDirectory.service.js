@@ -10,6 +10,7 @@ let directoryCache = null;
 let directoryLoadedAt = 0;
 let directoryErrorAt = 0;
 let directoryPromise = null;
+const loginPopCache = new Map();
 
 function clean(value) {
   return value == null ? "" : String(value).trim();
@@ -99,6 +100,7 @@ function buildDirectory(nasRows, popRows, radioRows, radioClientRows) {
   }
 
   return {
+    popById,
     byNasId,
     byNasIp,
     byNasShortname,
@@ -180,5 +182,67 @@ function resolveConcentradorLabel(value, directory, loginId) {
 
 module.exports = {
   getPopDirectory,
-  resolveConcentradorLabel
+  resolveConcentradorLabel,
+  resolveConcentradorForLogin
 };
+
+
+async function resolveConcentradorForLogin(value, loginId) {
+  const directory = await getPopDirectory();
+  const resolved = resolveConcentradorLabel(value, directory, loginId);
+  const raw = clean(value);
+
+  if (resolved && !IPV4_PATTERN.test(resolved)) {
+    return resolved;
+  }
+
+  const loginKey = clean(loginId);
+  if (!loginKey) return resolved || raw;
+
+  const cached = loginPopCache.get(loginKey);
+  if (cached && Date.now() - cached.loadedAt < CACHE_TTL_MS) {
+    return cached.value || resolved || raw;
+  }
+
+  let popName = "";
+
+  try {
+    const response = await requestIXC("radpop_radio_cliente_fibra", {
+      qtype: "radpop_radio_cliente_fibra.id_login",
+      query: loginKey,
+      oper: "=",
+      page: "1",
+      rp: "10",
+      sortname: "radpop_radio_cliente_fibra.id",
+      sortorder: "desc"
+    });
+
+    for (const row of response.registros || []) {
+      const transmitterId = clean(
+        row.id_transmissor ||
+        row.id_pop_radio ||
+        row.id_radpop_radio_porta
+      );
+      const popId = clean(row.id_pop);
+
+      popName =
+        (transmitterId && directory?.popNameByRadioId.get(transmitterId)) ||
+        (popId && directory?.popById.get(popId)) ||
+        "";
+
+      if (popName) break;
+    }
+  } catch (error) {
+    console.warn(
+      `Diretório PoP: falha ao resolver fibra do login ${loginKey}:`,
+      error.message
+    );
+  }
+
+  loginPopCache.set(loginKey, {
+    value: popName,
+    loadedAt: Date.now()
+  });
+
+  return popName || resolved || raw;
+}
