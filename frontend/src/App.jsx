@@ -94,6 +94,96 @@ function formatDuration(value) {
   return parts.join(" ");
 }
 
+function buildHistoryTimeline(eventosPeriodo, period) {
+  const now = new Date();
+  const buckets = [];
+
+  if (period === "today" || period === "day") {
+    const start = new Date(now);
+
+    if (period === "today") {
+      start.setHours(0, 0, 0, 0);
+    } else {
+      start.setMinutes(0, 0, 0);
+      start.setTime(start.getTime() - 23 * 60 * 60 * 1000);
+    }
+
+    for (let i = 0; i < 24; i += 1) {
+      const date = new Date(start.getTime() + i * 60 * 60 * 1000);
+      buckets.push({
+        start: date.getTime(),
+        end: date.getTime() + 60 * 60 * 1000,
+        label: `${String(date.getHours()).padStart(2, "0")}h`,
+        count: 0,
+      });
+    }
+  } else if (period === "week") {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - 6);
+
+    for (let i = 0; i < 7; i += 1) {
+      const date = new Date(start);
+      date.setDate(start.getDate() + i);
+      buckets.push({
+        start: date.getTime(),
+        end: date.getTime() + 24 * 60 * 60 * 1000,
+        label: date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+        count: 0,
+      });
+    }
+  } else {
+    const times = eventosPeriodo
+      .map((evento) => new Date(evento.inicio_offline).getTime())
+      .filter(Number.isFinite);
+
+    if (!times.length) return buckets;
+
+    const min = new Date(Math.min(...times));
+    min.setHours(0, 0, 0, 0);
+    const max = new Date(Math.max(...times));
+    max.setHours(0, 0, 0, 0);
+    const dias = Math.round((max.getTime() - min.getTime()) / (24 * 60 * 60 * 1000));
+
+    if (dias > 45) {
+      const cursor = new Date(min.getFullYear(), min.getMonth(), 1);
+      const ultimo = new Date(max.getFullYear(), max.getMonth(), 1);
+
+      while (cursor <= ultimo && buckets.length < 36) {
+        const start = new Date(cursor);
+        const next = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+        buckets.push({
+          start: start.getTime(),
+          end: next.getTime(),
+          label: start.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(".", ""),
+          count: 0,
+        });
+        cursor.setMonth(cursor.getMonth() + 1);
+      }
+    } else {
+      for (let i = 0; i <= dias; i += 1) {
+        const date = new Date(min);
+        date.setDate(min.getDate() + i);
+        buckets.push({
+          start: date.getTime(),
+          end: date.getTime() + 24 * 60 * 60 * 1000,
+          label: date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+          count: 0,
+        });
+      }
+    }
+  }
+
+  for (const evento of eventosPeriodo) {
+    const time = new Date(evento.inicio_offline).getTime();
+    if (!Number.isFinite(time)) continue;
+    const bucket = buckets.find((item) => time >= item.start && time < item.end);
+    if (bucket) bucket.count += 1;
+  }
+
+  return buckets;
+}
+
 function parseIXCDateTime(value) {
   if (!value) return null;
   const normalized = String(value).replace(" ", "T");
@@ -655,6 +745,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
 function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
   const [period, setPeriod] = useState("today");
+  const [view, setView] = useState("table");
   const [sort, setSort] = useState({ key: "inicio", direction: "desc" });
 
   useEffect(() => {
@@ -675,7 +766,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
 
   const eventos = state.data?.eventos || [];
 
-  const eventosVisiveis = useMemo(() => {
+  const eventosPeriodo = useMemo(() => {
     const now = Date.now();
     const inicioHoje = new Date();
     inicioHoje.setHours(0, 0, 0, 0);
@@ -689,13 +780,14 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
 
     const limite = inicioPorPeriodo[period];
 
-    const filtrados = eventos.filter((evento) => {
-      if (!evento.fim_offline) return false;
+    return eventos.filter((evento) => {
       if (!limite) return true;
       const inicio = new Date(evento.inicio_offline).getTime();
       return Number.isFinite(inicio) && inicio >= limite;
     });
+  }, [eventos, period]);
 
+  const eventosVisiveis = useMemo(() => {
     const valor = (evento) => {
       if (sort.key === "inicio") return new Date(evento.inicio_offline).getTime() || 0;
       if (sort.key === "fim") return new Date(evento.fim_offline).getTime() || 0;
@@ -703,13 +795,65 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
       return String(evento[sort.key] || "").toLocaleLowerCase("pt-BR");
     };
 
-    return [...filtrados].sort((a, b) => {
-      const av = valor(a);
-      const bv = valor(b);
-      const result = typeof av === "number" ? av - bv : av.localeCompare(bv, "pt-BR");
-      return sort.direction === "asc" ? result : -result;
-    });
-  }, [eventos, period, sort]);
+    return eventosPeriodo
+      .filter((evento) => Boolean(evento.fim_offline))
+      .sort((a, b) => {
+        const av = valor(a);
+        const bv = valor(b);
+        const result = typeof av === "number" ? av - bv : av.localeCompare(bv, "pt-BR");
+        return sort.direction === "asc" ? result : -result;
+      });
+  }, [eventosPeriodo, sort]);
+
+  const metricas = useMemo(() => {
+    const normalizados = eventosPeriodo.filter((evento) => Boolean(evento.fim_offline));
+    const duracoes = normalizados.map((evento) => Math.max(0, Number(evento.duracao_seg || 0)));
+    const faixas = [
+      { label: "Menos de 1 min", count: 0 },
+      { label: "1 a 5 min", count: 0 },
+      { label: "5 a 30 min", count: 0 },
+      { label: "30 min a 2 h", count: 0 },
+      { label: "Mais de 2 h", count: 0 },
+    ];
+
+    for (const duracao of duracoes) {
+      if (duracao < 60) faixas[0].count += 1;
+      else if (duracao < 300) faixas[1].count += 1;
+      else if (duracao < 1800) faixas[2].count += 1;
+      else if (duracao < 7200) faixas[3].count += 1;
+      else faixas[4].count += 1;
+    }
+
+    const popCounts = new Map();
+    for (const evento of eventosPeriodo) {
+      const nome = evento.concentrador || "Não informado";
+      popCounts.set(nome, (popCounts.get(nome) || 0) + 1);
+    }
+
+    const pops = [...popCounts.entries()]
+      .map(([nome, count]) => ({ nome, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+
+    const serie = buildHistoryTimeline(eventosPeriodo, period);
+
+    return {
+      total: eventosPeriodo.length,
+      normalizados: normalizados.length,
+      aindaOffline: eventosPeriodo.length - normalizados.length,
+      viaRadacct: eventosPeriodo.filter((evento) => evento.origem === "radacct").length,
+      quedasCurtas: eventosPeriodo.filter((evento) => evento.origem === "radacct" && evento.fim_offline && Number(evento.duracao_seg || 0) < 60).length,
+      duracaoMedia: duracoes.length ? duracoes.reduce((total, item) => total + item, 0) / duracoes.length : 0,
+      faixas,
+      pops,
+      serie,
+    };
+  }, [eventosPeriodo, period]);
+
+  const maxSerie = Math.max(1, ...metricas.serie.map((item) => item.count));
+  const maxFaixa = Math.max(1, ...metricas.faixas.map((item) => item.count));
+  const maxPop = Math.max(1, ...metricas.pops.map((item) => item.count));
+  const passoRotuloSerie = Math.max(1, Math.ceil(metricas.serie.length / 12));
 
   function ordenar(key) {
     setSort((atual) => ({
@@ -770,9 +914,31 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
           <>
             <article className="panel table-panel">
               <div className="panel-heading">
-                <div>
-                  <span className="panel-kicker">Histórico</span>
-                  <h2>Quedas normalizadas</h2>
+                <div className="history-heading">
+                  <div>
+                    <span className="panel-kicker">Histórico</span>
+                    <h2>Quedas normalizadas</h2>
+                  </div>
+                  <div className="history-view-tabs" role="tablist" aria-label="Visualização do histórico">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={view === "table"}
+                      className={classNames("history-view-tab", view === "table" && "is-active")}
+                      onClick={() => setView("table")}
+                    >
+                      Tabela
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={view === "metrics"}
+                      className={classNames("history-view-tab", view === "metrics" && "is-active")}
+                      onClick={() => setView("metrics")}
+                    >
+                      Metrificação
+                    </button>
+                  </div>
                 </div>
                 <span className="counter">{eventosVisiveis.length}</span>
               </div>
@@ -784,6 +950,111 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                 <button className={classNames("offline-filter", period === "all" && "is-active")} onClick={() => setPeriod("all")}>Tempo todo</button>
               </div>
 
+              {view === "metrics" ? (
+                <div className="history-metrics">
+                  <div className="history-metrics__cards">
+                    <OperationalKpi icon={Activity} label="Total de eventos" value={metricas.total} tone="neutral" />
+                    <OperationalKpi icon={BadgeCheck} label="Normalizados" value={metricas.normalizados} tone="success" />
+                    <OperationalKpi icon={AlertCircle} label="Ainda offline" value={metricas.aindaOffline} tone={metricas.aindaOffline ? "danger" : "success"} />
+                    <OperationalKpi icon={Network} label="Via Radacct" value={metricas.viaRadacct} tone="neutral" helper="Sessões Radius" />
+                    <OperationalKpi icon={Activity} label="Quedas < 1 min" value={metricas.quedasCurtas} tone={metricas.quedasCurtas ? "warning" : "neutral"} />
+                    <OperationalKpi icon={CalendarDays} label="Duração média" value={formatDuration(metricas.duracaoMedia)} />
+                  </div>
+
+                  <div className="history-charts">
+                    <article className="history-chart history-chart--wide">
+                      <header className="history-chart__header">
+                        <div>
+                          <span>Volume</span>
+                          <h3>Quedas ao longo do tempo</h3>
+                        </div>
+                        <strong>{metricas.total} evento(s)</strong>
+                      </header>
+                      {metricas.serie.some((item) => item.count > 0) ? (
+                        <div className="history-bars" role="img" aria-label={`Quedas ao longo do tempo: ${metricas.total} eventos`}>
+                          {metricas.serie.map((item, index) => {
+                            const mostrarRotulo = index === 0 || index === metricas.serie.length - 1 || index % passoRotuloSerie === 0;
+                            return (
+                              <div
+                                className="history-bars__col"
+                                key={`${item.start}-${index}`}
+                                title={`${item.label}: ${item.count} evento(s)`}
+                              >
+                                <span className="history-bars__value">{item.count ? item.count : ""}</span>
+                                <div className="history-bars__track">
+                                  <div
+                                    className="history-bars__bar"
+                                    style={{ height: `${item.count ? Math.max(4, (item.count / maxSerie) * 100) : 0}%` }}
+                                  />
+                                </div>
+                                <span className="history-bars__label">{mostrarRotulo ? item.label : ""}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="history-chart__empty">Sem quedas no período selecionado.</div>
+                      )}
+                    </article>
+
+                    <article className="history-chart">
+                      <header className="history-chart__header">
+                        <div>
+                          <span>Duração</span>
+                          <h3>Faixas de tempo offline</h3>
+                        </div>
+                        <strong>{metricas.normalizados} normalizadas</strong>
+                      </header>
+                      <div className="history-hbars">
+                        {metricas.faixas.map((faixa) => (
+                          <div className="history-hbar" key={faixa.label}>
+                            <div className="history-hbar__top">
+                              <span>{faixa.label}</span>
+                              <strong>{faixa.count}</strong>
+                            </div>
+                            <div className="history-hbar__track">
+                              <div
+                                className="history-hbar__fill is-duration"
+                                style={{ width: `${faixa.count ? Math.max(3, (faixa.count / maxFaixa) * 100) : 0}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+
+                    <article className="history-chart">
+                      <header className="history-chart__header">
+                        <div>
+                          <span>Rede</span>
+                          <h3>PoPs com mais quedas</h3>
+                        </div>
+                        <strong>{metricas.pops.length} PoP(s)</strong>
+                      </header>
+                      {metricas.pops.length ? (
+                        <div className="history-hbars">
+                          {metricas.pops.map((pop) => (
+                            <div className="history-hbar" key={pop.nome}>
+                              <div className="history-hbar__top">
+                                <span>{pop.nome}</span>
+                                <strong>{pop.count}</strong>
+                              </div>
+                              <div className="history-hbar__track">
+                                <div
+                                  className="history-hbar__fill is-pop"
+                                  style={{ width: `${Math.max(3, (pop.count / maxPop) * 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="history-chart__empty">Sem quedas no período selecionado.</div>
+                      )}
+                    </article>
+                  </div>
+                </div>
+              ) : (
               <div className="table-scroll">
                 <table>
                   <thead>
@@ -840,6 +1111,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                   </tbody>
                 </table>
               </div>
+              )}
             </article>
           </>
         )}
