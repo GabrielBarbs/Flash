@@ -752,7 +752,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
         activeModule="historico"
         onModuleChange={(module) => module === "clientes" ? onBackToClients() : onNavigate?.(module)}
       />
-      <main className="dashboard-page">
+      <main className="dashboard-page history-page">
         <header className="dashboard-topbar">
           <button className="back-button" onClick={onBackToClients}>
             <ArrowLeft size={17} />
