@@ -1719,6 +1719,8 @@ function DudeMonitoringPage({ onNavigate }) {
     const onlineSamples = metrics.filter((item) => item.status === "up").length;
     return { drops: incidents.length, offline: durations.reduce((sum, value) => sum + value, 0), availability: metrics.length ? (onlineSamples / metrics.length) * 100 : 0, avg: values.length ? values.reduce((a,b) => a+b, 0) / values.length : 0, min: values.length ? Math.min(...values) : 0, max: values.length ? Math.max(...values) : 0, loss: losses.length ? losses.reduce((a,b) => a+b, 0) / losses.length : 0 };
   }, [state.metricas, state.incidentes, overviewPeriod]);
+  const selectedItem = latest.find((item) => (item.device_ip || item.device_name) === selectedDevice);
+
   function incidentDuration(incident) {
     if (!incident) return "—";
     if (incident.duration_seconds != null) return formatDuration(incident.duration_seconds);
@@ -1815,25 +1817,32 @@ function DudeMonitoringPage({ onNavigate }) {
           )}
         </article>
 
-        {selectedDevice && latest.find((item) => (item.device_ip || item.device_name) === selectedDevice) && renderDetail(latest.find((item) => (item.device_ip || item.device_name) === selectedDevice))}
-
-        {selectedDevice === "10.69.0.58" && <article id="topology-panel" className="panel switch-map-panel">
-          <div className="panel-heading"><div><span className="panel-kicker">Topologia física</span><h2>SW - ACS - SANTA MARIA</h2></div><span className="counter">{state.interfaces.length} portas</span></div>
-          <div className="switch-face">
-            <div className="switch-face__title">CRS326-24G-2S+</div>
-            <div className="switch-ports">
-              {state.interfaces.filter((port) => /^ether\d+$/.test(port.interface_name)).sort((a,b) => a.interface_index-b.interface_index).map((port) => {
-                const active = Number(port.status) === 1;
-                const critical = Number(port.rx_utilization) >= 80 || Number(port.tx_utilization) >= 80 || Number(port.input_errors) > 0 || Number(port.output_errors) > 0;
-                return <div key={port.interface_index} className={`switch-port ${active ? "is-up" : "is-down"} ${critical ? "is-critical" : ""}`} data-tooltip={`${port.interface_name} • ${active ? "Ativa" : "Inativa"} • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span>{port.interface_index}</span></div>;
-              })}
+        {selectedItem && (
+          <section id="topology-panel" className="panel selected-device-view">
+            <div className="selected-device-view__heading">
+              <div><span className="panel-kicker">Equipamento selecionado</span><h2>{selectedItem.device_name} <small>• {selectedItem.device_ip}</small></h2></div>
+              <button type="button" className="selected-device-view__close" onClick={() => setSelectedDevice(null)}>Fechar</button>
             </div>
-            <div className="switch-special">
-              {state.interfaces.filter((port) => /sfp|Bridge|vlan/i.test(port.interface_name)).map((port) => <div key={port.interface_index} className={`switch-special__port ${Number(port.status) === 1 ? "is-up" : "is-down"}`} data-tooltip={`${port.interface_name} • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}>{port.interface_name}</div>)}
-            </div>
-            <div className="switch-legend"><span><i className="legend-dot is-up" />Ativa</span><span><i className="legend-dot is-down" />Inativa</span><span><i className="legend-dot is-critical" />Alerta</span></div>
-          </div>
-        </article>}\n      </main>
+            {renderDetail(selectedItem)}
+            {selectedDevice === "10.69.0.58" && <div className="switch-map-panel">
+              <div className="panel-heading"><div><span className="panel-kicker">Topologia física</span><h2>SW - ACS - SANTA MARIA</h2></div><span className="counter">{state.interfaces.length} portas</span></div>
+              <div className="switch-face">
+                <div className="switch-face__title">CRS326-24G-2S+</div>
+                <div className="switch-ports">
+                  {state.interfaces.filter((port) => /^ether\d+$/.test(port.interface_name)).sort((a,b) => a.interface_index-b.interface_index).map((port) => {
+                    const active = Number(port.status) === 1;
+                    const critical = Number(port.rx_utilization) >= 80 || Number(port.tx_utilization) >= 80 || Number(port.input_errors) > 0 || Number(port.output_errors) > 0;
+                    return <div key={port.interface_index} className={`switch-port ${active ? "is-up" : "is-down"} ${critical ? "is-critical" : ""}`} data-tooltip={`${port.interface_name} • ${active ? "Ativa" : "Inativa"} • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span>{port.interface_index}</span></div>;
+                  })}
+                </div>
+                <div className="switch-special">
+                  {state.interfaces.filter((port) => /sfp|Bridge|vlan/i.test(port.interface_name)).map((port) => <div key={port.interface_index} className={`switch-special__port ${Number(port.status) === 1 ? "is-up" : "is-down"}`} data-tooltip={`${port.interface_name} • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}>{port.interface_name}</div>)}
+                </div>
+                <div className="switch-legend"><span><i className="legend-dot is-up" />Ativa</span><span><i className="legend-dot is-down" />Inativa</span><span><i className="legend-dot is-critical" />Alerta</span></div>
+              </div>
+            <</div>}
+          </section>
+        )}\n      </main>
     </div>
   );
 }
