@@ -35,7 +35,25 @@ async function handleSmartOLTMappingRoutes(req, res) {
     return true;
   }
 
-  if (url.pathname === "/api/integrations/smartolt/mappings") {\n    try {\n      const result = await withDb(async (client) => {\n        await client.query(`CREATE TABLE IF NOT EXISTS smartolt_ixc_mapping (id BIGSERIAL PRIMARY KEY, ixc_cliente_id TEXT NOT NULL UNIQUE, ixc_nome TEXT, smartolt_external_id TEXT, smartolt_serial TEXT, smartolt_name TEXT, smartolt_status TEXT, olt_id TEXT, board TEXT, pon_port TEXT, onu_number TEXT, match_method TEXT, confidence NUMERIC, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);\n        const status = String(url.searchParams.get("status") || "").trim();\n        const params = [];\n        let where = "";\n        if (status) { params.push(status); where = "WHERE smartolt_status = $1"; }\n        const rows = await client.query(`SELECT ixc_cliente_id, ixc_nome, smartolt_external_id, smartolt_serial, smartolt_name, smartolt_status, olt_id, board, pon_port, onu_number, match_method, confidence, updated_at FROM smartolt_ixc_mapping ${where} ORDER BY updated_at DESC`, params);\n        return rows.rows;\n      });\n      send(res, 200, { ok: true, mappings: result });\n    } catch (error) {\n      send(res, 502, { error: "smartolt_mapping_read_failed", detail: error.message });\n    }\n    return true;\n  }\n\n  const baseUrl = String(process.env.SMARTOLT_BASE_URL || "").replace(/\/$/, "");
+  if (url.pathname === "/api/integrations/smartolt/mappings") {
+    try {
+      const result = await withDb(async (client) => {
+        await client.query(`CREATE TABLE IF NOT EXISTS smartolt_ixc_mapping (id BIGSERIAL PRIMARY KEY, ixc_cliente_id TEXT NOT NULL UNIQUE, ixc_nome TEXT, smartolt_external_id TEXT, smartolt_serial TEXT, smartolt_name TEXT, smartolt_status TEXT, olt_id TEXT, board TEXT, pon_port TEXT, onu_number TEXT, match_method TEXT, confidence NUMERIC, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+        const status = String(url.searchParams.get("status") || "").trim();
+        const params = [];
+        let where = "";
+        if (status) { params.push(status); where = "WHERE smartolt_status = $1"; }
+        const rows = await client.query(`SELECT ixc_cliente_id, ixc_nome, smartolt_external_id, smartolt_serial, smartolt_name, smartolt_status, olt_id, board, pon_port, onu_number, match_method, confidence, updated_at FROM smartolt_ixc_mapping ${where} ORDER BY updated_at DESC`, params);
+        return rows.rows;
+      });
+      send(res, 200, { ok: true, mappings: result });
+    } catch (error) {
+      send(res, 502, { error: "smartolt_mapping_read_failed", detail: error.message });
+    }
+    return true;
+  }
+
+  const baseUrl = String(process.env.SMARTOLT_BASE_URL || "").replace(/\/$/, "");
   const apiKey = String(process.env.SMARTOLT_API_KEY || "").trim();
   if (!baseUrl || !apiKey) {
     send(res, 503, { error: "smartolt_not_configured" });
