@@ -56,6 +56,10 @@ export function getDudeEvents(limit = 200) {
   return request(`/api/monitoring/dude/events?limit=${encodeURIComponent(limit)}`);
 }
 
+export function getSmartOLTHealth() {
+  return request("/api/integrations/smartolt/health");
+}
+
 export function getSmartOLTStatusProblems() {
   return request("/api/integrations/smartolt/statuses/test");
 }
