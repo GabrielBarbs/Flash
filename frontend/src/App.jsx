@@ -1648,6 +1648,7 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
 
 function DudeMonitoringPage({ onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [] });
+  const [selectedDevice, setSelectedDevice] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -1677,11 +1678,24 @@ function DudeMonitoringPage({ onNavigate }) {
     const map = new Map();
     for (const incident of state.incidentes) {
       const key = incident.device_ip || incident.device_name;
-      const current = map.get(key);
-      if (!current || new Date(incident.started_at).getTime() > new Date(current.started_at).getTime()) map.set(key, incident);
+      const list = map.get(key) || [];
+      list.push(incident);
+      map.set(key, list);
     }
+    for (const list of map.values()) list.sort((a, b) => new Date(b.started_at) - new Date(a.started_at));
     return map;
   }, [state.incidentes]);
+
+  const metricsByDevice = useMemo(() => {
+    const map = new Map();
+    for (const metric of state.metricas) {
+      const key = metric.device_ip || metric.device_name;
+      const list = map.get(key) || [];
+      list.push(metric);
+      map.set(key, list);
+    }
+    return map;
+  }, [state.metricas]);
 
   const summary = useMemo(() => ({
     total: latest.length,
@@ -1695,6 +1709,57 @@ function DudeMonitoringPage({ onNavigate }) {
     if (incident.duration_seconds != null) return formatDuration(incident.duration_seconds);
     if (incident.status === "open" && incident.started_at) return formatDuration(Math.max(0, (Date.now() - new Date(incident.started_at).getTime()) / 1000));
     return "—";
+  }
+
+  function renderDetail(item) {
+    const key = item.device_ip || item.device_name;
+    const history = (metricsByDevice.get(key) || []).slice(0, 12).reverse();
+    const incidents = (incidentsByDevice.get(key) || []).slice(0, 5);
+    const maxLatency = Math.max(...history.map((metric) => Number(metric.latency_ms || 0)), 1);
+
+    return (
+      <tr className="monitor-detail-row">
+        <td colSpan="9">
+          <div className="monitor-detail">
+            <div className="monitor-detail__header">
+              <div><span className="panel-kicker">Detalhamento</span><strong>{item.device_name} • {item.device_ip}</strong></div>
+              <span className={item.status === "up" ? "detail-status is-up" : "detail-status is-down"}>{item.status === "up" ? "Operação normal" : "Equipamento offline"}</span>
+            </div>
+            <div className="monitor-detail__stats">
+              <div><span>Latência atual</span><strong>{Number(item.latency_ms || 0).toFixed(3)} ms</strong></div>
+              <div><span>Perda atual</span><strong>{item.packet_loss_percent ?? 0}%</strong></div>
+              <div><span>Jitter atual</span><strong>{Number(item.jitter_ms || 0).toFixed(3)} ms</strong></div>
+              <div><span>Incidentes</span><strong>{incidents.length}</strong></div>
+            </div>
+            <div className="monitor-detail__columns">
+              <div>
+                <span className="detail-label">Latência nas últimas coletas</span>
+                <div className="metric-bars">
+                  {history.map((metric, index) => (
+                    <div className="metric-bar-item" key={metric.id || index} title={`${Number(metric.latency_ms || 0).toFixed(3)} ms • ${metric.collected_at ? new Date(metric.collected_at).toLocaleString("pt-BR") : ""}`}>
+                      <div className="metric-bar" style={{ height: `${Math.max(8, (Number(metric.latency_ms || 0) / maxLatency) * 100)}%` }} />
+                    </div>
+                  ))}
+                  {!history.length && <span className="detail-empty">Sem histórico suficiente.</span>}
+                </div>
+              </div>
+              <div>
+                <span className="detail-label">Últimas quedas</span>
+                <div className="incident-list">
+                  {incidents.map((incident) => (
+                    <div className="incident-item" key={incident.id}>
+                      <div><strong>{new Date(incident.started_at).toLocaleString("pt-BR")}</strong><span>{incident.status === "open" ? "Em andamento" : "Encerrada"} • {incidentDuration(incident)}</span></div>
+                      <small>{incident.last_message || "Sem mensagem do The Dude"}</small>
+                    </div>
+                  ))}
+                  {!incidents.length && <span className="detail-empty">Nenhuma queda registrada.</span>}
+                </div>
+              </div>
+            </div>
+          </div>
+        </td>
+      </tr>
+    );
   }
 
   return (
@@ -1718,8 +1783,9 @@ function DudeMonitoringPage({ onNavigate }) {
             <div className="table-scroll"><table><thead><tr><th>Equipamento</th><th>IP</th><th>Status</th><th>Latência</th><th>Perda</th><th>Jitter</th><th>Última queda</th><th>Duração</th><th>Última coleta</th></tr></thead><tbody>
               {latest.map((item) => {
                 const alerta = Number(item.packet_loss_percent) > 0 || Number(item.latency_ms) >= 50;
-                const incident = incidentsByDevice.get(item.device_ip || item.device_name);
-                return <tr key={item.device_ip || item.device_name}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(2)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr>;
+                const incident = (incidentsByDevice.get(item.device_ip || item.device_name) || [])[0];
+                const key = item.device_ip || item.device_name;
+                return <React.Fragment key={key}><tr className="monitor-device-row" onClick={() => setSelectedDevice(selectedDevice === key ? null : key)}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(3)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr>{selectedDevice === key && renderDetail(item)}</React.Fragment>;
               })}
               {!latest.length && <tr><td colSpan="9">Nenhuma métrica recebida ainda.</td></tr>}
             </tbody></table></div>
