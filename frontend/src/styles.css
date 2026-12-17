@@ -1788,3 +1788,51 @@ tbody tr:hover { background: #151515; }
     padding: 18px 12px;
   }
 }
+
+/* Modal centralizado da visualização do equipamento */
+.selected-device-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background: rgba(3, 7, 5, .78);
+  backdrop-filter: blur(7px);
+  animation: selected-device-modal-in .18s ease-out;
+}
+.selected-device-modal .selected-device-view {
+  width: min(1120px, 100%);
+  max-height: min(88vh, 900px);
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #385044;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .58);
+}
+.selected-device-modal .selected-device-view__heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, #151d18 0%, #121814 100%);
+}
+.selected-device-modal .monitor-detail-row {
+  flex: 0 0 auto;
+}
+.selected-device-modal .switch-map-panel {
+  flex: 0 0 auto;
+}
+@keyframes selected-device-modal-in {
+  from { opacity: 0; transform: scale(.97) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@media (max-width: 700px) {
+  .selected-device-modal {
+    align-items: flex-start;
+    padding: 12px;
+  }
+  .selected-device-modal .selected-device-view {
+    max-height: calc(100vh - 24px);
+  }
+}
