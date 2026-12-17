@@ -1,3 +1,4 @@
+let healthCache = { at: 0, body: null };
 const { URL } = require("url");
 
 function send(res, status, body) {
@@ -13,7 +14,7 @@ function authorized(req) {
 
 async function handleSmartOLTRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
-  if (url.pathname !== "/api/integrations/smartolt/test" && url.pathname !== "/api/integrations/smartolt/statuses/test") return false;
+  if (url.pathname !== "/api/integrations/smartolt/test" && url.pathname !== "/api/integrations/smartolt/statuses/test" && url.pathname !== "/api/integrations/smartolt/health") return false;
 
   if (!authorized(req)) {
     send(res, process.env.DUDE_WEBHOOK_TOKEN ? 401 : 503, { error: "unauthorized" });
@@ -29,6 +30,33 @@ async function handleSmartOLTRoutes(req, res) {
   }
 
   try {
+    if (url.pathname === "/api/integrations/smartolt/health") {
+      if (healthCache.body && Date.now() - healthCache.at < 120000) {
+        send(res, 200, healthCache.body);
+        return true;
+      }
+      const oltsResponse = await fetch(`${baseUrl}/api/system/get_olts`, { headers: { "X-Token": apiKey, Accept: "application/json" } });
+      const oltsBody = await oltsResponse.json().catch(() => ({}));
+      const olts = Array.isArray(oltsBody.response) ? oltsBody.response : Array.isArray(oltsBody.olts) ? oltsBody.olts : [];
+      const ponResults = await Promise.all(olts.map(async (olt) => {
+        const id = olt.id || olt.olt_id;
+        const name = olt.name || olt.olt_name || `OLT ${id || "?"}`;
+        try {
+          const response = await fetch(`${baseUrl}/api/system/get_olt_pon_ports_details/${encodeURIComponent(id)}`, { headers: { "X-Token": apiKey, Accept: "application/json" } });
+          const body = await response.json().catch(() => ({}));
+          const pons = Array.isArray(body.response) ? body.response : Array.isArray(body.pons) ? body.pons : [];
+          const down = pons.filter((pon) => String(pon.status || "").toLowerCase() !== "up").length;
+          return { id, name, status: down ? "alerta" : "saudavel", totalPons: pons.length, downPons: down, pons };
+        } catch (error) {
+          return { id, name, status: "indisponivel", totalPons: 0, downPons: 0, pons: [], error: error.message };
+        }
+      }));
+      const body = { ok: true, olts: ponResults, summary: { totalOlts: ponResults.length, healthyOlts: ponResults.filter((item) => item.status === "saudavel").length, alertOlts: ponResults.filter((item) => item.status === "alerta").length, unavailableOlts: ponResults.filter((item) => item.status === "indisponivel").length }, collectedAt: new Date().toISOString() };
+      healthCache = { at: Date.now(), body };
+      send(res, 200, body);
+      return true;
+    }
+
     if (url.pathname === "/api/integrations/smartolt/statuses/test") {
       const response = await fetch(`${baseUrl}/api/onu/get_onus_statuses`, {
         headers: { "X-Token": apiKey, Accept: "application/json" }
