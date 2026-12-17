@@ -111,12 +111,24 @@ async function queryRadacct(login, start, end) {
       query: login,
       oper: "=",
       page: "1",
-      rp: "5000",
+      rp: "500",
       sortname: "radacct.acctstarttime",
       sortorder: "asc"
     });
-    const directRows = (direct.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
-    if (directRows.length > 0) return { rows: directRows, diagnostic: { login, directTotal: Number(direct.total || 0), directRows: directRows.length, source: "username" } };
+    const directRaw = [...(direct.registros || [])];
+    const directTotal = Number(direct.total || directRaw.length);
+    const pageSize = Math.max(1, directRaw.length || 500);
+    const pages = Math.min(100, Math.ceil(directTotal / pageSize));
+    for (let page = 2; page <= pages; page += 1) {
+      const next = await requestIXC("radacct", {
+        qtype: "radacct.username", query: login, oper: "=", page: String(page), rp: String(pageSize),
+        sortname: "radacct.acctstarttime", sortorder: "asc"
+      });
+      directRaw.push(...(next.registros || []));
+      if (!(next.registros || []).length) break;
+    }
+    const directRows = directRaw.map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+    if (directRows.length > 0) return { rows: directRows, diagnostic: { login, directTotal, directReturned: directRaw.length, directRows: directRows.length, source: "username-paginated" } };
 
     const response = await requestIXC("radacct", {
       page: "1",
@@ -148,7 +160,7 @@ async function queryRadacct(login, start, end) {
       const raw = all.registros[index] || {};
       return clean(raw.username).toLowerCase() === login.toLowerCase() && row.start && row.start <= end && (!row.stop || row.stop >= start);
     });
-    return { rows: allRows, diagnostic: { login, directTotal: Number(direct.total || 0), gridTotal: Number(response.total || 0), allTotal: Number(all.total || 0), matchedRows: allRows.length, source: "all-filtered" } };
+    return { rows: allRows, diagnostic: { login, directTotal, directReturned: directRaw.length, gridTotal: Number(response.total || 0), allTotal: Number(all.total || 0), matchedRows: allRows.length, source: "all-filtered" } };
   } catch (error) {
     // Algumas versões do IXC rejeitam filtros compostos em radacct.
     // Reconsulta pelo login e filtra o período localmente.
