@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -1785,7 +1785,7 @@ function DudeMonitoringPage({ onNavigate }) {
                 const alerta = Number(item.packet_loss_percent) > 0 || Number(item.latency_ms) >= 50;
                 const incident = (incidentsByDevice.get(item.device_ip || item.device_name) || [])[0];
                 const key = item.device_ip || item.device_name;
-                return <React.Fragment key={key}><tr className="monitor-device-row" onClick={() => setSelectedDevice(selectedDevice === key ? null : key)}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(3)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr>{selectedDevice === key && renderDetail(item)}</React.Fragment>;
+                return <Fragment key={key}><tr className="monitor-device-row" onClick={() => setSelectedDevice(selectedDevice === key ? null : key)}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(3)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr>{selectedDevice === key && renderDetail(item)}</Fragment>;
               })}
               {!latest.length && <tr><td colSpan="9">Nenhuma métrica recebida ainda.</td></tr>}
             </tbody></table></div>
