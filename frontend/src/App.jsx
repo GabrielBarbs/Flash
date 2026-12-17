@@ -645,8 +645,26 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
 
     async function load() {
       try {
-        const data = await getOfflineCustomers();
-        if (active) setState({ loading: false, error: "", data });
+        const [data, smartolt, mappings] = await Promise.all([
+          getOfflineCustomers(),
+          getSmartOLTStatusProblems().catch(() => ({ problems: [] })),
+          getSmartOLTMappings().catch(() => ({ mappings: [] })),
+        ]);
+        const byId = new Map((mappings.mappings || []).map((item) => [String(item.ixc_cliente_id), item]));
+        const problems = smartolt.problems || [];
+        const enriched = (data.clientes || []).map((item) => {
+          const mapping = byId.get(String(item.clienteId || ""));
+          const problem = problems.find((onu) => normalizePersonName(onu.name) === normalizePersonName(item.clienteNome));
+          const cause = problem || (mapping?.smartolt_status && String(mapping.smartolt_status).toLowerCase() !== "online"
+            ? { status: mapping.smartolt_status, oltId: mapping.olt_id, board: mapping.board, port: mapping.pon_port, onu: mapping.onu_number }
+            : null);
+          return {
+            ...item,
+            causaFisica: cause?.status || "",
+            causaFisicaDetalhe: cause ? `OLT ${cause.oltId || "?"} • PON ${cause.board || "?"}/${cause.port || "?"}/${cause.onu || "?"}` : "Não confirmada na SmartOLT",
+          };
+        });
+        if (active) setState({ loading: false, error: "", data: { ...data, clientes: enriched } });
       } catch (error) {
         if (active) setState({ loading: false, error: error.message, data: null });
       }
