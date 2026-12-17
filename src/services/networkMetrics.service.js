@@ -107,6 +107,19 @@ function parseDate(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+function normalizePhysicalCause(value) {
+  const raw = String(value || "").trim();
+  const key = raw.toLowerCase().replace(/[\s_]+/g, "-");
+  if (!raw) return { code: "UNKNOWN", label: "Não confirmada", raw: "" };
+  if (/lost-?carrier|lost-?service|(^|-)los($|-)|loss|signal|portadora/.test(key)) {
+    return { code: "LOS", label: "LOS / perda de sinal", raw };
+  }
+  if (/power|energia/.test(key)) {
+    return { code: "POWER", label: "Power fail / falha de energia", raw };
+  }
+  return { code: "OTHER", label: raw, raw };
+}
+
 async function recordNetworkSnapshot({ cliente, rede, equipamentos, ordensServico }) {
   const login = rede?.principal || null;
   if (!cliente?.id || !login) return;
@@ -456,6 +469,14 @@ async function getOfflineHistory() {
       loginKey: "login_id",
       concurrency: 5
     });
+
+    for (const evento of eventos.rows) {
+      const causa = normalizePhysicalCause(evento.causa_radius || evento.motivo);
+      evento.causa_fisica = causa.label;
+      evento.causa_fisica_codigo = causa.code;
+      evento.causa_fisica_detalhe = causa.raw || "";
+      evento.causa_fisica_origem = causa.raw ? "IXC" : "";
+    }
 
     return {
       resumo: resumo.rows[0],
