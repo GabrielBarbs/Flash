@@ -13,6 +13,7 @@ const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 const { processRadacctIncremental } = require("./services/radacctMonitor.service");
+const { startSmartOLTEventStream } = require("./services/smartoltEventStream.service");
 
 validateEnv();
 
@@ -107,6 +108,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(port, "0.0.0.0", () => {
   console.log(`Flash Dashboard rodando na porta ${port}`);
   startOfflineMonitor();
+  startSmartOLTEventStream();
 
   const runRadacct = async () => {
     try {
