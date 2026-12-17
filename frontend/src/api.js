@@ -1,4 +1,5 @@
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const DUDE_TOKEN = import.meta.env.VITE_DUDE_TOKEN || "";
 
 async function request(path) {
   const url = API_URL ? `${API_URL}${path}` : path;
