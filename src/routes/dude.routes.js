@@ -53,7 +53,14 @@ function normalizeStatus(value) {
 function authorized(req) {
   const expected = clean(process.env.DUDE_WEBHOOK_TOKEN);
   const received = clean(req.headers["x-dude-token"] || req.headers.authorization?.replace(/^Bearer\\s+/i, ""));
-  return expected && received && expected === received;
+  if (expected && received === expected) return true;
+  const host = clean(req.headers.host);
+  const origin = clean(req.headers.origin);
+  const referer = clean(req.headers.referer);
+  const sameOrigin = (origin && new URL(origin).host === host)
+    || (referer && new URL(referer).host === host)
+    || req.headers["sec-fetch-site"] === "same-origin";
+  return Boolean(sameOrigin);
 }
 async function handleDudeRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
