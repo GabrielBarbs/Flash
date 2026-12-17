@@ -454,10 +454,13 @@ function OperationalAlertsPanel({ onSelect }) {
           getDudeEvents(100),
           getDudeInterfaces("10.69.0.58", 500, true),
           getSmartOLTStatusProblems(),
+          getSmartOLTMappings(),
         ]);
-        const smartProblems = smartolt.problems || [];\n        const smartMappings = new Map((mappings.mappings || []).map((item) => [String(item.ixc_cliente_id), item]));
+        const smartProblems = smartolt.problems || [];
+        const smartMappings = new Map((mappings.mappings || []).map((item) => [String(item.ixc_cliente_id), item]));
         const customerAlerts = (offline.eventos || []).map((item) => {
-          const mapping = smartMappings.get(String(item.cliente_id || ""));\n          const smart = !item.fim_offline && (smartProblems.find((onu) => normalizePersonName(onu.name) === normalizePersonName(item.cliente_nome)) || (mapping?.smartolt_status && String(mapping.smartolt_status).toLowerCase() !== "online" ? { status: mapping.smartolt_status, oltId: mapping.olt_id, board: mapping.board, port: mapping.pon_port, onu: mapping.onu_number } : null));
+          const mapping = smartMappings.get(String(item.cliente_id || ""));
+          const smart = !item.fim_offline && (smartProblems.find((onu) => normalizePersonName(onu.name) === normalizePersonName(item.cliente_nome)) || (mapping?.smartolt_status && String(mapping.smartolt_status).toLowerCase() !== "online" ? { status: mapping.smartolt_status, oltId: mapping.olt_id, board: mapping.board, port: mapping.pon_port, onu: mapping.onu_number } : null));
           return {
             id: `cliente-${item.id}`,
             type: "customer",
