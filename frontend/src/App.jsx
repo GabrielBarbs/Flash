@@ -25,7 +25,7 @@ import {
   Boxes,
   X,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, searchCustomers } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
 
 function parseMoney(value) {
@@ -403,6 +403,8 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
   );
 }
 
+function normalizePersonName(value) { return String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+
 function buildOperationalPortAlerts(interfaces) {
   const groups = new Map();
   for (const item of interfaces || []) {
@@ -447,20 +449,25 @@ function OperationalAlertsPanel({ onSelect }) {
     let active = true;
     async function load() {
       try {
-        const [offline, events, interfaces] = await Promise.all([
+        const [offline, events, interfaces, smartolt] = await Promise.all([
           getOfflineHistory(),
           getDudeEvents(100),
           getDudeInterfaces("10.69.0.58", 500, true),
+          getSmartOLTStatusProblems(),
         ]);
-        const customerAlerts = (offline.eventos || []).map((item) => ({
-          id: `cliente-${item.id}`,
-          type: "customer",
-          source: item.cliente_nome || `Cliente #${item.cliente_id || "?"}`,
-          message: item.fim_offline ? "Queda encerrada" : "Cliente offline",
-          detail: item.causa_radius || (item.duracao_seg ? `Duração: ${formatDuration(item.duracao_seg)}` : "Queda registrada"),
-          time: item.inicio_offline || item.fim_offline,
-          customerId: item.cliente_id,
-        }));
+        const smartProblems = smartolt.problems || [];
+        const customerAlerts = (offline.eventos || []).map((item) => {
+          const smart = !item.fim_offline && smartProblems.find((onu) => normalizePersonName(onu.name) === normalizePersonName(item.cliente_nome));
+          return {
+            id: `cliente-${item.id}`,
+            type: "customer",
+            source: item.cliente_nome || `Cliente #${item.cliente_id || "?"}`,
+            message: smart ? `Queda confirmada: ${smart.status}` : item.fim_offline ? "Queda encerrada" : "Cliente offline",
+            detail: smart ? `OLT ${smart.oltId} • PON ${smart.board}/${smart.port}/${smart.onu}` : item.causa_radius || (item.duracao_seg ? `Duração: ${formatDuration(item.duracao_seg)}` : "Causa não confirmada"),
+            time: item.inicio_offline || item.fim_offline,
+            customerId: item.cliente_id,
+          };
+        });
         const portAlerts = buildOperationalPortAlerts(interfaces.interfaces || []).map((item, index) => ({
           id: `porta-${item.source}-${item.time}-${index}`,
           type: "port",
