@@ -1,6 +1,7 @@
 const { requestIXC } = require("../services/ixc.service");
 const { Client } = require("pg");
 const { db } = require("../config/env");
+const { resolveConcentratorsForItems } = require("../services/popDirectory.service");
 
 const MAX_PERIOD_DAYS = 93;
 const GB = 1024 ** 3;
@@ -159,6 +160,11 @@ async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
     login: clean(item.login),
     concentrador: clean(item.concentrador || item.id_concentrador)
   })).filter((item) => item.login);
+  await resolveConcentratorsForItems(logins, {
+    valueKey: "concentrador",
+    loginKey: "id",
+    concurrency: 5
+  }).catch(() => {});
   const contract = (contractResponse.registros || []).find((item) => clean(item.status) !== "N") || contractResponse.registros?.[0] || {};
   const contractValue = number(contract.valor_contrato || contract.valor || contract.valor_plano || contract.valor_mensalidade || contract.valor_total || contract.valor_unitario);
   const planValue = number(valorPlano) || contractValue;
