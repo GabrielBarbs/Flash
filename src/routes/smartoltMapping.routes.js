@@ -147,7 +147,8 @@ async function handleSmartOLTMappingRoutes(req, res) {
 
       let matched = 0;
       for (const item of ixcs.rows) {
-        const onu = byName.get(normalize(item.cliente_nome));
+        const match = findNameMatch(item.cliente_nome, onus, byName);
+        const onu = match?.onu || null;
         if (onu) matched += 1;
         await client.query(`
           INSERT INTO smartolt_ixc_mapping
