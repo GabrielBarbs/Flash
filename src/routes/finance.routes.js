@@ -128,7 +128,16 @@ async function queryRadacct(login, start, end) {
       if (!(next.registros || []).length) break;
     }
     const directRows = directRaw.map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
-    if (directRows.length > 0) return { rows: directRows, diagnostic: { login, directTotal, directReturned: directRaw.length, directRows: directRows.length, source: "username-paginated" } };
+    const parsedDirect = directRaw.map(sessionRow).filter((row) => row.start);
+    const parsedTimes = parsedDirect.map((row) => row.start.getTime()).filter(Number.isFinite);
+    const directDiagnostic = {
+      login, directTotal, directReturned: directRaw.length, parsedStarts: parsedDirect.length,
+      minStart: parsedTimes.length ? new Date(Math.min(...parsedTimes)).toISOString() : null,
+      maxStart: parsedTimes.length ? new Date(Math.max(...parsedTimes)).toISOString() : null,
+      rawFields: directRaw[0] ? Object.keys(directRaw[0]).sort() : [],
+      directRows: directRows.length, source: "username-paginated"
+    };
+    if (directRows.length > 0) return { rows: directRows, diagnostic: directDiagnostic };
 
     const response = await requestIXC("radacct", {
       page: "1",
@@ -160,7 +169,7 @@ async function queryRadacct(login, start, end) {
       const raw = all.registros[index] || {};
       return clean(raw.username).toLowerCase() === login.toLowerCase() && row.start && row.start <= end && (!row.stop || row.stop >= start);
     });
-    return { rows: allRows, diagnostic: { login, directTotal, directReturned: directRaw.length, gridTotal: Number(response.total || 0), allTotal: Number(all.total || 0), matchedRows: allRows.length, source: "all-filtered" } };
+    return { rows: allRows, diagnostic: { ...directDiagnostic, gridTotal: Number(response.total || 0), allTotal: Number(all.total || 0), matchedRows: allRows.length, source: "all-filtered" } };
   } catch (error) {
     // Algumas versões do IXC rejeitam filtros compostos em radacct.
     // Reconsulta pelo login e filtra o período localmente.
