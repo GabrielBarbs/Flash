@@ -13,6 +13,22 @@ function authorized(req) {
 }
 
 function normalize(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+}onst { Client } = require("pg");
+const { db } = require("../config/env");
+
+function send(res, status, body) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(body));
+}
+
+function authorized(req) {
+  const expected = String(process.env.DUDE_WEBHOOK_TOKEN || "").trim();
+  const received = String(req.headers["x-dude-token"] || "").trim();
+  return expected && received && expected === received;
+}
+
+function normalize(value) {
   return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
