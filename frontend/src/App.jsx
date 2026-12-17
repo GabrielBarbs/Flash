@@ -25,7 +25,7 @@ import {
   Boxes,
   X,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, getSmartOLTHealth, searchCustomers } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
 
 function parseMoney(value) {
@@ -1775,7 +1775,7 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
 function isTestRecord(value) { return /^teste\b/i.test(String(value || "").trim()); }
 
 function DudeMonitoringPage({ onNavigate }) {
-  const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [], interfaces: [] });
+  const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [], interfaces: [], oltHealth: null });
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [selectedPort, setSelectedPort] = useState(null);
   const [detailPeriod, setDetailPeriod] = useState("24h");
@@ -2005,6 +2005,11 @@ function DudeMonitoringPage({ onNavigate }) {
           <OperationalKpi icon={Clock} label="Maior latência" value={`${overview.max.toFixed(2)} ms`} />
           <OperationalKpi icon={Activity} label="Tempo offline" value={formatDuration(overview.offline)} />
         </section>
+        {state.oltHealth && <section className="panel olt-health-panel">
+          <div className="panel-heading"><div><span className="panel-kicker">SmartOLT</span><h2>Saúde das OLTs e PONs</h2></div><span className="counter">{state.oltHealth.summary?.totalOlts || 0} OLTs</span></div>
+          <div className="olt-health-summary"><span className="health-chip health-chip--success">Saudáveis {state.oltHealth.summary?.healthyOlts || 0}</span><span className="health-chip health-chip--warning">Em alerta {state.oltHealth.summary?.alertOlts || 0}</span><span className="health-chip health-chip--muted">Indisponíveis {state.oltHealth.summary?.unavailableOlts || 0}</span></div>
+          <div className="olt-health-grid">{(state.oltHealth.olts || []).map((olt) => <div className={`olt-health-card olt-health-card--${olt.status}`} key={olt.id || olt.name}><strong>{olt.name}</strong><span>{olt.status === "saudavel" ? "Saudável" : olt.status === "alerta" ? "Alerta" : "Indisponível"}</span><small>{olt.totalPons} PONs • {olt.downPons} com problema</small></div>)}</div>
+        </section>}
         <section className="history-metrics__cards">
           <OperationalKpi icon={Network} label="Equipamentos" value={summary.total} />
           <OperationalKpi icon={Wifi} label="Online" value={summary.online} tone="success" />
