@@ -1861,3 +1861,6 @@ tbody tr:hover { background: #151515; }
   .port-detail__stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .port-detail__history>div{align-items:flex-start;flex-direction:column;gap:3px}
 }
+
+.port-alert-list{display:grid;gap:8px;margin-bottom:14px}
+.port-warning--critical{border-color:#a53b45;background:rgba(170,45,57,.16);color:#ff9ca5}
