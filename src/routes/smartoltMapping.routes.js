@@ -16,6 +16,31 @@ function normalize(value) {
   return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
+function nameTokens(value) {
+  return new Set(normalize(value).split(" ").filter((token) => token.length >= 2));
+}
+
+function findNameMatch(name, onus, exactMap) {
+  const normalized = normalize(name);
+  if (!normalized) return null;
+  const exact = exactMap.get(normalized);
+  if (exact) return { onu: exact, method: "normalized_name", confidence: 1 };
+  const tokens = nameTokens(name);
+  if (tokens.size < 2) return null;
+  let best = null;
+  for (const onu of onus) {
+    const candidate = nameTokens(onu.name);
+    if (candidate.size < 2) continue;
+    let common = 0;
+    for (const token of tokens) if (candidate.has(token)) common += 1;
+    const score = common / new Set([...tokens, ...candidate]).size;
+    if (score >= 0.75 && (!best || score > best.confidence)) {
+      best = { onu, method: "similar_name", confidence: Number(score.toFixed(3)) };
+    }
+  }
+  return best;
+}
+
 async function withDb(fn) {
   const client = new Client(db);
   try {
