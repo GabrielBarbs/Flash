@@ -44,7 +44,8 @@ async function handleSmartOLTRoutes(req, res) {
         acc[status] = (acc[status] || 0) + 1;
         return acc;
       }, {});
-      send(res, 200, { ok: true, provider: "smartolt", onus: onus.length, counts, sample: onus.slice(0, 5).map((onu) => ({ uniqueExternalId: onu.unique_external_id || null, serial: onu.sn || null, name: onu.name || null, status: onu.status || "Unknown", oltId: onu.olt_id || null, board: onu.board || null, port: onu.port || null, onu: onu.onu || null })) });
+      const summarize = (onu) => ({ uniqueExternalId: onu.unique_external_id || null, serial: onu.sn || null, name: onu.name || null, status: onu.status || "Unknown", oltId: onu.olt_id || null, board: onu.board || null, port: onu.port || null, onu: onu.onu || null });
+      send(res, 200, { ok: true, provider: "smartolt", onus: onus.length, counts, sample: onus.slice(0, 5).map(summarize), problems: onus.filter((onu) => String(onu.status || "").toLowerCase() !== "online").slice(0, 20).map(summarize) });
       return true;
     }
 
