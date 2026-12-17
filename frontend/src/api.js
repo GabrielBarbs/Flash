@@ -51,3 +51,7 @@ export function getOfflineHistory() {
 export function getDudeMetrics(limit = 100) {
   return request(`/api/monitoring/dude/metrics?limit=${encodeURIComponent(limit)}`);
 }
+
+export function getDudeEvents(limit = 200) {
+  return request(`/api/monitoring/dude/events?limit=${encodeURIComponent(limit)}`);
+}
