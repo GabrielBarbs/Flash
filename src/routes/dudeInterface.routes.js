@@ -85,11 +85,39 @@ async function handleDudeInterfaceRoutes(req, res) {
           deviceIp
             ? "SELECT * FROM dude_interface_metrics WHERE device_ip=$1 ORDER BY collected_at DESC LIMIT $2"
             : "SELECT * FROM dude_interface_metrics ORDER BY collected_at DESC LIMIT $1",
-          deviceIp ? [deviceIp, limit] : [limit]
+          deviceIp ? [deviceIp, Math.min(5000, limit * 4)] : [Math.min(5000, limit * 4)]
         );
         return result.rows;
       });
-      send(res, 200, { interfaces: rows });
+      const previous = new Map();
+      const interfaces = rows.map((row) => {
+        const key = row.device_ip + ":" + row.interface_index;
+        const prior = previous.get(key);
+        let rxMbps = Number(row.rx_mbps || 0);
+        let txMbps = Number(row.tx_mbps || 0);
+        let rxUtilization = Number(row.rx_utilization || 0);
+        let txUtilization = Number(row.tx_utilization || 0);
+        if (prior) {
+          const seconds = (new Date(row.collected_at).getTime() - new Date(prior.collected_at).getTime()) / 1000;
+          const rxDelta = Number(row.rx_bytes || 0) - Number(prior.rx_bytes || 0);
+          const txDelta = Number(row.tx_bytes || 0) - Number(prior.tx_bytes || 0);
+          const speed = Number(row.speed_bps || 0);
+          if (seconds > 0 && rxDelta >= 0) rxMbps = (rxDelta * 8) / seconds / 1000000;
+          if (seconds > 0 && txDelta >= 0) txMbps = (txDelta * 8) / seconds / 1000000;
+          if (speed > 0) {
+            rxUtilization = (rxMbps * 1000000 / speed) * 100;
+            txUtilization = (txMbps * 1000000 / speed) * 100;
+          }
+        }
+        previous.set(key, row);
+        return { ...row, rx_mbps: rxMbps, tx_mbps: txMbps, rx_utilization: rxUtilization, tx_utilization: txUtilization };
+      });
+      const latest = new Map();
+      for (const row of interfaces) {
+        const key = row.device_ip + ":" + row.interface_index;
+        if (!latest.has(key)) latest.set(key, row);
+      }
+      send(res, 200, { interfaces: [...latest.values()].slice(0, limit) });
       return true;
     }
 
