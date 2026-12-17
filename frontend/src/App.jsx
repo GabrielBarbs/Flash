@@ -25,7 +25,7 @@ import {
   Boxes,
   X,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, searchCustomers } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
 
 function parseMoney(value) {
@@ -1648,15 +1648,15 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
 }
 
 function DudeMonitoringPage({ onNavigate }) {
-  const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [] });
+  const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [], interfaces: [] });
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [detailPeriod, setDetailPeriod] = useState("24h");
   const [overviewPeriod, setOverviewPeriod] = useState("24h");
 
   const load = useCallback(async () => {
     try {
-      const [metrics, events] = await Promise.all([getDudeMetrics(200), getDudeEvents(200)]);
-      setState({ loading: false, error: "", metricas: metrics.metricas || [], incidentes: events.incidentes || [] });
+      const [metrics, events, interfaces] = await Promise.all([getDudeMetrics(200), getDudeEvents(200), getDudeInterfaces("10.69.0.58", 100)]);
+      setState({ loading: false, error: "", metricas: metrics.metricas || [], incidentes: events.incidentes || [], interfaces: interfaces.interfaces || [] });
     } catch (error) {
       setState((current) => ({ ...current, loading: false, error: error.message }));
     }
@@ -1816,7 +1816,24 @@ function DudeMonitoringPage({ onNavigate }) {
             </tbody></table></div>
           )}
         </article>
-      </main>
+
+        <article className="panel switch-map-panel">
+          <div className="panel-heading"><div><span className="panel-kicker">Topologia física</span><h2>SW - ACS - SANTA MARIA</h2></div><span className="counter">{state.interfaces.length} portas</span></div>
+          <div className="switch-face">
+            <div className="switch-face__title">CRS326-24G-2S+</div>
+            <div className="switch-ports">
+              {state.interfaces.filter((port) => /^ether\\d+$/.test(port.interface_name)).sort((a,b) => a.interface_index-b.interface_index).map((port) => {
+                const active = Number(port.status) === 1;
+                const critical = Number(port.rx_utilization) >= 80 || Number(port.tx_utilization) >= 80 || Number(port.input_errors) > 0 || Number(port.output_errors) > 0;
+                return <div key={port.interface_index} className={`switch-port ${active ? "is-up" : "is-down"} ${critical ? "is-critical" : ""}`} data-tooltip={`${port.interface_name} • ${active ? "Ativa" : "Inativa"} • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span>{port.interface_index}</span></div>;
+              })}
+            </div>
+            <div className="switch-special">
+              {state.interfaces.filter((port) => /sfp|Bridge|vlan/i.test(port.interface_name)).map((port) => <div key={port.interface_index} className={`switch-special__port ${Number(port.status) === 1 ? "is-up" : "is-down"}`} data-tooltip={`${port.interface_name} • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}>{port.interface_name}</div>)}
+            </div>
+            <div className="switch-legend"><span><i className="legend-dot is-up" />Ativa</span><span><i className="legend-dot is-down" />Inativa</span><span><i className="legend-dot is-critical" />Alerta</span></div>
+          </div>
+        </article>\n      </main>
     </div>
   );
 }
