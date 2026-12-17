@@ -120,4 +120,20 @@ server.listen(port, "0.0.0.0", () => {
   runRadacct();
   const radacctTimer = setInterval(runRadacct, 30000);
   radacctTimer.unref?.();
+
+  const runSmartOLTSync = async () => {
+    const token = String(process.env.DUDE_WEBHOOK_TOKEN || "").trim();
+    if (!token) return;
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/api/integrations/smartolt/sync`, { headers: { "X-Dude-Token": token } });
+      const result = await response.json().catch(() => ({}));
+      console.log(`SmartOLT sync: ${result.matched || 0} associado(s), ${result.unmatched || 0} sem vínculo`);
+    } catch (error) {
+      console.error("SmartOLT sync:", error.message);
+    }
+  };
+
+  runSmartOLTSync();
+  const smartoltTimer = setInterval(runSmartOLTSync, 300000);
+  smartoltTimer.unref?.();
 });
