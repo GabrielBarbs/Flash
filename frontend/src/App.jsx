@@ -24,7 +24,7 @@ import {
   Boxes,
   X,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, searchCustomers } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
 
 function parseMoney(value) {
@@ -1647,12 +1647,12 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
 }
 
 function DudeMonitoringPage({ onNavigate }) {
-  const [state, setState] = useState({ loading: true, error: "", metricas: [] });
+  const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [] });
 
   const load = useCallback(async () => {
     try {
-      const data = await getDudeMetrics(200);
-      setState({ loading: false, error: "", metricas: data.metricas || [] });
+      const [metrics, events] = await Promise.all([getDudeMetrics(200), getDudeEvents(200)]);
+      setState({ loading: false, error: "", metricas: metrics.metricas || [], incidentes: events.incidentes || [] });
     } catch (error) {
       setState((current) => ({ ...current, loading: false, error: error.message }));
     }
@@ -1673,12 +1673,29 @@ function DudeMonitoringPage({ onNavigate }) {
     return [...map.values()];
   }, [state.metricas]);
 
+  const incidentsByDevice = useMemo(() => {
+    const map = new Map();
+    for (const incident of state.incidentes) {
+      const key = incident.device_ip || incident.device_name;
+      const current = map.get(key);
+      if (!current || new Date(incident.started_at).getTime() > new Date(current.started_at).getTime()) map.set(key, incident);
+    }
+    return map;
+  }, [state.incidentes]);
+
   const summary = useMemo(() => ({
     total: latest.length,
     online: latest.filter((item) => item.status === "up").length,
     alerta: latest.filter((item) => Number(item.packet_loss_percent) > 0 || Number(item.latency_ms) >= 50).length,
     media: latest.length ? latest.reduce((sum, item) => sum + Number(item.latency_ms || 0), 0) / latest.length : 0,
   }), [latest]);
+
+  function incidentDuration(incident) {
+    if (!incident) return "—";
+    if (incident.duration_seconds != null) return formatDuration(incident.duration_seconds);
+    if (incident.status === "open" && incident.started_at) return formatDuration(Math.max(0, (Date.now() - new Date(incident.started_at).getTime()) / 1000));
+    return "—";
+  }
 
   return (
     <div className="app-layout">
@@ -1693,17 +1710,18 @@ function DudeMonitoringPage({ onNavigate }) {
           <OperationalKpi icon={Network} label="Equipamentos" value={summary.total} />
           <OperationalKpi icon={Wifi} label="Online" value={summary.online} tone="success" />
           <OperationalKpi icon={AlertCircle} label="Em alerta" value={summary.alerta} tone={summary.alerta ? "warning" : "success"} />
-          <OperationalKpi icon={Gauge} label="Latência média" value={`${summary.media.toFixed(1)} ms`} />
+          <OperationalKpi icon={Gauge} label="Latência média" value={`${summary.media.toFixed(2)} ms`} />
         </section>
         <article className="panel table-panel">
           <div className="panel-heading"><div><span className="panel-kicker">Telemetria</span><h2>Equipamentos monitorados</h2></div><span className="counter">{latest.length}</span></div>
           {state.loading ? <div className="center-state"><div className="loader" /><strong>Carregando métricas...</strong></div> : (
-            <div className="table-scroll"><table><thead><tr><th>Equipamento</th><th>IP</th><th>Status</th><th>Latência</th><th>Perda</th><th>Jitter</th><th>Última coleta</th></tr></thead><tbody>
+            <div className="table-scroll"><table><thead><tr><th>Equipamento</th><th>IP</th><th>Status</th><th>Latência</th><th>Perda</th><th>Jitter</th><th>Última queda</th><th>Duração</th><th>Última coleta</th></tr></thead><tbody>
               {latest.map((item) => {
                 const alerta = Number(item.packet_loss_percent) > 0 || Number(item.latency_ms) >= 50;
-                return <tr key={item.device_ip || item.device_name}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{item.latency_ms ?? "—"} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{item.jitter_ms ?? "—"} ms</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr>;
+                const incident = incidentsByDevice.get(item.device_ip || item.device_name);
+                return <tr key={item.device_ip || item.device_name}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(2)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr>;
               })}
-              {!latest.length && <tr><td colSpan="7">Nenhuma métrica recebida ainda.</td></tr>}
+              {!latest.length && <tr><td colSpan="9">Nenhuma métrica recebida ainda.</td></tr>}
             </tbody></table></div>
           )}
         </article>
