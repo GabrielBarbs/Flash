@@ -403,6 +403,108 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
   );
 }
 
+function buildOperationalPortAlerts(interfaces) {
+  const groups = new Map();
+  for (const item of interfaces || []) {
+    if (String(item.interface_name || "").startsWith("interface-")) continue;
+    const key = String(item.interface_index);
+    const list = groups.get(key) || [];
+    list.push(item);
+    groups.set(key, list);
+  }
+  const alerts = [];
+  for (const history of groups.values()) {
+    history.sort((a, b) => new Date(a.collected_at) - new Date(b.collected_at));
+    const current = history[history.length - 1];
+    const previous = history[history.length - 2];
+    if (!current) continue;
+    const name = current.interface_name || `Porta ${current.interface_index}`;
+    if (Number(current.status) !== 1 && previous && Number(previous.status) === 1) {
+      alerts.push({ type: "critical", source: name, message: "Link down", time: current.collected_at });
+    }
+    if (previous && Number(previous.speed_bps || 0) >= 100000000 && Number(current.speed_bps || 0) > 0 && Number(current.speed_bps) < Number(previous.speed_bps)) {
+      alerts.push({ type: "critical", source: name, message: "Velocidade física rebaixada", time: current.collected_at });
+    }
+    const lastThree = history.slice(-3);
+    const deltas = lastThree.map((sample, index) => {
+      const prior = index > 0 ? lastThree[index - 1] : history[history.length - 4];
+      return prior ? Math.max(0, Number(sample.input_errors || 0) + Number(sample.output_errors || 0) - Number(prior.input_errors || 0) - Number(prior.output_errors || 0)) : 0;
+    });
+    if (deltas.at(-1) > 10 || deltas.length >= 2 && deltas.slice(-2).every((value) => value > 0)) {
+      alerts.push({ type: "warning", source: name, message: "Crescimento de erros físicos", time: current.collected_at });
+    }
+    if (lastThree.length >= 3 && lastThree.every((sample) => Number(sample.rx_utilization || 0) >= 90 || Number(sample.tx_utilization || 0) >= 90)) {
+      alerts.push({ type: "warning", source: name, message: "Saturação acima de 90%", time: current.collected_at });
+    }
+  }
+  return alerts;
+}
+
+function OperationalAlertsPanel({ onSelect }) {
+  const [state, setState] = useState({ loading: true, alerts: [], error: "" });
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [offline, events, interfaces] = await Promise.all([
+          getOfflineHistory(),
+          getDudeEvents(100),
+          getDudeInterfaces("10.69.0.58", 500, true),
+        ]);
+        const customerAlerts = (offline.eventos || []).map((item) => ({
+          id: `cliente-${item.id}`,
+          type: "customer",
+          source: item.cliente_nome || `Cliente #${item.cliente_id || "?"}`,
+          message: item.fim_offline ? "Queda encerrada" : "Cliente offline",
+          detail: item.causa_radius || (item.duracao_seg ? `Duração: ${formatDuration(item.duracao_seg)}` : "Queda registrada"),
+          time: item.inicio_offline || item.fim_offline,
+          customerId: item.cliente_id,
+        }));
+        const portAlerts = buildOperationalPortAlerts(interfaces.interfaces || []).map((item, index) => ({
+          id: `porta-${item.source}-${item.time}-${index}`,
+          type: "port",
+          source: item.source,
+          message: item.message,
+          detail: "Alerta The Dude",
+          time: item.time,
+        }));
+        const alerts = [...customerAlerts, ...portAlerts]
+          .filter((item) => Number.isFinite(new Date(item.time).getTime()))
+          .sort((a, b) => new Date(b.time) - new Date(a.time))
+          .slice(0, 80);
+        if (active) setState({ loading: false, alerts, error: "" });
+      } catch (error) {
+        if (active) setState({ loading: false, alerts: [], error: error.message });
+      }
+    }
+    load();
+    const timer = setInterval(load, 30000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
+
+  return (
+    <section className="client-alerts-panel panel">
+      <div className="panel-heading">
+        <div><span className="panel-kicker">Central operacional</span><h2>Avisos recentes</h2></div>
+        <span className="counter">{state.alerts.length}</span>
+      </div>
+      {state.error && <div className="alerts-inline-error"><AlertCircle size={15} />{state.error}</div>}
+      {state.loading ? <div className="alerts-empty">Carregando avisos...</div> : state.alerts.length === 0 ? <div className="alerts-empty">Nenhum aviso recente.</div> : (
+        <div className="alerts-list">
+          {state.alerts.map((alert) => (
+            <button type="button" className={`alert-list-row alert-list-row--${alert.type}`} key={alert.id} onClick={() => alert.customerId && onSelect(alert.customerId)}>
+              <span className="alert-list-row__badge">{alert.type === "customer" ? "CLIENTE" : "PORTA"}</span>
+              <span className="alert-list-row__main"><strong>{alert.source}</strong><span>{alert.message} • {alert.detail}</span></span>
+              <time>{new Date(alert.time).toLocaleString("pt-BR")}</time>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function SearchScreen({ onSelect, hideSidebar = false }) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState({ loading: false, error: "", results: [], total: 0 });
@@ -487,6 +589,7 @@ function SearchScreen({ onSelect, hideSidebar = false }) {
         )}
       </section>
 
+      <OperationalAlertsPanel onSelect={onSelect} />
       </main>
   );
 
