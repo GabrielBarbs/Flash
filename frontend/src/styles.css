@@ -1707,3 +1707,84 @@ tbody tr:hover { background: #151515; }
 .legend-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#69756e}
 .legend-dot.is-up{background:#43df91}.legend-dot.is-down{background:#69756e}.legend-dot.is-critical{background:#e8a33d}
 @media(max-width:700px){.switch-ports{grid-template-columns:repeat(6,minmax(24px,1fr));gap:7px}.switch-face{padding:18px 12px}}
+
+/* Visualização unificada do equipamento selecionado */
+.selected-device-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 18px;
+  padding: 0;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.selected-device-view__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #26352e;
+}
+.selected-device-view__heading h2 {
+  margin: 5px 0 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.selected-device-view__heading h2 small {
+  color: #91a69a;
+  font-size: 13px;
+  font-weight: 500;
+}
+.selected-device-view__close {
+  flex: 0 0 auto;
+  padding: 8px 13px;
+  border: 1px solid #385044;
+  border-radius: 8px;
+  color: #b7cabe;
+  background: #121a15;
+  cursor: pointer;
+}
+.selected-device-view__close:hover {
+  color: #f3f7f4;
+  border-color: #48d88e;
+  background: #183022;
+}
+.selected-device-view .monitor-detail-row {
+  width: auto;
+}
+.selected-device-view .monitor-detail {
+  margin: 18px 24px 0;
+  box-shadow: none;
+}
+.selected-device-view .switch-map-panel {
+  margin: 18px 24px 24px;
+  padding: 0;
+  border: 1px solid #26352e;
+  border-radius: 14px;
+  background: #101512;
+}
+.selected-device-view .switch-map-panel .panel-heading {
+  padding: 16px 20px;
+  margin: 0;
+}
+.selected-device-view .switch-face {
+  margin: 0 20px 20px;
+}
+@media (max-width: 700px) {
+  .selected-device-view__heading {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 18px;
+  }
+  .selected-device-view .monitor-detail {
+    margin: 14px 14px 0;
+  }
+  .selected-device-view .switch-map-panel {
+    margin: 14px;
+  }
+  .selected-device-view .switch-face {
+    margin: 0 12px 12px;
+    padding: 18px 12px;
+  }
+}
