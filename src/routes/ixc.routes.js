@@ -185,8 +185,43 @@ function offlineResumo(login) {
     concentrador: clean(login.concentrador || login.id_concentrador),
     inicioSessao: clean(login.ultima_conexao_inicial),
     fimSessao: clean(login.ultima_conexao_final),
-    tempoConectado: clean(login.tempo_conectado)
+    tempoConectado: clean(login.tempo_conectado),
+    causaRadius: clean(
+      login.acctterminatecause ||
+      login.acct_terminate_cause ||
+      login.terminate_cause ||
+      login.motivo_desconexao ||
+      login.motivo
+    )
   };
+}
+
+async function ultimaCausaRadacct(login) {
+  const username = clean(login?.login);
+  if (!username) return "";
+
+  try {
+    const response = await requestIXC("radacct", {
+      qtype: "radacct.username",
+      query: username,
+      oper: "=",
+      page: "1",
+      rp: "1",
+      sortname: "radacct.acctstarttime",
+      sortorder: "desc"
+    });
+    const row = (response.registros || [])[0] || {};
+    return clean(
+      row.acctterminatecause ||
+      row.terminate_cause ||
+      row.terminateCause ||
+      row.motivo_desconexao ||
+      row.motivo
+    );
+  } catch (error) {
+    console.warn(`IXC causa da sessão ${username}:`, error.message);
+    return "";
+  }
 }
 
 async function listarClientesOffline() {
@@ -276,6 +311,23 @@ async function listarClientesOffline() {
     loginKey: "loginId",
     concurrency: 5
   });
+
+  // A lista de offline é construída a partir de radusuarios, que não traz a
+  // causa da última sessão em algumas instalações do IXC. Busca a última
+  // linha do radacct por login para preencher Lost-Carrier e Power fail (ou
+  // qualquer outra causa retornada pelo IXC), sem depender da SmartOLT.
+  let cursor = 0;
+  const causaConcurrency = 8;
+  async function preencherCausas() {
+    while (cursor < clientes.length) {
+      const index = cursor;
+      cursor += 1;
+      const item = clientes[index];
+      if (item.causaRadius) continue;
+      item.causaRadius = await ultimaCausaRadacct(item);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(causaConcurrency, clientes.length) }, preencherCausas));
 
   return {
     total,
