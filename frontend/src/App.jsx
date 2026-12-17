@@ -1742,7 +1742,8 @@ function DudeMonitoringPage({ onNavigate }) {
               <div><span className="panel-kicker">Detalhamento</span><strong>{item.device_name} • {item.device_ip}</strong></div>
               <span className={item.status === "up" ? "detail-status is-up" : "detail-status is-down"}>{item.status === "up" ? "Operação normal" : "Equipamento offline"}</span>
             </div>
-            <div className="detail-periods"><span>Período</span>{[["24h","24 horas"],["7d","7 dias"],["30d","30 dias"],["all","Tudo"]].map(([value,label]) => <button type="button" className={detailPeriod === value ? "is-active" : ""} onClick={() => setDetailPeriod(value)} key={value}>{label}</button>)}</div>\n            <div className="monitor-detail__stats">
+            <div className="detail-periods"><span>Período</span>{[["24h","24 horas"],["7d","7 dias"],["30d","30 dias"],["all","Tudo"]].map(([value,label]) => <button type="button" className={detailPeriod === value ? "is-active" : ""} onClick={() => setDetailPeriod(value)} key={value}>{label}</button>)}</div>
+            <div className="monitor-detail__stats">
               <div><span>Latência atual</span><strong>{Number(item.latency_ms || 0).toFixed(3)} ms</strong></div>
               <div><span>Perda atual</span><strong>{item.packet_loss_percent ?? 0}%</strong></div>
               <div><span>Jitter atual</span><strong>{Number(item.jitter_ms || 0).toFixed(3)} ms</strong></div>
@@ -1842,7 +1843,8 @@ function DudeMonitoringPage({ onNavigate }) {
               </div>
             <</div>}
           </section>
-        )}\n      </main>
+        )}
+      </main>
     </div>
   );
 }
