@@ -94,18 +94,34 @@ async function queryRadacct(login, start, end) {
     { TB: "radacct.acctstarttime", OP: ">=", P: start.toISOString().slice(0, 19).replace("T", " ") },
     { TB: "radacct.acctstarttime", OP: "<=", P: end.toISOString().slice(0, 19).replace("T", " ") }
   ];
-  const response = await requestIXC("radacct", {
-    page: "1",
-    rp: "5000",
-    sortname: "radacct.acctstarttime",
-    sortorder: "asc",
-    grid_param: JSON.stringify(filters)
-  });
-  return (response.registros || []).map(sessionRow).filter((row) => row.start);
+  try {
+    const response = await requestIXC("radacct", {
+      page: "1",
+      rp: "5000",
+      sortname: "radacct.acctstarttime",
+      sortorder: "asc",
+      grid_param: JSON.stringify(filters)
+    });
+    return (response.registros || []).map(sessionRow).filter((row) => row.start);
+  } catch (error) {
+    // Algumas versões do IXC rejeitam filtros compostos em radacct.
+    // Reconsulta pelo login e filtra o período localmente.
+    const response = await requestIXC("radacct", {
+      qtype: "radacct.username",
+      query: login,
+      oper: "=",
+      page: "1",
+      rp: "5000",
+      sortname: "radacct.acctstarttime",
+      sortorder: "asc"
+    });
+    return (response.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+  }
 }
 
 async function loadLocalIssues(clienteId, start, end, concentrador) {
-  return withDb(async (client) => {
+  try {
+    return await withDb(async (client) => {
     let offline = [];
     let incidents = [];
     try {
@@ -136,8 +152,12 @@ async function loadLocalIssues(clienteId, start, end, concentrador) {
     } catch (error) {
       if (error.code !== "42P01") throw error;
     }
-    return { offline, incidents };
-  });
+      return { offline, incidents };
+    });
+  } catch (error) {
+    console.warn("Financeiro: fontes locais indisponíveis:", error.message);
+    return { offline: [], incidents: [] };
+  }
 }
 
 function overlaps(rowStart, rowEnd, dayStart, dayEnd) {
@@ -147,10 +167,9 @@ function overlaps(rowStart, rowEnd, dayStart, dayEnd) {
 }
 
 async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
-  const [clientResponse, loginResponse, contractResponse] = await Promise.all([
+  const [clientResponse, loginResponse] = await Promise.all([
     requestIXC("cliente", { qtype: "cliente.id", query: clienteId, oper: "=", page: "1", rp: "1", sortname: "cliente.id", sortorder: "asc" }),
-    requestIXC("radusuarios", { page: "1", rp: "100", sortname: "radusuarios.id", sortorder: "desc", grid_param: JSON.stringify([{ TB: "radusuarios.id_cliente", OP: "=", P: clienteId }]) }),
-    requestIXC("cliente_contrato", { qtype: "cliente_contrato.id_cliente", query: clienteId, oper: "=", page: "1", rp: "100", sortname: "cliente_contrato.id", sortorder: "desc" })
+    requestIXC("radusuarios", { page: "1", rp: "100", sortname: "radusuarios.id", sortorder: "desc", grid_param: JSON.stringify([{ TB: "radusuarios.id_cliente", OP: "=", P: clienteId }]) })
   ]);
   const client = clientResponse.registros?.[0];
   if (!client) throw new Error("cliente_nao_encontrado");
@@ -165,7 +184,14 @@ async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
     loginKey: "id",
     concurrency: 5
   }).catch(() => {});
-  const contract = (contractResponse.registros || []).find((item) => clean(item.status) !== "N") || contractResponse.registros?.[0] || {};
+  let contractRows = [];
+  try {
+    const contractResponse = await requestIXC("cliente_contrato", { qtype: "cliente_contrato.id_cliente", query: clienteId, oper: "=", page: "1", rp: "100", sortname: "cliente_contrato.id", sortorder: "desc" });
+    contractRows = contractResponse.registros || [];
+  } catch (error) {
+    console.warn("Financeiro: contrato do cliente indisponível:", error.message);
+  }
+  const contract = contractRows.find((item) => clean(item.status) !== "N") || contractRows[0] || {};
   const contractValue = number(contract.valor_contrato || contract.valor || contract.valor_plano || contract.valor_mensalidade || contract.valor_total || contract.valor_unitario);
   const planValue = number(valorPlano) || contractValue;
   const cycleDays = Math.max(1, Math.min(366, Math.round(number(diasCiclo) || 30)));
