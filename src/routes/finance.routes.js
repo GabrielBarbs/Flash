@@ -140,6 +140,7 @@ async function queryRadacct(login, start, end) {
       login, directTotal, directReturned: directRaw.length, parsedStarts: parsedDirect.length,
       minStart: parsedTimes.length ? new Date(Math.min(...parsedTimes)).toISOString() : null,
       maxStart: parsedTimes.length ? new Date(Math.max(...parsedTimes)).toISOString() : null,
+      rawStartSample: directRaw[0]?.acctstarttime || null,
       rawFields: directRaw[0] ? Object.keys(directRaw[0]).sort() : [],
       directRows: directRows.length, source: "username-paginated"
     };
