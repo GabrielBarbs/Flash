@@ -1750,7 +1750,7 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
   );
 }
 
-function isTestRecord(value) { return /^teste\\b/i.test(String(value || "").trim()); }
+function isTestRecord(value) { return /^teste\b/i.test(String(value || "").trim()); }
 
 function DudeMonitoringPage({ onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [], interfaces: [] });
