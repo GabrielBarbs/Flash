@@ -32,6 +32,17 @@ export function searchCustomers(query) {
   return request(`/api/clientes/busca?q=${encodeURIComponent(query)}`);
 }
 
+export function getFinancialDiscountReport({ clienteId, inicio, fim, valorPlano = "", diasCiclo = 30 }) {
+  const params = new URLSearchParams({
+    clienteId: String(clienteId),
+    inicio,
+    fim,
+    diasCiclo: String(diasCiclo || 30),
+  });
+  if (valorPlano !== "" && valorPlano != null) params.set("valorPlano", String(valorPlano));
+  return request(`/api/financeiro/desconto?${params.toString()}`);
+}
+
 export function getCustomerDashboard(id) {
   return request(`/api/clientes/${encodeURIComponent(id)}/dashboard`);
 }
