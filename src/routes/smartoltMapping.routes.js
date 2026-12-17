@@ -129,7 +129,7 @@ async function handleSmartOLTMappingRoutes(req, res) {
           String(item.cliente_id), item.cliente_nome || null,
           onu?.unique_external_id || null, onu?.sn || null, onu?.name || null, onu?.status || null,
           onu?.olt_id || null, onu?.board || null, onu?.port || null, onu?.onu || null,
-          onu ? "normalized_name" : "unmatched", onu ? 1 : 0
+          match?.method || "unmatched", match?.confidence || 0
         ]);
       }
 
