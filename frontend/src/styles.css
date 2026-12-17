@@ -1888,3 +1888,19 @@ tbody tr:hover { background: #151515; }
 .switch-port__index{font-size:10px}
 .switch-port small,.switch-special__port small{font-size:9px;color:#b9d9c3;font-weight:600;white-space:nowrap}
 .switch-special__port{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+
+
+.olt-health-panel{margin:0 0 18px}
+.olt-health-summary{display:flex;gap:8px;flex-wrap:wrap;margin:-2px 0 12px}
+.health-chip{padding:5px 9px;border-radius:999px;font-size:10px;font-weight:800}
+.health-chip--success{color:#86efac;background:#102016;border:1px solid #245a35}
+.health-chip--warning{color:#fde047;background:#211d08;border:1px solid #675b1b}
+.health-chip--muted{color:#aaa;background:#171717;border:1px solid #333}
+.olt-health-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.olt-health-card{display:flex;flex-direction:column;gap:4px;padding:11px;border:1px solid #2a2a2a;border-left:3px solid #555;border-radius:8px;background:#141414}
+.olt-health-card strong{color:#eee;font-size:12px}
+.olt-health-card span{font-size:11px;font-weight:800}
+.olt-health-card small{color:#888;font-size:10px}
+.olt-health-card--saudavel{border-left-color:#22c55e}.olt-health-card--saudavel span{color:#86efac}
+.olt-health-card--alerta{border-left-color:#eab308}.olt-health-card--alerta span{color:#fde047}
+.olt-health-card--indisponivel{border-left-color:#ef4444}.olt-health-card--indisponivel span{color:#fca5a5}
