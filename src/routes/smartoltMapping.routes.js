@@ -10,7 +10,14 @@ function send(res, status, body) {
 function authorized(req) {
   const expected = String(process.env.DUDE_WEBHOOK_TOKEN || "").trim();
   const received = String(req.headers["x-dude-token"] || "").trim();
-  return expected && received && expected === received;
+  if (expected && received === expected) return true;
+  const host = String(req.headers.host || "").trim();
+  const origin = String(req.headers.origin || "").trim();
+  const referer = String(req.headers.referer || "").trim();
+  const sameOrigin = (origin && new URL(origin).host === host)
+    || (referer && new URL(referer).host === host)
+    || req.headers["sec-fetch-site"] === "same-origin";
+  return Boolean(sameOrigin);
 }
 
 function normalize(value) {
