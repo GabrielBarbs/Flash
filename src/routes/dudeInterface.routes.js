@@ -80,6 +80,7 @@ async function handleDudeInterfaceRoutes(req, res) {
     if (req.method === "GET") {
       const limit = Math.min(5000, Math.max(1, Number(url.searchParams.get("limit") || 500)));
       const deviceIp = url.searchParams.get("deviceIp");
+      const historyMode = url.searchParams.get("history") === "1";
       const rows = await withDb(async (client) => {
         const result = await client.query(
           deviceIp
@@ -117,7 +118,8 @@ async function handleDudeInterfaceRoutes(req, res) {
         const key = row.device_ip + ":" + row.interface_index;
         if (!String(row.interface_name || "").startsWith("interface-")) latest.set(key, row);
       }
-      send(res, 200, { interfaces: [...latest.values()].slice(0, limit) });
+      const responseInterfaces = historyMode ? interfaces.slice(-limit) : [...latest.values()].slice(0, limit);
+      send(res, 200, { interfaces: responseInterfaces });
       return true;
     }
 
