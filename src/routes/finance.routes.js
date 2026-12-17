@@ -133,7 +133,7 @@ async function queryRadacct(login, start, end) {
       directRaw.push(...(next.registros || []));
       if (!(next.registros || []).length) break;
     }
-    const directRows = directRaw.map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+    const directRows = directRaw.map(sessionRow).filter((row) => row.start && row.start >= start && row.start <= end);
     const parsedDirect = directRaw.map(sessionRow).filter((row) => row.start);
     const parsedTimes = parsedDirect.map((row) => row.start.getTime()).filter(Number.isFinite);
     const directDiagnostic = {
@@ -157,7 +157,7 @@ async function queryRadacct(login, start, end) {
         { TB: "radacct.acctstarttime", OP: "<=", P: formatIXCDate(end) }
       ])
     });
-    const filtered = (response.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+    const filtered = (response.registros || []).map(sessionRow).filter((row) => row.start && row.start >= start && row.start <= end);
     if (filtered.length > 0) return { rows: filtered, diagnostic: { login, directTotal: Number(direct.total || 0), gridTotal: Number(response.total || 0), gridRows: filtered.length, source: "grid" } };
 
     // Último fallback para instalações em que o filtro por username não é
@@ -174,7 +174,7 @@ async function queryRadacct(login, start, end) {
     });
     const allRows = (all.registros || []).map(sessionRow).filter((row, index) => {
       const raw = all.registros[index] || {};
-      return clean(raw.username).toLowerCase() === login.toLowerCase() && row.start && row.start <= end && (!row.stop || row.stop >= start);
+      return clean(raw.username).toLowerCase() === login.toLowerCase() && row.start && row.start >= start && row.start <= end;
     });
     return { rows: allRows, diagnostic: { ...directDiagnostic, gridTotal: Number(response.total || 0), allTotal: Number(all.total || 0), matchedRows: allRows.length, source: "all-filtered" } };
   } catch (error) {
@@ -189,7 +189,7 @@ async function queryRadacct(login, start, end) {
       sortname: "radacct.acctstarttime",
       sortorder: "asc"
     });
-    const rows = (response.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+    const rows = (response.registros || []).map(sessionRow).filter((row) => row.start && row.start >= start && row.start <= end);
     return { rows, diagnostic: { login, fallbackTotal: Number(response.total || 0), matchedRows: rows.length, source: "fallback" } };
   }
 }
@@ -275,28 +275,23 @@ async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
   const sessionResults = await Promise.all(logins.map((item) => queryRadacct(item.login, inicio, fim)));
   const allSessions = sessionResults.flatMap((result) => result.rows || []);
   for (const session of allSessions) {
+    // O relatório de conexão do IXC agrupa a sessão pela data da conexão
+    // inicial (não divide uma sessão entre dois dias).
+    const item = daily.get(dateKey(session.start));
+    if (!item) continue;
     const sessionEnd = session.stop || (session.sessionSeconds > 0
       ? new Date(session.start.getTime() + session.sessionSeconds * 1000)
-      : fim);
-    const endAt = sessionEnd || fim;
-    const firstDay = dateKey(session.start);
-    const lastDay = dateKey(endAt);
-    for (const [day, item] of daily) {
-      if (day < firstDay || day > lastDay) continue;
-      const dayStart = parseDate(day);
-      const dayEnd = parseDate(day, true);
-      const clipped = overlaps(session.start, endAt, dayStart, new Date(dayEnd.getTime() + 1000));
-      if (!clipped) continue;
-      item.connectedSeconds += clipped / 1000;
-      item.sessions += 1;
-      const totalSeconds = Math.max(1, endAt.getTime() - session.start.getTime());
-      const ratio = clipped / totalSeconds;
-      item.uploadGb += session.uploadGb * ratio;
-      item.downloadGb += session.downloadGb * ratio;
-      if (/lost|carrier|loss|link/i.test(session.terminateCause)) {
-        item.lost = true;
-        if (!item.issues.includes("Lost-Carrier")) item.issues.push("Lost-Carrier");
-      }
+      : session.start);
+    const duration = session.sessionSeconds > 0
+      ? session.sessionSeconds
+      : Math.max(0, (sessionEnd.getTime() - session.start.getTime()) / 1000);
+    item.connectedSeconds = Math.min(86400, item.connectedSeconds + duration);
+    item.sessions += 1;
+    item.uploadGb += session.uploadGb;
+    item.downloadGb += session.downloadGb;
+    if (/lost|carrier|loss|link/i.test(session.terminateCause)) {
+      item.lost = true;
+      if (!item.issues.includes("Lost-Carrier")) item.issues.push("Lost-Carrier");
     }
   }
 
