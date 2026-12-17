@@ -1735,10 +1735,17 @@ function DudeMonitoringPage({ onNavigate }) {
     const port = interfaceLatest.find((item) => String(item.interface_index) === String(selectedPort));
     if (!port) return null;
     const history = state.interfaces.filter((item) => String(item.interface_index) === String(selectedPort) && !String(item.interface_name || "").startsWith("interface-")).sort((a, b) => new Date(a.collected_at) - new Date(b.collected_at));
-    const recent = history.slice(-6);
+    const recent = history.slice(-15);
     const speed = Number(port.speed_bps || 0);
     const thresholdMbps = speed > 0 ? speed / 1000000 * 0.1 : 0;
-    const lowUsage = Number(port.status) === 1 && speed > 0 && recent.length >= 6 && new Date(recent[recent.length - 1].collected_at) - new Date(recent[0].collected_at) >= 300000 && recent.every((sample) => Math.max(Number(sample.rx_mbps || 0), Number(sample.tx_mbps || 0)) <= thresholdMbps);
+    const ignoreBelowMbps = speed > 0 ? speed / 1000000 * 0.03 : 0;
+    const flowMbps = Number(port.rx_mbps || 0) + Number(port.tx_mbps || 0);
+    const flowUtilization = speed > 0 ? flowMbps * 1000000 / speed * 100 : 0;
+    const windowMs = recent.length ? new Date(recent[recent.length - 1].collected_at) - new Date(recent[0].collected_at) : 0;
+    const lowUsage = Number(port.status) === 1 && speed > 0 && recent.length >= 15 && windowMs >= 1800000 && recent.every((sample) => {
+      const sampleFlow = Number(sample.rx_mbps || 0) + Number(sample.tx_mbps || 0);
+      return sampleFlow > ignoreBelowMbps && sampleFlow <= thresholdMbps;
+    });
     const statusLabel = Number(port.status) === 1 ? "Ativa" : Number(port.status) === 2 ? "Inativa" : "Indisponível";
     const speedLabel = speed >= 1000000000 ? (speed / 1000000000) + " Gbps" : speed >= 1000000 ? (speed / 1000000) + " Mbps" : "Não informado";
     return (
@@ -1747,14 +1754,14 @@ function DudeMonitoringPage({ onNavigate }) {
           <div><span className="panel-kicker">Detalhes da porta</span><strong>{port.interface_name}</strong><small>{statusLabel} • {speedLabel}</small></div>
           <button type="button" className="port-detail__close" onClick={() => setSelectedPort(null)}>Fechar porta</button>
         </div>
-        {lowUsage && <div className="port-warning"><AlertCircle size={17} /><div><strong>Baixa utilização sustentada</strong><span>Tráfego abaixo de 10% da capacidade por pelo menos 5 minutos ({thresholdMbps.toFixed(1)} Mbps).</span></div></div>}
+        {lowUsage && <div className="port-warning"><AlertCircle size={17} /><div><strong>Baixa utilização sustentada</strong><span>Fluxo total entre 3% e 10% da capacidade por pelo menos 30 minutos ({ignoreBelowMbps.toFixed(1)}–{thresholdMbps.toFixed(1)} Mbps), em 15 leituras.</span></div></div>}
         <div className="port-detail__stats">
-          <div><span>RX atual</span><strong>{Number(port.rx_mbps || 0).toFixed(3)} Mbps</strong><small>{Number(port.rx_utilization || 0).toFixed(2)}% da capacidade</small></div>
-          <div><span>TX atual</span><strong>{Number(port.tx_mbps || 0).toFixed(3)} Mbps</strong><small>{Number(port.tx_utilization || 0).toFixed(2)}% da capacidade</small></div>
+          <div><span>Fluxo total</span><strong>{flowMbps.toFixed(3)} Mbps</strong><small>{flowUtilization.toFixed(2)}% da capacidade</small></div>
+          <div><span>RX / TX</span><strong>{Number(port.rx_mbps || 0).toFixed(3)} / {Number(port.tx_mbps || 0).toFixed(3)}</strong><small>Mbps • leitura atual</small></div>
           <div><span>Erros</span><strong>{Number(port.input_errors || 0) + Number(port.output_errors || 0)}</strong><small>Entrada {port.input_errors || 0} • saída {port.output_errors || 0}</small></div>
           <div><span>Amostras</span><strong>{history.length}</strong><small>Coletas disponíveis</small></div>
         </div>
-        <div className="port-detail__history">{recent.map((sample, index) => <div key={sample.id || index}><span>{sample.collected_at ? new Date(sample.collected_at).toLocaleTimeString("pt-BR") : "—"}</span><b>RX {Number(sample.rx_mbps || 0).toFixed(2)} • TX {Number(sample.tx_mbps || 0).toFixed(2)} Mbps</b></div>)}</div>
+        <div className="port-detail__history">{recent.map((sample, index) => { const sampleFlow = Number(sample.rx_mbps || 0) + Number(sample.tx_mbps || 0); return <div key={sample.id || index}><span>{sample.collected_at ? new Date(sample.collected_at).toLocaleTimeString("pt-BR") : "—"}</span><b>Total {sampleFlow.toFixed(2)} Mbps • RX {Number(sample.rx_mbps || 0).toFixed(2)} • TX {Number(sample.tx_mbps || 0).toFixed(2)}</b></div>; })}</div>
       </div>
     );
   }
