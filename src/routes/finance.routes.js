@@ -257,7 +257,25 @@ async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
     console.warn("Financeiro: contrato do cliente indisponível:", error.message);
   }
   const contract = contractRows.find((item) => clean(item.status) !== "N") || contractRows[0] || {};
-  const contractValue = number(contract.valor_contrato || contract.valor || contract.valor_plano || contract.valor_mensalidade || contract.valor_total || contract.valor_unitario);
+  let planRows = [];
+  const planId = clean(contract.id_vd_contrato || contract.id_vd_contratos || contract.plano_id);
+  if (planId) {
+    try {
+      const planResponse = await requestIXC("vd_contratos", {
+        qtype: "vd_contratos.id", query: planId, oper: "=", page: "1", rp: "1",
+        sortname: "vd_contratos.id", sortorder: "desc"
+      });
+      planRows = planResponse.registros || [];
+    } catch (error) {
+      console.warn("Financeiro: plano de venda indisponível:", error.message);
+    }
+  }
+  const plan = planRows[0] || {};
+  const contractValue = number(
+    contract.valor_contrato || contract.valor || contract.valor_plano || contract.valor_mensalidade || contract.valor_total || contract.valor_unitario
+  ) || number(
+    plan.valor_contrato || plan.valor || plan.valor_plano || plan.valor_mensalidade || plan.valor_total || plan.valor_unitario
+  );
   const planValue = number(valorPlano) || contractValue;
   const cycleDays = Math.max(1, Math.min(366, Math.round(number(diasCiclo) || 30)));
   const dailyValue = planValue / cycleDays;
