@@ -83,8 +83,8 @@ async function handleDudeInterfaceRoutes(req, res) {
       const rows = await withDb(async (client) => {
         const result = await client.query(
           deviceIp
-            ? "SELECT * FROM dude_interface_metrics WHERE device_ip=$1 ORDER BY collected_at DESC LIMIT $2"
-            : "SELECT * FROM dude_interface_metrics ORDER BY collected_at DESC LIMIT $1",
+            ? "SELECT * FROM dude_interface_metrics WHERE device_ip=$1 ORDER BY collected_at ASC LIMIT $2"
+            : "SELECT * FROM dude_interface_metrics ORDER BY collected_at ASC LIMIT $1",
           deviceIp ? [deviceIp, Math.min(5000, limit * 4)] : [Math.min(5000, limit * 4)]
         );
         return result.rows;
