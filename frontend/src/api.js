@@ -60,7 +60,11 @@ export function getSmartOLTStatusProblems() {
   return request("/api/integrations/smartolt/statuses/test");
 }
 
-export function getSmartOLTMappings() {\n  return request("/api/integrations/smartolt/mappings");\n}\n\nexport function getDudeInterfaces(deviceIp, limit = 100, history = false) {
+export function getSmartOLTMappings() {
+  return request("/api/integrations/smartolt/mappings");
+}
+
+export function getDudeInterfaces(deviceIp, limit = 100, history = false) {
   const suffix = history ? "&history=1" : "";
   return request(`/api/monitoring/dude/interfaces?deviceIp=${encodeURIComponent(deviceIp)}&limit=${encodeURIComponent(limit)}${suffix}`);
 }
