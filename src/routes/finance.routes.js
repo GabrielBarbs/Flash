@@ -77,6 +77,16 @@ function sessionRow(row) {
   };
 }
 
+function formatIXCDate(date) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hour12: false
+  }).formatToParts(date).reduce((acc, item) => ({ ...acc, [item.type]: item.value }), {});
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
 async function withDb(fn) {
   const client = new Client(db);
   try {
@@ -113,9 +123,31 @@ async function queryRadacct(login, start, end) {
       rp: "5000",
       sortname: "radacct.acctstarttime",
       sortorder: "asc",
-      grid_param: JSON.stringify(filters)
+      grid_param: JSON.stringify([
+        { TB: "radacct.username", OP: "=", P: login },
+        { TB: "radacct.acctstarttime", OP: ">=", P: formatIXCDate(start) },
+        { TB: "radacct.acctstarttime", OP: "<=", P: formatIXCDate(end) }
+      ])
     });
-    return (response.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+    const filtered = (response.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+    if (filtered.length > 0) return filtered;
+
+    // Último fallback para instalações em que o filtro por username não é
+    // aplicado pelo webservice: os dados são filtrados no servidor e nunca
+    // são enviados ao navegador fora do cliente solicitado.
+    const all = await requestIXC("radacct", {
+      qtype: "radacct.radacctid",
+      query: "1",
+      oper: ">=",
+      page: "1",
+      rp: "5000",
+      sortname: "radacct.acctstarttime",
+      sortorder: "asc"
+    });
+    return (all.registros || []).map(sessionRow).filter((row, index) => {
+      const raw = all.registros[index] || {};
+      return clean(raw.username).toLowerCase() === login.toLowerCase() && row.start && row.start <= end && (!row.stop || row.stop >= start);
+    });
   } catch (error) {
     // Algumas versões do IXC rejeitam filtros compostos em radacct.
     // Reconsulta pelo login e filtra o período localmente.
