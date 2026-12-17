@@ -295,9 +295,12 @@ async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
     const sessionEnd = session.stop || (session.sessionSeconds > 0
       ? new Date(session.start.getTime() + session.sessionSeconds * 1000)
       : session.start);
-    const duration = session.sessionSeconds > 0
-      ? session.sessionSeconds
-      : Math.max(0, (sessionEnd.getTime() - session.start.getTime()) / 1000);
+    // O Excel calcula a duração pela diferença entre início e fim. O campo
+    // acctsessiontime do IXC é inteiro e pode perder alguns segundos por
+    // sessão; usamos o timestamp para manter a mesma precisão do relatório.
+    const duration = session.stop
+      ? Math.max(0, (session.stop.getTime() - session.start.getTime()) / 1000)
+      : (session.sessionSeconds > 0 ? session.sessionSeconds : 0);
     item.connectedSeconds = Math.min(86400, item.connectedSeconds + duration);
     item.sessions += 1;
     item.uploadGb += session.uploadGb;
