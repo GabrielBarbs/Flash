@@ -1836,3 +1836,28 @@ tbody tr:hover { background: #151515; }
     max-height: calc(100vh - 24px);
   }
 }
+
+.switch-port,.switch-special__port{cursor:pointer}
+.port-detail{margin:18px 0 4px;padding:16px;border:1px solid #35483c;border-radius:12px;background:rgba(9,15,11,.72)}
+.port-detail__header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+.port-detail__header strong{display:block;margin-top:4px;color:#f1f7f3;font-size:16px}
+.port-detail__header small{display:block;margin-top:4px;color:#9db0a3}
+.port-detail__close{padding:6px 10px;border:1px solid #3a5546;border-radius:7px;background:#17231b;color:#bcd4c4;cursor:pointer}
+.port-detail__close:hover{border-color:#54db96;color:#fff}
+.port-detail__stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.port-detail__stats>div{padding:11px;border:1px solid #26372d;border-radius:9px;background:#121a15}
+.port-detail__stats span,.port-detail__stats small{display:block;color:#8ea196;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
+.port-detail__stats strong{display:block;margin:5px 0 3px;color:#f4faf6;font-size:15px}
+.port-detail__stats small{text-transform:none;letter-spacing:0;font-size:11px}
+.port-warning{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;padding:11px 13px;border:1px solid #9b6b2c;border-radius:9px;background:rgba(170,112,30,.14);color:#ffd58a}
+.port-warning strong,.port-warning span{display:block}
+.port-warning span{margin-top:3px;color:#e7c789;font-size:12px}
+.port-detail__history{display:grid;gap:5px;margin-top:12px;max-height:118px;overflow:auto}
+.port-detail__history>div{display:flex;justify-content:space-between;gap:12px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.035);font-size:11px}
+.port-detail__history span{color:#8ea196}
+.port-detail__history b{color:#c9dbcf;font-weight:500}
+@media (max-width:700px){
+  .port-detail__header{align-items:flex-start;flex-direction:column}
+  .port-detail__stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .port-detail__history>div{align-items:flex-start;flex-direction:column;gap:3px}
+}
