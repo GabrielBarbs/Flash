@@ -1869,6 +1869,8 @@ export default function App() {
 
   if (module === "rede") {
     content = <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
+  } else if (module === "monitoramento") {
+    content = <DudeMonitoringPage onNavigate={setModule} />;
   } else if (module === "historico") {
     content = <OfflineHistoryPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
   } else if (!customerId) {
