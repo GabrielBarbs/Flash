@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
+  Clock,
   ArrowLeft,
   BadgeCheck,
   CalendarDays,
@@ -1650,6 +1651,7 @@ function DudeMonitoringPage({ onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [] });
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [detailPeriod, setDetailPeriod] = useState("24h");
+  const [overviewPeriod, setOverviewPeriod] = useState("24h");
 
   const load = useCallback(async () => {
     try {
@@ -1705,6 +1707,18 @@ function DudeMonitoringPage({ onNavigate }) {
     media: latest.length ? latest.reduce((sum, item) => sum + Number(item.latency_ms || 0), 0) / latest.length : 0,
   }), [latest]);
 
+
+  const overview = useMemo(() => {
+    const windowMs = overviewPeriod === "24h" ? 86400000 : overviewPeriod === "7d" ? 7 * 86400000 : overviewPeriod === "30d" ? 30 * 86400000 : Infinity;
+    const cutoff = windowMs === Infinity ? 0 : Date.now() - windowMs;
+    const metrics = state.metricas.filter((item) => !cutoff || new Date(item.collected_at).getTime() >= cutoff);
+    const incidents = state.incidentes.filter((item) => !cutoff || new Date(item.started_at).getTime() >= cutoff);
+    const values = metrics.map((item) => Number(item.latency_ms)).filter(Number.isFinite);
+    const losses = metrics.map((item) => Number(item.packet_loss_percent)).filter(Number.isFinite);
+    const durations = incidents.map((item) => Number(item.duration_seconds)).filter(Number.isFinite);
+    const onlineSamples = metrics.filter((item) => item.status === "up").length;
+    return { drops: incidents.length, offline: durations.reduce((sum, value) => sum + value, 0), availability: metrics.length ? (onlineSamples / metrics.length) * 100 : 0, avg: values.length ? values.reduce((a,b) => a+b, 0) / values.length : 0, min: values.length ? Math.min(...values) : 0, max: values.length ? Math.max(...values) : 0, loss: losses.length ? losses.reduce((a,b) => a+b, 0) / losses.length : 0 };
+  }, [state.metricas, state.incidentes, overviewPeriod]);
   function incidentDuration(incident) {
     if (!incident) return "—";
     if (incident.duration_seconds != null) return formatDuration(incident.duration_seconds);
@@ -1773,6 +1787,15 @@ function DudeMonitoringPage({ onNavigate }) {
           <div className="secure-label"><ShieldCheck size={16} />Atualização automática • 30s</div>
         </header>
         {state.error && <div className="error-banner"><AlertCircle size={18} />{state.error}</div>}
+        <div className="overview-toolbar"><div><span className="panel-kicker">Visão geral</span><strong>Saúde da operação</strong></div><div className="detail-periods">{[["24h","24 horas"],["7d","7 dias"],["30d","30 dias"],["all","Tudo"]].map(([value,label]) => <button type="button" className={overviewPeriod === value ? "is-active" : ""} onClick={() => setOverviewPeriod(value)} key={value}>{label}</button>)}</div></div>
+        <section className="overview-cards">
+          <OperationalKpi icon={Activity} label="Disponibilidade" value={`${overview.availability.toFixed(2)}%`} tone={overview.availability >= 99 ? "success" : "warning"} />
+          <OperationalKpi icon={WifiOff} label="Quedas" value={overview.drops} tone={overview.drops ? "warning" : "success"} />
+          <OperationalKpi icon={Gauge} label="Latência média" value={`${overview.avg.toFixed(2)} ms`} />
+          <OperationalKpi icon={AlertCircle} label="Perda média" value={`${overview.loss.toFixed(2)}%`} tone={overview.loss ? "warning" : "success"} />
+          <OperationalKpi icon={Clock} label="Maior latência" value={`${overview.max.toFixed(2)} ms`} />
+          <OperationalKpi icon={Activity} label="Tempo offline" value={formatDuration(overview.offline)} />
+        </section>
         <section className="history-metrics__cards">
           <OperationalKpi icon={Network} label="Equipamentos" value={summary.total} />
           <OperationalKpi icon={Wifi} label="Online" value={summary.online} tone="success" />
