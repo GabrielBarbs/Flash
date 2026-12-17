@@ -11,6 +11,7 @@ const { handleSmartOLTRoutes } = require("./routes/smartolt.routes");
 const { handleSmartOLTMappingRoutes } = require("./routes/smartoltMapping.routes");
 const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
+const { handleFinanceRoutes } = require("./routes/finance.routes");
 const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 const { processRadacctIncremental } = require("./services/radacctMonitor.service");
 const { startSmartOLTEventStream } = require("./services/smartoltEventStream.service");
@@ -99,6 +100,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleSmartOLTEventRoutes(req, res)) return;
     if (await handleIXCRoutes(req, res)) return;
     if (await handleOfflineHistoryRoutes(req, res)) return;
+    if (await handleFinanceRoutes(req, res)) return;
 
     res.writeHead(404);
     res.end(JSON.stringify({ error: "Not found" }));
