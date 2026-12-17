@@ -182,7 +182,7 @@ async function handleSmartOLTMappingRoutes(req, res) {
           });
           if (technical) {
             onu = technical;
-            match = { onu, method: "serial_mac", confidence: 0.98 };
+            match = { onu, method: "serial_mac", confidence: 0.98 };\n            technicalMatched += 1;
           }
         }
         if (onu) matched += 1;
