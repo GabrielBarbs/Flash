@@ -172,6 +172,7 @@ async function handleSmartOLTMappingRoutes(req, res) {
       }
 
       let matched = 0;
+      let technicalMatched = 0;
       for (const item of ixcs.rows) {
         let match = findNameMatch(item.cliente_nome, onus, byName);
         let onu = match?.onu || null;
@@ -182,7 +183,8 @@ async function handleSmartOLTMappingRoutes(req, res) {
           });
           if (technical) {
             onu = technical;
-            match = { onu, method: "serial_mac", confidence: 0.98 };\n            technicalMatched += 1;
+            match = { onu, method: "serial_mac", confidence: 0.98 };
+            technicalMatched += 1;
           }
         }
         if (onu) matched += 1;
