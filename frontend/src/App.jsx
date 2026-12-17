@@ -25,7 +25,7 @@ import {
   Boxes,
   X,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, searchCustomers } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
 
 function parseMoney(value) {
@@ -449,7 +449,7 @@ function OperationalAlertsPanel({ onSelect }) {
     let active = true;
     async function load() {
       try {
-        const [offline, events, interfaces, smartolt] = await Promise.all([
+        const [offline, events, interfaces, smartolt, mappings] = await Promise.all([
           getOfflineHistory(),
           getDudeEvents(100),
           getDudeInterfaces("10.69.0.58", 500, true),
@@ -457,7 +457,7 @@ function OperationalAlertsPanel({ onSelect }) {
         ]);
         const smartProblems = smartolt.problems || [];
         const customerAlerts = (offline.eventos || []).map((item) => {
-          const smart = !item.fim_offline && smartProblems.find((onu) => normalizePersonName(onu.name) === normalizePersonName(item.cliente_nome));
+          const mapping = smartMappings.get(String(item.cliente_id || ""));\n          const smart = !item.fim_offline && (smartProblems.find((onu) => normalizePersonName(onu.name) === normalizePersonName(item.cliente_nome)) || (mapping?.smartolt_status && String(mapping.smartolt_status).toLowerCase() !== "online" ? { status: mapping.smartolt_status, oltId: mapping.olt_id, board: mapping.board, port: mapping.pon_port, onu: mapping.onu_number } : null));
           return {
             id: `cliente-${item.id}`,
             type: "customer",
