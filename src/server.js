@@ -7,6 +7,7 @@ const { handleIXCRoutes } = require("./routes/ixc.routes");
 const { handleDudeRoutes } = require("./routes/dude.routes");
 const { handleDudeMetricsRoutes } = require("./routes/dudeMetrics.routes");
 const { handleDudeInterfaceRoutes } = require("./routes/dudeInterface.routes");
+const { handleSmartOLTRoutes } = require("./routes/smartolt.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 const { processRadacctIncremental } = require("./services/radacctMonitor.service");
@@ -82,6 +83,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleDudeRoutes(req, res)) return;
     if (await handleDudeMetricsRoutes(req, res)) return;
     if (await handleDudeInterfaceRoutes(req, res)) return;
+    if (await handleSmartOLTRoutes(req, res)) return;
     if (await handleIXCRoutes(req, res)) return;
     if (await handleOfflineHistoryRoutes(req, res)) return;
 
