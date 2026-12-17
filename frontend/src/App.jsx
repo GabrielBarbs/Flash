@@ -869,8 +869,47 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
 
     async function load() {
       try {
-        const data = await getOfflineHistory();
-        if (active) setState({ loading: false, error: "", data });
+        const [data, smartolt, mappings, smartEvents] = await Promise.all([
+          getOfflineHistory(),
+          getSmartOLTStatusProblems().catch(() => ({ problems: [] })),
+          getSmartOLTMappings().catch(() => ({ mappings: [] })),
+          getSmartOLTEvents(200).catch(() => ({ events: [] })),
+        ]);
+        const byId = new Map((mappings.mappings || []).map((item) => [String(item.ixc_cliente_id), item]));
+        const causesByName = new Map();
+        const registerCause = (name, cause) => {
+          const key = normalizePersonName(name);
+          const status = String(cause?.status || "").trim();
+          if (!key || !/los|power/i.test(status)) return;
+          causesByName.set(key, {
+            status,
+            detail: `OLT ${cause.oltId || cause.olt_id || "?"} • PON ${cause.board || "?"}/${cause.port || cause.pon_port || "?"}/${cause.onu || cause.onu_number || "?"}`,
+          });
+        };
+        for (const problem of smartolt.problems || []) registerCause(problem.name, problem);
+        for (const mapping of mappings.mappings || []) {
+          if (String(mapping.smartolt_status || "").toLowerCase() !== "online") registerCause(mapping.smartolt_name || mapping.ixc_nome, {
+            status: mapping.smartolt_status,
+            olt_id: mapping.olt_id,
+            board: mapping.board,
+            pon_port: mapping.pon_port,
+            onu_number: mapping.onu_number,
+          });
+        }
+        for (const event of smartEvents.events || []) {
+          const rows = event.payload?.data?.onus || event.payload?.onus || event.payload?.data?.onu || [];
+          for (const onu of Array.isArray(rows) ? rows : [rows]) registerCause(onu.name || onu.sn || onu.unique_external_id, onu);
+        }
+        const enrichedEvents = (data.eventos || []).map((evento) => {
+          const mapping = byId.get(String(evento.cliente_id || ""));
+          const cause = causesByName.get(normalizePersonName(evento.cliente_nome))
+            || (mapping && String(mapping.smartolt_status || "").toLowerCase() !== "online" ? {
+              status: mapping.smartolt_status,
+              detail: `OLT ${mapping.olt_id || "?"} • PON ${mapping.board || "?"}/${mapping.pon_port || "?"}/${mapping.onu_number || "?"}`,
+            } : null);
+          return { ...evento, causa_fisica: cause?.status || "", causa_fisica_detalhe: cause?.detail || "Não confirmada na SmartOLT" };
+        });
+        if (active) setState({ loading: false, error: "", data: { ...data, eventos: enrichedEvents } });
       } catch (error) {
         if (active) setState({ loading: false, error: error.message, data: null });
       }
@@ -963,6 +1002,8 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
       .slice(0, 6);
 
     const serie = buildHistoryTimeline(eventosPeriodo, period);
+      const los = normalizados.filter((evento) => String(evento.causa_fisica || "").toLowerCase() === "los").length;
+      const powerFail = normalizados.filter((evento) => /power/i.test(String(evento.causa_fisica || ""))).length;
 
     return {
       total: eventosPeriodo.length,
@@ -975,6 +1016,8 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
       pops,
       popMaisQuedas: pops[0] || null,
       popMaiorDuracao: [...pops].sort((a, b) => b.duracaoMedia - a.duracaoMedia)[0] || null,
+      los,
+      powerFail,
       serie,
     };
   }, [eventosPeriodo, period]);
@@ -1088,6 +1131,8 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                     <OperationalKpi icon={Network} label="Via Radacct" value={metricas.viaRadacct} tone="neutral" helper="Sessões Radius" />
                     <OperationalKpi icon={Activity} label="Quedas < 1 min" value={metricas.quedasCurtas} tone={metricas.quedasCurtas ? "warning" : "neutral"} />
                     <OperationalKpi icon={CalendarDays} label="Duração média" value={formatDuration(metricas.duracaoMedia)} />
+                    <OperationalKpi icon={WifiOff} label="Quedas por LOS" value={metricas.los} tone={metricas.los ? "danger" : "neutral"} helper="SmartOLT" />
+                    <OperationalKpi icon={AlertCircle} label="Quedas por energia" value={metricas.powerFail} tone={metricas.powerFail ? "warning" : "neutral"} helper="Power fail" />
                     <OperationalKpi icon={Network} label="PoP com mais quedas" value={metricas.popMaisQuedas?.nome || "—"} helper={metricas.popMaisQuedas ? `${metricas.popMaisQuedas.count} evento(s)` : "Sem dados"} tone={metricas.popMaisQuedas ? "warning" : "neutral"} />
                     <OperationalKpi icon={AlertCircle} label="PoP com maior impacto" value={metricas.popMaiorDuracao?.nome || "—"} helper={metricas.popMaiorDuracao ? `média ${formatDuration(metricas.popMaiorDuracao.duracaoMedia)}` : "Sem dados"} tone={metricas.popMaiorDuracao ? "danger" : "neutral"} />
                   </div>
@@ -1196,6 +1241,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                       {cabecalho("fim", "Voltou em")}
                       {cabecalho("duracao", "Tempo offline")}
                       {cabecalho("causa_radius", "Causa Radius")}
+                      {cabecalho("causa_fisica", "Causa física")}
                       {cabecalho("origem", "Origem")}
                       {cabecalho("concentrador", "PoP")}
                     </tr>
@@ -1222,6 +1268,11 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                         <td>
                           <strong>{translateRadiusCause(evento.causa_radius)}</strong>
                           {evento.causa_radius && <small className="table-secondary">{evento.causa_radius}</small>}
+                        </td>
+                        <td>
+                          {evento.causa_fisica
+                            ? <><strong className="offline-cause offline-cause--confirmed">{evento.causa_fisica}</strong><small className="table-secondary">{evento.causa_fisica_detalhe}</small></>
+                            : <strong className="offline-cause offline-cause--unknown">Não confirmada</strong>}
                         </td>
                         <td>
                           <span className={classNames("source-badge", evento.origem === "radacct" ? "is-radacct" : "is-polling")}>
