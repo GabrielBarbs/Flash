@@ -7,7 +7,7 @@ async function request(path) {
     Accept: "application/json",
   };
 
-  if (path.startsWith("/api/monitoring/dude/metrics") || path.startsWith("/api/monitoring/dude/events")) {
+  if (path.startsWith("/api/monitoring/dude/metrics") || path.startsWith("/api/monitoring/dude/events") || path.startsWith("/api/monitoring/dude/interfaces")) {
     headers["X-Dude-Token"] = DUDE_TOKEN;
   }
 
