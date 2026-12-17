@@ -307,6 +307,19 @@ function translateRadiusCause(value) {
   return map[key] || raw;
 }
 
+function normalizePhysicalCause(value) {
+  const raw = String(value || "").trim();
+  const key = raw.toLowerCase().replace(/[\s_]+/g, "-");
+  if (!raw) return { code: "UNKNOWN", label: "Não confirmada", raw: "" };
+  if (/lost-?carrier|lost-?service|(^|-)los($|-)|loss|signal|portadora/.test(key)) {
+    return { code: "LOS", label: "LOS / perda de sinal", raw };
+  }
+  if (/power|energia/.test(key)) {
+    return { code: "POWER", label: "Power fail / falha de energia", raw };
+  }
+  return { code: "OTHER", label: translateRadiusCause(raw), raw };
+}
+
 function translateStatus(value) {
   const map = {
     A: "Ativo",
@@ -760,13 +773,17 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
         const enriched = (data.clientes || []).map((item) => {
           const mapping = byId.get(String(item.clienteId || ""));
           const problem = problems.find((onu) => normalizePersonName(onu.name) === normalizePersonName(item.clienteNome));
-          const cause = problem || (mapping?.smartolt_status && String(mapping.smartolt_status).toLowerCase() !== "online"
+          const smartCause = problem || (mapping?.smartolt_status && String(mapping.smartolt_status).toLowerCase() !== "online"
             ? { status: mapping.smartolt_status, oltId: mapping.olt_id, board: mapping.board, port: mapping.pon_port, onu: mapping.onu_number }
             : null);
+          const physical = normalizePhysicalCause(smartCause?.status || item.causaRadius);
           return {
             ...item,
-            causaFisica: cause?.status || "",
-            causaFisicaDetalhe: cause ? `OLT ${cause.oltId || "?"} • PON ${cause.board || "?"}/${cause.port || "?"}/${cause.onu || "?"}` : "Não confirmada na SmartOLT",
+            causaFisica: physical.code === "UNKNOWN" ? "" : physical.label,
+            causaFisicaCodigo: physical.code,
+            causaFisicaDetalhe: smartCause
+              ? `SmartOLT • OLT ${smartCause.oltId || "?"} • PON ${smartCause.board || "?"}/${smartCause.port || "?"}/${smartCause.onu || "?"}`
+              : physical.raw ? `IXC • ${physical.raw}` : "Não confirmada no IXC/SmartOLT",
           };
         });
         if (active) setState({ loading: false, error: "", data: { ...data, clientes: enriched } });
@@ -1010,7 +1027,13 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
               status: mapping.smartolt_status,
               detail: `OLT ${mapping.olt_id || "?"} • PON ${mapping.board || "?"}/${mapping.pon_port || "?"}/${mapping.onu_number || "?"}`,
             } : null);
-          return { ...evento, causa_fisica: cause?.status || "", causa_fisica_detalhe: cause?.detail || "Não confirmada na SmartOLT" };
+          const physical = normalizePhysicalCause(cause?.status || evento.causa_fisica || evento.causa_radius || evento.motivo);
+          return {
+            ...evento,
+            causa_fisica: physical.code === "UNKNOWN" ? "" : physical.label,
+            causa_fisica_codigo: physical.code,
+            causa_fisica_detalhe: cause?.detail || (physical.raw ? `IXC • ${physical.raw}` : "Não confirmada no IXC/SmartOLT"),
+          };
         });
         if (active) setState({ loading: false, error: "", data: { ...data, eventos: enrichedEvents } });
       } catch (error) {
