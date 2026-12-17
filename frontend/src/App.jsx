@@ -25,7 +25,7 @@ import {
   Boxes,
   X,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, searchCustomers } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
 
 function parseMoney(value) {
@@ -449,12 +449,13 @@ function OperationalAlertsPanel({ onSelect }) {
     let active = true;
     async function load() {
       try {
-        const [offline, events, interfaces, smartolt, mappings] = await Promise.all([
+        const [offline, events, interfaces, smartolt, mappings, smartEvents] = await Promise.all([
           getOfflineHistory(),
           getDudeEvents(100),
           getDudeInterfaces("10.69.0.58", 500, true),
           getSmartOLTStatusProblems(),
           getSmartOLTMappings().catch(() => ({ mappings: [] })),
+          getSmartOLTEvents(100).catch(() => ({ events: [] })),
         ]);
         const smartProblems = smartolt.problems || [];
         const smartMappings = new Map((mappings.mappings || []).map((item) => [String(item.ixc_cliente_id), item]));
@@ -471,6 +472,17 @@ function OperationalAlertsPanel({ onSelect }) {
             customerId: item.cliente_id,
           };
         });
+        const realtimeAlerts = (smartEvents.events || []).flatMap((event) => {
+          const rows = event.payload?.data?.onus || event.payload?.onus || [];
+          return rows.map((onu, index) => ({
+            id: `smartolt-${event.id}-${index}`,
+            type: "customer",
+            source: onu.name || onu.sn || onu.unique_external_id || "ONU SmartOLT",
+            message: onu.status ? `SmartOLT: ${onu.status}` : `Evento: ${event.event_type}`,
+            detail: [onu.olt_id && `OLT ${onu.olt_id}`, (onu.board || onu.port || onu.onu) && `PON ${onu.board || "?"}/${onu.port || "?"}/${onu.onu || "?"}`].filter(Boolean).join(" • ") || "Evento em tempo real",
+            time: event.event_timestamp || event.received_at,
+          }));
+        });
         const portAlerts = buildOperationalPortAlerts(interfaces.interfaces || []).map((item, index) => ({
           id: `porta-${item.source}-${item.time}-${index}`,
           type: "port",
@@ -479,7 +491,7 @@ function OperationalAlertsPanel({ onSelect }) {
           detail: "Alerta The Dude",
           time: item.time,
         }));
-        const alerts = [...customerAlerts, ...portAlerts]
+        const alerts = [...realtimeAlerts, ...customerAlerts, ...portAlerts]
           .filter((item) => Number.isFinite(new Date(item.time).getTime()))
           .sort((a, b) => new Date(b.time) - new Date(a.time))
           .slice(0, 80);
