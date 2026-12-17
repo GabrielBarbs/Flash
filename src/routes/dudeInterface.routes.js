@@ -115,7 +115,7 @@ async function handleDudeInterfaceRoutes(req, res) {
       const latest = new Map();
       for (const row of interfaces) {
         const key = row.device_ip + ":" + row.interface_index;
-        if (!latest.has(key)) latest.set(key, row);
+        if (!String(row.interface_name || "").startsWith("interface-")) latest.set(key, row);
       }
       send(res, 200, { interfaces: [...latest.values()].slice(0, limit) });
       return true;
