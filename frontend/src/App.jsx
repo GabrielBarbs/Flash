@@ -25,7 +25,7 @@ import {
   Boxes,
   X,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, getSmartOLTHealth, searchCustomers } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, getSmartOLTHealth, searchCustomers, getFinancialDiscountReport } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
 
 function parseMoney(value) {
@@ -373,6 +373,7 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
     { key: "rede", label: "Clientes offline", icon: Network },
     { key: "historico", label: "Histórico de quedas", icon: Activity },
     { key: "monitoramento", label: "Monitoramento", icon: Gauge },
+    { key: "financeiro", label: "Financeiro", icon: CircleDollarSign },
   ];
 
   return (
@@ -631,6 +632,110 @@ function Metric({ label, value, icon: Icon, accent = false }) {
       <div className="metric-icon"><Icon size={18} /></div>
       <span>{label}</span>
       <strong>{value}</strong>
+    </div>
+  );
+}
+
+function financeInputDate(date) {
+  const value = new Date(date);
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+}
+
+function formatReportHours(value) {
+  const hours = Math.max(0, Number(value) || 0);
+  const whole = Math.floor(hours);
+  const minutes = Math.round((hours - whole) * 60);
+  if (whole === 0) return `${minutes}min`;
+  return `${whole}h${String(minutes).padStart(2, "0")}`;
+}
+
+function FinancePage({ onNavigate }) {
+  const today = new Date();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [inicio, setInicio] = useState(financeInputDate(new Date(today.getFullYear(), today.getMonth(), 1)));
+  const [fim, setFim] = useState(financeInputDate(today));
+  const [valorPlano, setValorPlano] = useState("");
+  const [diasCiclo, setDiasCiclo] = useState("30");
+  const [state, setState] = useState({ loading: false, error: "", report: null });
+
+  useEffect(() => {
+    const value = query.trim();
+    if (selected || value.length < 2) {
+      setResults([]);
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const data = await searchCustomers(value);
+        setResults(data.clientes || []);
+      } catch {
+        setResults([]);
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [query, selected]);
+
+  function chooseCustomer(customer) {
+    setSelected(customer);
+    setQuery(customer.nome || `Cliente #${customer.id}`);
+    setResults([]);
+    setState((current) => ({ ...current, report: null, error: "" }));
+  }
+
+  async function generateReport(event) {
+    event.preventDefault();
+    if (!selected) {
+      setState({ loading: false, error: "Selecione um cliente antes de gerar o cálculo.", report: null });
+      return;
+    }
+    setState({ loading: true, error: "", report: null });
+    try {
+      const report = await getFinancialDiscountReport({ clienteId: selected.id, inicio, fim, valorPlano, diasCiclo });
+      setState({ loading: false, error: "", report });
+    } catch (error) {
+      setState({ loading: false, error: error.message, report: null });
+    }
+  }
+
+  const report = state.report;
+  const resumo = report?.resumo;
+  return (
+    <div className="app-layout">
+      <Sidebar activeModule="financeiro" onModuleChange={(module) => onNavigate?.(module)} />
+      <main className="finance-page">
+        <div className="page-heading">
+          <div><span className="panel-kicker">Financeiro</span><h1>Relatório de conexão e desconto</h1><p>O desconto só é aplicado quando o baixo consumo coincide com uma falha registrada.</p></div>
+          <FileText size={28} />
+        </div>
+        <form className="panel finance-form" onSubmit={generateReport}>
+          <div className="panel-heading"><div><span className="panel-kicker">Filtros</span><h2>Selecione cliente e período</h2></div></div>
+          <div className="finance-form-grid">
+            <label className="finance-field finance-field--client"><span>Cliente</span><div className="finance-client-search"><Search size={16} /><input value={query} onChange={(event) => { setQuery(event.target.value); setSelected(null); }} placeholder="Nome ou código do cliente" /><button type="button" onClick={() => { setQuery(""); setSelected(null); setResults([]); }} aria-label="Limpar cliente">×</button></div>{results.length > 0 && <div className="finance-search-results">{results.map((customer) => <button type="button" key={customer.id} onClick={() => chooseCustomer(customer)}><strong>{customer.nome}</strong><small>ID {customer.id}{customer.telefone ? ` • ${customer.telefone}` : ""}</small></button>)}</div>}</label>
+            <label className="finance-field"><span>Data inicial</span><input type="date" value={inicio} onChange={(event) => setInicio(event.target.value)} /></label>
+            <label className="finance-field"><span>Data final</span><input type="date" value={fim} onChange={(event) => setFim(event.target.value)} /></label>
+            <label className="finance-field"><span>Valor do plano (opcional)</span><input type="number" min="0" step="0.01" value={valorPlano} onChange={(event) => setValorPlano(event.target.value)} placeholder="Usar valor do IXC" /></label>
+            <label className="finance-field"><span>Ciclo de cobrança (dias)</span><input type="number" min="1" max="366" value={diasCiclo} onChange={(event) => setDiasCiclo(event.target.value)} /></label>
+          </div>
+          <div className="finance-form-actions"><span>Regra: até 12h não fecha dia; acima de 12h, cada período iniciado conta como um dia.</span><button className="primary-button" type="submit" disabled={state.loading}>{state.loading ? "Calculando..." : "Calcular desconto"}</button></div>
+          {state.error && <div className="error-banner"><AlertCircle size={18} />{state.error}</div>}
+        </form>
+        {report && <>
+          <section className="finance-summary-grid">
+            <Metric label="Plano" value={formatMoney(report.plano.valor)} icon={CreditCard} />
+            <Metric label="Horas com problema" value={formatReportHours(resumo.horasDesconto)} icon={Clock} accent />
+            <Metric label="Dias de desconto" value={String(resumo.diasDesconto)} icon={CalendarDays} accent />
+            <Metric label="Desconto" value={formatMoney(resumo.desconto)} icon={CircleDollarSign} accent />
+            <Metric label="Valor final" value={formatMoney(resumo.valorFinal)} icon={BadgeCheck} />
+          </section>
+          <section className="panel finance-report">
+            <div className="panel-heading"><div><span className="panel-kicker">Resultado</span><h2>{report.cliente.nome}</h2><p>{formatDate(inicio)} até {formatDate(fim)} • {report.fontes.sessoes} sessões consultadas</p></div><span className="counter">{report.periodo.dias} dias</span></div>
+            <div className="finance-note"><ShieldCheck size={16} /> Baixo consumo sem falha registrada não gera desconto. Dias com Lost, queda do cliente ou falha do PoP/rede entram no cálculo.</div>
+            <div className="finance-table-wrap"><table className="finance-day-table"><thead><tr><th>Data</th><th>Sessões</th><th>Conectado</th><th>Consumo</th><th>Sinal / ocorrência</th><th>Desconto</th></tr></thead><tbody>{report.dias.map((day) => <tr key={day.date}><td>{formatDate(day.date)}</td><td>{day.sessions}</td><td>{formatReportHours(day.connectedHours)}</td><td>{day.totalGb.toFixed(3)} GB <small>↓ {day.downloadGb.toFixed(3)} • ↑ {day.uploadGb.toFixed(3)}</small></td><td><span className={classNames("finance-status", day.hasIssue ? "is-problem" : day.lowConsumption ? "is-low" : "is-normal")}>{day.status}</span>{day.issues.length > 0 && <small className="finance-issues">{day.issues.join(" • ")}</small>}</td><td>{day.discountHours > 0 ? formatReportHours(day.discountHours) : "—"}</td></tr>)}</tbody></table></div>
+          </section>
+        </>}
+      </main>
     </div>
   );
 }
@@ -2295,6 +2400,8 @@ export default function App() {
     content = <DudeMonitoringPage onNavigate={setModule} />;
   } else if (module === "historico") {
     content = <OfflineHistoryPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
+  } else if (module === "financeiro") {
+    content = <FinancePage onNavigate={setModule} />;
   } else if (!customerId) {
     content = (
       <div className="app-layout">
