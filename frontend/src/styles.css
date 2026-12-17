@@ -1883,3 +1883,8 @@ tbody tr:hover { background: #151515; }
   .alert-list-row time{grid-column:2;font-size:10px}
   .client-alerts-panel{margin-top:16px}
 }
+
+.switch-port{height:40px;flex-direction:column;gap:1px;line-height:1}
+.switch-port__index{font-size:10px}
+.switch-port small,.switch-special__port small{font-size:9px;color:#b9d9c3;font-weight:600;white-space:nowrap}
+.switch-special__port{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
