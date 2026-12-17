@@ -1748,6 +1748,9 @@ function DudeMonitoringPage({ onNavigate }) {
     if (previous && Number(previous.speed_bps || 0) >= 100000000 && Number(current.speed_bps || 0) > 0 && Number(current.speed_bps) < Number(previous.speed_bps)) {
       alerts.push({ type: "critical", label: "Rebaixamento de velocidade física na negociação." });
     }
+    if (previous && current.duplex && previous.duplex && String(previous.duplex).toLowerCase() !== String(current.duplex).toLowerCase() && String(current.duplex).toLowerCase().includes("half")) {
+      alerts.push({ type: "critical", label: "Negociação mudou de Full Duplex para Half Duplex." });
+    }
     const errorDeltas = history.slice(-3).map((sample, index, list) => {
       const prior = index > 0 ? list[index - 1] : history[history.length - 4];
       if (!prior) return 0;
