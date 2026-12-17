@@ -45,3 +45,8 @@ export function getOfflineCustomers() {
 export function getOfflineHistory() {
   return request("/api/clientes/offline/historico");
 }
+
+
+export function getDudeMetrics(limit = 100) {
+  return request(`/api/monitoring/dude/metrics?limit=${encodeURIComponent(limit)}`);
+}
