@@ -1841,7 +1841,7 @@ function DudeMonitoringPage({ onNavigate }) {
                 </div>
                 <div className="switch-legend"><span><i className="legend-dot is-up" />Ativa</span><span><i className="legend-dot is-down" />Inativa</span><span><i className="legend-dot is-critical" />Alerta</span></div>
               </div>
-            <</div>}
+            </div>}
           </section>
         )}
       </main>
