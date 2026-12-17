@@ -1811,7 +1811,7 @@ function DudeMonitoringPage({ onNavigate }) {
                 const alerta = Number(item.packet_loss_percent) > 0 || Number(item.latency_ms) >= 50;
                 const incident = (incidentsByDevice.get(item.device_ip || item.device_name) || [])[0];
                 const key = item.device_ip || item.device_name;
-                return <Fragment key={key}><tr className="monitor-device-row" onClick={() => { const next = selectedDevice === key ? null : key; setSelectedDevice(next); if (next) setTimeout(() => document.getElementById("topology-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(3)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr></Fragment>;
+                return <Fragment key={key}><tr className="monitor-device-row" onClick={() => setSelectedDevice(selectedDevice === key ? null : key)}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(3)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr></Fragment>;
               })}
               {!latest.length && <tr><td colSpan="9">Nenhuma métrica recebida ainda.</td></tr>}
             </tbody></table></div>
@@ -1819,9 +1819,10 @@ function DudeMonitoringPage({ onNavigate }) {
         </article>
 
         {selectedItem && (
-          <section id="topology-panel" className="panel selected-device-view">
+          <div className="selected-device-modal" role="dialog" aria-modal="true" aria-labelledby="selected-device-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedDevice(null); }}>
+            <section id="topology-panel" className="panel selected-device-view">
             <div className="selected-device-view__heading">
-              <div><span className="panel-kicker">Equipamento selecionado</span><h2>{selectedItem.device_name} <small>• {selectedItem.device_ip}</small></h2></div>
+              <div><span className="panel-kicker">Equipamento selecionado</span><h2 id="selected-device-title">{selectedItem.device_name} <small>• {selectedItem.device_ip}</small></h2></div>
               <button type="button" className="selected-device-view__close" onClick={() => setSelectedDevice(null)}>Fechar</button>
             </div>
             {renderDetail(selectedItem)}
@@ -1842,7 +1843,8 @@ function DudeMonitoringPage({ onNavigate }) {
                 <div className="switch-legend"><span><i className="legend-dot is-up" />Ativa</span><span><i className="legend-dot is-down" />Inativa</span><span><i className="legend-dot is-critical" />Alerta</span></div>
               </div>
             </div>}
-          </section>
+            </section>
+          </div>
         )}
       </main>
     </div>
