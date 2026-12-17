@@ -1822,7 +1822,7 @@ function DudeMonitoringPage({ onNavigate }) {
           <div className="switch-face">
             <div className="switch-face__title">CRS326-24G-2S+</div>
             <div className="switch-ports">
-              {state.interfaces.filter((port) => /^ether\\d+$/.test(port.interface_name)).sort((a,b) => a.interface_index-b.interface_index).map((port) => {
+              {state.interfaces.filter((port) => /^ether\d+$/.test(port.interface_name)).sort((a,b) => a.interface_index-b.interface_index).map((port) => {
                 const active = Number(port.status) === 1;
                 const critical = Number(port.rx_utilization) >= 80 || Number(port.tx_utilization) >= 80 || Number(port.input_errors) > 0 || Number(port.output_errors) > 0;
                 return <div key={port.interface_index} className={`switch-port ${active ? "is-up" : "is-down"} ${critical ? "is-critical" : ""}`} data-tooltip={`${port.interface_name} • ${active ? "Ativa" : "Inativa"} • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span>{port.interface_index}</span></div>;
