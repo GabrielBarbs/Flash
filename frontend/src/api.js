@@ -3,12 +3,15 @@ const DUDE_TOKEN = import.meta.env.VITE_DUDE_TOKEN || "";
 
 async function request(path) {
   const url = API_URL ? `${API_URL}${path}` : path;
+  const headers = {
+    Accept: "application/json",
+  };
 
-  const response = await fetch(url, {
-    headers: {
-      Accept: "application/json",
-    },
-  });
+  if (path.startsWith("/api/monitoring/dude/metrics")) {
+    headers["X-Dude-Token"] = DUDE_TOKEN;
+  }
+
+  const response = await fetch(url, { headers });
 
   let data = null;
 
@@ -33,7 +36,6 @@ export function getCustomerDashboard(id) {
   return request(`/api/clientes/${encodeURIComponent(id)}/dashboard`);
 }
 
-
 export function getOfflineMetrics() {
   return request("/api/metricas/offs");
 }
@@ -42,11 +44,9 @@ export function getOfflineCustomers() {
   return request("/api/clientes/offline");
 }
 
-
 export function getOfflineHistory() {
   return request("/api/clientes/offline/historico");
 }
-
 
 export function getDudeMetrics(limit = 100) {
   return request(`/api/monitoring/dude/metrics?limit=${encodeURIComponent(limit)}`);
