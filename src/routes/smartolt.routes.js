@@ -1,0 +1,60 @@
+const { URL } = require("url");
+
+function send(res, status, body) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(body));
+}
+
+function authorized(req) {
+  const expected = String(process.env.DUDE_WEBHOOK_TOKEN || "").trim();
+  const received = String(req.headers["x-dude-token"] || "").trim();
+  return expected && received && expected === received;
+}
+
+async function handleSmartOLTRoutes(req, res) {
+  const url = new URL(req.url, "http://localhost");
+  if (url.pathname !== "/api/integrations/smartolt/test") return false;
+
+  if (!authorized(req)) {
+    send(res, process.env.DUDE_WEBHOOK_TOKEN ? 401 : 503, { error: "unauthorized" });
+    return true;
+  }
+
+  const baseUrl = String(process.env.SMARTOLT_BASE_URL || "").replace(/\/$/, "");
+  const apiKey = String(process.env.SMARTOLT_API_KEY || "").trim();
+
+  if (!baseUrl || !apiKey) {
+    send(res, 503, { error: "smartolt_not_configured" });
+    return true;
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}/api/system/get_olts`, {
+      headers: { "X-Token": apiKey, Accept: "application/json" }
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || body.status === false) {
+      send(res, 502, { error: "smartolt_api_error", statusCode: response.status, detail: body.error || null });
+      return true;
+    }
+
+    const olts = Array.isArray(body.response) ? body.response : Array.isArray(body.olts) ? body.olts : [];
+    send(res, 200, {
+      ok: true,
+      provider: "smartolt",
+      baseUrl,
+      olts: olts.length,
+      sample: olts.slice(0, 3).map((olt) => ({
+        id: olt.id || olt.olt_id || null,
+        name: olt.name || olt.olt_name || null,
+        ip: olt.ip || olt.olt_ip || null
+      }))
+    });
+  } catch (error) {
+    send(res, 502, { error: "smartolt_connection_error", detail: error.message });
+  }
+
+  return true;
+}
+
+module.exports = { handleSmartOLTRoutes };
