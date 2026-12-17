@@ -47,6 +47,91 @@ function serveStatic(req, res) {
     "/app.js": ["app.js", "application/javascript; charset=utf-8"]
   };
 
+  let fileName = files[url.pathname]?.[0] || null;
+  let contentType = files[url.pathname]?.[1] || null;
+
+  if (!fileName && url.pathname.startsWith("/assets/") && !url.pathname.includes("..")) {
+    fileName = url.pathname.slice(1);
+    const extension = path.extname(fileName).toLowerCase();
+    contentType = {
+      ".js": "application/javascript; charset=utf-8",
+      ".css": "text/css; charset=utf-8",
+      ".svg": "image/svg+xml",
+      ".png": "image/png",
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".webp": "image/webp",
+      ".woff": "font/woff",
+      ".woff2": "font/woff2"
+    }[extension] || "application/octet-stream";
+  }
+
+  if (!fileName) return false;
+
+  const filePath = path.join(publicDir, fileName);
+
+  try {
+    const content = fs.readFileSync(filePath);
+    res.writeHead(200, {
+      "Content-Type": contentType,
+      "Cache-Control": fileName.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-store"
+    });
+    res.end(content);
+  } catch {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Arquivo não encontrado");
+  }
+
+  return true;
+}onst http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { validateEnv, port } = require("./config/env");
+const { handleHealthRoutes } = require("./routes/health.routes");
+const { handleIXCRoutes } = require("./routes/ixc.routes");
+const { handleDudeRoutes } = require("./routes/dude.routes");
+const { handleDudeMetricsRoutes } = require("./routes/dudeMetrics.routes");
+const { handleDudeInterfaceRoutes } = require("./routes/dudeInterface.routes");
+const { handleSmartOLTRoutes } = require("./routes/smartolt.routes");
+const { handleSmartOLTMappingRoutes } = require("./routes/smartoltMapping.routes");
+const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
+const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
+const { startOfflineMonitor } = require("./services/offlineMonitor.service");
+const { processRadacctIncremental } = require("./services/radacctMonitor.service");
+const { startSmartOLTEventStream } = require("./services/smartoltEventStream.service");
+
+validateEnv();
+
+const publicDir = path.join(__dirname, "..", "public");
+const allowedOrigins = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+
+  if (!origin || allowedOrigins.length === 0) {
+    return;
+  }
+
+  if (allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, X-Dude-Token");
+  }
+}
+
+function serveStatic(req, res) {
+  const url = new URL(req.url, "http://localhost");
+  const files = {
+    "/": ["index.html", "text/html; charset=utf-8"],
+    "/index.html": ["index.html", "text/html; charset=utf-8"],
+    "/styles.css": ["styles.css", "text/css; charset=utf-8"],
+    "/app.js": ["app.js", "application/javascript; charset=utf-8"]
+  };
+
   const target = files[url.pathname];
   if (!target) return false;
 
