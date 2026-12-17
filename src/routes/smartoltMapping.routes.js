@@ -1,3 +1,4 @@
+const { requestIXC } = require("../services/ixc.service");
 const { Client } = require("pg");
 const { db } = require("../config/env");
 
@@ -134,11 +135,35 @@ async function handleSmartOLTMappingRoutes(req, res) {
       await ensureMappingTable(client);
       const ixcs = await client.query(`
         SELECT DISTINCT ON (cliente_id)
-          cliente_id, cliente_nome, login, mac
+          cliente_id, cliente_nome, login_id, login, mac
         FROM cliente_rede_snapshot
         WHERE cliente_id IS NOT NULL
         ORDER BY cliente_id, ultima_observacao DESC
       `);
+
+      let fibraRows = [];
+      try {
+        const fibraResponse = await requestIXC("radpop_radio_cliente_fibra", {
+          qtype: "radpop_radio_cliente_fibra.id",
+          query: "1",
+          oper: ">=",
+          page: "1",
+          rp: "1000",
+          sortname: "radpop_radio_cliente_fibra.id",
+          sortorder: "asc"
+        });
+        fibraRows = fibraResponse.registros || [];
+      } catch (error) {
+        console.warn("SmartOLT mapping IXC fibra:", error.message);
+      }
+
+      const clientePorLogin = new Map(ixcs.rows.map((item) => [String(item.login_id || ""), item]));
+      const clientePorSerial = new Map();
+      for (const fibra of fibraRows) {
+        const serial = normalize(fibra.mac || fibra.serial || fibra.numero_serie);
+        const cliente = clientePorLogin.get(String(fibra.id_login || ""));
+        if (serial && cliente && !clientePorSerial.has(serial)) clientePorSerial.set(serial, cliente);
+      }
 
       const byName = new Map();
       for (const onu of onus) {
@@ -148,8 +173,18 @@ async function handleSmartOLTMappingRoutes(req, res) {
 
       let matched = 0;
       for (const item of ixcs.rows) {
-        const match = findNameMatch(item.cliente_nome, onus, byName);
-        const onu = match?.onu || null;
+        let match = findNameMatch(item.cliente_nome, onus, byName);
+        let onu = match?.onu || null;
+        if (!onu) {
+          const technical = onus.find((candidate) => {
+            const serial = normalize(candidate.sn || candidate.serial || candidate.unique_external_id);
+            return serial && clientePorSerial.get(serial)?.cliente_id === item.cliente_id;
+          });
+          if (technical) {
+            onu = technical;
+            match = { onu, method: "serial_mac", confidence: 0.98 };
+          }
+        }
         if (onu) matched += 1;
 
         await client.query(`
