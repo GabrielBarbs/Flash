@@ -104,11 +104,6 @@ async function withDb(fn) {
 }
 
 async function queryRadacct(login, start, end) {
-  const filters = [
-    { TB: "radacct.username", OP: "=", P: login },
-    { TB: "radacct.acctstarttime", OP: ">=", P: start.toISOString().slice(0, 19).replace("T", " ") },
-    { TB: "radacct.acctstarttime", OP: "<=", P: end.toISOString().slice(0, 19).replace("T", " ") }
-  ];
   try {
     // O relatório de conexões do IXC usa o filtro simples de usuário. Ele é
     // mais compatível entre versões do IXC do que um grid_param com datas.
@@ -360,7 +355,7 @@ async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
       diasBaixoConsumoSemFalha: rows.filter((row) => row.lowConsumption && !row.hasIssue).length
     },
     dias: rows,
-    fontes: { sessoes: allSessions.length, eventosCliente: localIssues.offline.length, incidentesPop: localIssues.incidents.length, radacct: sessionResults.map((result) => result.diagnostic).filter(Boolean) }
+    fontes: { sessoes: allSessions.length, eventosCliente: localIssues.offline.length, incidentesPop: localIssues.incidents.length }
   };
 }
 
