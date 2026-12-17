@@ -1652,7 +1652,7 @@ tbody tr:hover { background: #151515; }
 /* Monitoramento detalhado */
 .monitor-device-row{cursor:pointer;transition:background .18s ease}
 .monitor-device-row:hover{background:rgba(42,214,126,.07)}
-.monitor-detail-row>td{padding:0!important;border-top:0!important}
+.monitor-detail-row{width:100%}.monitor-detail-row>td{padding:0!important;border-top:0!important}
 .monitor-detail{margin:0 16px 16px;padding:20px 22px;border:1px solid #26352e;border-radius:14px;background:linear-gradient(135deg,#151b19,#101311);box-shadow:0 12px 30px rgba(0,0,0,.22)}
 .monitor-detail__header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
 .monitor-detail__header strong{display:block;font-size:15px;margin-top:5px}
