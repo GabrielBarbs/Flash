@@ -7,7 +7,7 @@ async function request(path) {
     Accept: "application/json",
   };
 
-  if (path.startsWith("/api/monitoring/dude/metrics") || path.startsWith("/api/monitoring/dude/events") || path.startsWith("/api/monitoring/dude/interfaces")) {
+  if (path.startsWith("/api/monitoring/dude/metrics") || path.startsWith("/api/monitoring/dude/events") || path.startsWith("/api/monitoring/dude/interfaces") || path.startsWith("/api/integrations/smartolt/")) {
     headers["X-Dude-Token"] = DUDE_TOKEN;
   }
 
@@ -54,6 +54,10 @@ export function getDudeMetrics(limit = 100) {
 
 export function getDudeEvents(limit = 200) {
   return request(`/api/monitoring/dude/events?limit=${encodeURIComponent(limit)}`);
+}
+
+export function getSmartOLTStatusProblems() {
+  return request("/api/integrations/smartolt/statuses/test");
 }
 
 export function getDudeInterfaces(deviceIp, limit = 100, history = false) {
