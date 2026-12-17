@@ -1649,6 +1649,7 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
 function DudeMonitoringPage({ onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [] });
   const [selectedDevice, setSelectedDevice] = useState(null);
+  const [detailPeriod, setDetailPeriod] = useState("24h");
 
   const load = useCallback(async () => {
     try {
@@ -1713,7 +1714,8 @@ function DudeMonitoringPage({ onNavigate }) {
 
   function renderDetail(item) {
     const key = item.device_ip || item.device_name;
-    const history = (metricsByDevice.get(key) || []).slice(0, 12).reverse();
+    const cutoff = detailPeriod === "24h" ? Date.now() - 86400000 : detailPeriod === "7d" ? Date.now() - 7 * 86400000 : detailPeriod === "30d" ? Date.now() - 30 * 86400000 : 0;
+    const history = (metricsByDevice.get(key) || []).filter((metric) => !cutoff || new Date(metric.collected_at).getTime() >= cutoff).slice(0, 48).reverse();
     const incidents = (incidentsByDevice.get(key) || []).slice(0, 5);
     const maxLatency = Math.max(...history.map((metric) => Number(metric.latency_ms || 0)), 1);
 
@@ -1725,7 +1727,7 @@ function DudeMonitoringPage({ onNavigate }) {
               <div><span className="panel-kicker">Detalhamento</span><strong>{item.device_name} • {item.device_ip}</strong></div>
               <span className={item.status === "up" ? "detail-status is-up" : "detail-status is-down"}>{item.status === "up" ? "Operação normal" : "Equipamento offline"}</span>
             </div>
-            <div className="monitor-detail__stats">
+            <div className="detail-periods"><span>Período</span>{[["24h","24 horas"],["7d","7 dias"],["30d","30 dias"],["all","Tudo"]].map(([value,label]) => <button type="button" className={detailPeriod === value ? "is-active" : ""} onClick={() => setDetailPeriod(value)} key={value}>{label}</button>)}</div>\n            <div className="monitor-detail__stats">
               <div><span>Latência atual</span><strong>{Number(item.latency_ms || 0).toFixed(3)} ms</strong></div>
               <div><span>Perda atual</span><strong>{item.packet_loss_percent ?? 0}%</strong></div>
               <div><span>Jitter atual</span><strong>{Number(item.jitter_ms || 0).toFixed(3)} ms</strong></div>
@@ -1736,7 +1738,7 @@ function DudeMonitoringPage({ onNavigate }) {
                 <span className="detail-label">Latência nas últimas coletas</span>
                 <div className="metric-bars">
                   {history.map((metric, index) => (
-                    <div className="metric-bar-item" key={metric.id || index} title={`${Number(metric.latency_ms || 0).toFixed(3)} ms • ${metric.collected_at ? new Date(metric.collected_at).toLocaleString("pt-BR") : ""}`}>
+                    <div className="metric-bar-item" key={metric.id || index} data-tooltip={`${Number(metric.latency_ms || 0).toFixed(3)} ms • ${metric.collected_at ? new Date(metric.collected_at).toLocaleString("pt-BR") : ""}`}>
                       <div className="metric-bar" style={{ height: `${Math.max(8, (Number(metric.latency_ms || 0) / maxLatency) * 100)}%` }} />
                     </div>
                   ))}
