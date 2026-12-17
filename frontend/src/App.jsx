@@ -1810,14 +1810,14 @@ function DudeMonitoringPage({ onNavigate }) {
                 const alerta = Number(item.packet_loss_percent) > 0 || Number(item.latency_ms) >= 50;
                 const incident = (incidentsByDevice.get(item.device_ip || item.device_name) || [])[0];
                 const key = item.device_ip || item.device_name;
-                return <Fragment key={key}><tr className="monitor-device-row" onClick={() => setSelectedDevice(selectedDevice === key ? null : key)}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(3)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr>{selectedDevice === key && renderDetail(item)}</Fragment>;
+                return <Fragment key={key}><tr className="monitor-device-row" onClick={() => { const next = selectedDevice === key ? null : key; setSelectedDevice(next); if (next) setTimeout(() => document.getElementById("topology-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80); }}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(3)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr>{selectedDevice === key && renderDetail(item)}</Fragment>;
               })}
               {!latest.length && <tr><td colSpan="9">Nenhuma métrica recebida ainda.</td></tr>}
             </tbody></table></div>
           )}
         </article>
 
-        <article className="panel switch-map-panel">
+        {selectedDevice === "10.69.0.58" && <article id="topology-panel" className="panel switch-map-panel">
           <div className="panel-heading"><div><span className="panel-kicker">Topologia física</span><h2>SW - ACS - SANTA MARIA</h2></div><span className="counter">{state.interfaces.length} portas</span></div>
           <div className="switch-face">
             <div className="switch-face__title">CRS326-24G-2S+</div>
@@ -1833,7 +1833,7 @@ function DudeMonitoringPage({ onNavigate }) {
             </div>
             <div className="switch-legend"><span><i className="legend-dot is-up" />Ativa</span><span><i className="legend-dot is-down" />Inativa</span><span><i className="legend-dot is-critical" />Alerta</span></div>
           </div>
-        </article>\n      </main>
+        </article>}\n      </main>
     </div>
   );
 }
