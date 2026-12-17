@@ -94,6 +94,20 @@ async function queryRadacct(login, start, end) {
     { TB: "radacct.acctstarttime", OP: "<=", P: end.toISOString().slice(0, 19).replace("T", " ") }
   ];
   try {
+    // O relatório de conexões do IXC usa o filtro simples de usuário. Ele é
+    // mais compatível entre versões do IXC do que um grid_param com datas.
+    const direct = await requestIXC("radacct", {
+      qtype: "radacct.username",
+      query: login,
+      oper: "=",
+      page: "1",
+      rp: "5000",
+      sortname: "radacct.acctstarttime",
+      sortorder: "asc"
+    });
+    const directRows = (direct.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+    if (directRows.length > 0) return directRows;
+
     const response = await requestIXC("radacct", {
       page: "1",
       rp: "5000",
@@ -101,7 +115,7 @@ async function queryRadacct(login, start, end) {
       sortorder: "asc",
       grid_param: JSON.stringify(filters)
     });
-    return (response.registros || []).map(sessionRow).filter((row) => row.start);
+    return (response.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
   } catch (error) {
     // Algumas versões do IXC rejeitam filtros compostos em radacct.
     // Reconsulta pelo login e filtra o período localmente.
