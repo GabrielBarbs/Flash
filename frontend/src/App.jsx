@@ -454,7 +454,7 @@ function OperationalAlertsPanel({ onSelect }) {
           getDudeEvents(100),
           getDudeInterfaces("10.69.0.58", 500, true),
           getSmartOLTStatusProblems(),
-          getSmartOLTMappings(),
+          getSmartOLTMappings().catch(() => ({ mappings: [] })),
         ]);
         const smartProblems = smartolt.problems || [];
         const smartMappings = new Map((mappings.mappings || []).map((item) => [String(item.ixc_cliente_id), item]));
