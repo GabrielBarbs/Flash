@@ -60,6 +60,10 @@ export function getSmartOLTStatusProblems() {
   return request("/api/integrations/smartolt/statuses/test");
 }
 
+export function getSmartOLTEvents(limit = 100) {
+  return request(`/api/integrations/smartolt/events?limit=${encodeURIComponent(limit)}`);
+}
+
 export function getSmartOLTMappings() {
   return request("/api/integrations/smartolt/mappings");
 }
