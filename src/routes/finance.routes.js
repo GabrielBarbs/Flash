@@ -232,7 +232,10 @@ async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
     const totalGb = item.uploadGb + item.downloadGb;
     const lowConsumption = totalGb < 1;
     const hasIssue = item.issues.length > 0;
-    const discountSeconds = lowConsumption && hasIssue ? Math.max(0, 86400 - Math.min(86400, item.connectedSeconds)) : 0;
+    // Consumo baixo sozinho nunca gera desconto. Quando existe Lost ou uma
+    // ocorrência confirmada no cliente/PoP/rede, todo o tempo não conectado
+    // daquele dia entra no cálculo, independentemente do consumo final.
+    const discountSeconds = hasIssue ? Math.max(0, 86400 - Math.min(86400, item.connectedSeconds)) : 0;
     let status = "Normal";
     if (item.lost) status = "Lost-Carrier";
     else if (hasIssue) status = "Problema registrado";
