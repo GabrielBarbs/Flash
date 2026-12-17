@@ -1750,6 +1750,8 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
   );
 }
 
+function isTestRecord(value) { return /^teste\\b/i.test(String(value || "").trim()); }
+
 function DudeMonitoringPage({ onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [], interfaces: [] });
   const [selectedDevice, setSelectedDevice] = useState(null);
@@ -1775,6 +1777,7 @@ function DudeMonitoringPage({ onNavigate }) {
   const latest = useMemo(() => {
     const map = new Map();
     for (const item of state.metricas) {
+      if (isTestRecord(item.device_name)) continue;
       const key = item.device_ip || item.device_name;
       if (!map.has(key)) map.set(key, item);
     }
@@ -1792,6 +1795,7 @@ function DudeMonitoringPage({ onNavigate }) {
   const incidentsByDevice = useMemo(() => {
     const map = new Map();
     for (const incident of state.incidentes) {
+      if (isTestRecord(incident.device_name)) continue;
       const key = incident.device_ip || incident.device_name;
       const list = map.get(key) || [];
       list.push(incident);
@@ -1804,6 +1808,7 @@ function DudeMonitoringPage({ onNavigate }) {
   const metricsByDevice = useMemo(() => {
     const map = new Map();
     for (const metric of state.metricas) {
+      if (isTestRecord(metric.device_name)) continue;
       const key = metric.device_ip || metric.device_name;
       const list = map.get(key) || [];
       list.push(metric);
@@ -1823,8 +1828,8 @@ function DudeMonitoringPage({ onNavigate }) {
   const overview = useMemo(() => {
     const windowMs = overviewPeriod === "24h" ? 86400000 : overviewPeriod === "7d" ? 7 * 86400000 : overviewPeriod === "30d" ? 30 * 86400000 : Infinity;
     const cutoff = windowMs === Infinity ? 0 : Date.now() - windowMs;
-    const metrics = state.metricas.filter((item) => !cutoff || new Date(item.collected_at).getTime() >= cutoff);
-    const incidents = state.incidentes.filter((item) => !cutoff || new Date(item.started_at).getTime() >= cutoff);
+    const metrics = state.metricas.filter((item) => !isTestRecord(item.device_name) && (!cutoff || new Date(item.collected_at).getTime() >= cutoff));
+    const incidents = state.incidentes.filter((item) => !isTestRecord(item.device_name) && (!cutoff || new Date(item.started_at).getTime() >= cutoff));
     const values = metrics.map((item) => Number(item.latency_ms)).filter(Number.isFinite);
     const losses = metrics.map((item) => Number(item.packet_loss_percent)).filter(Number.isFinite);
     const durations = incidents.map((item) => Number(item.duration_seconds)).filter(Number.isFinite);
