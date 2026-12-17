@@ -2015,11 +2015,12 @@ function DudeMonitoringPage({ onNavigate }) {
                   {interfaceLatest.filter((port) => /^ether\d+$/.test(port.interface_name)).sort((a,b) => a.interface_index-b.interface_index).map((port) => {
                     const active = Number(port.status) === 1;
                     const critical = getPortAlerts(port).length > 0;
-                    return <div key={port.interface_index} className={`switch-port ${active ? "is-up" : "is-down"} ${critical ? "is-critical" : ""}`} onClick={() => setSelectedPort(String(port.interface_index))} data-tooltip={`${port.interface_name} • ${active ? "Ativa" : "Inativa"} • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span>{port.interface_index}</span></div>;
+                    const totalMbps = Number(port.rx_mbps || 0) + Number(port.tx_mbps || 0);
+                    return <div key={port.interface_index} className={`switch-port ${active ? "is-up" : "is-down"} ${critical ? "is-critical" : ""}`} onClick={() => setSelectedPort(String(port.interface_index))} data-tooltip={`${port.interface_name} • Fluxo total ${totalMbps.toFixed(3)} Mbps • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span className="switch-port__index">{port.interface_index}</span><small>Σ {totalMbps.toFixed(2)}</small></div>;
                   })}
                 </div>
                 <div className="switch-special">
-                  {interfaceLatest.filter((port) => /sfp|Bridge|vlan/i.test(port.interface_name)).map((port) => <div key={port.interface_index} onClick={() => setSelectedPort(String(port.interface_index))} className={`switch-special__port ${Number(port.status) === 1 ? "is-up" : "is-down"}`} data-tooltip={`${port.interface_name} • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}>{port.interface_name}</div>)}
+                  {interfaceLatest.filter((port) => /sfp|Bridge|vlan/i.test(port.interface_name)).map((port) => { const totalMbps = Number(port.rx_mbps || 0) + Number(port.tx_mbps || 0); return <div key={port.interface_index} onClick={() => setSelectedPort(String(port.interface_index))} className={`switch-special__port ${Number(port.status) === 1 ? "is-up" : "is-down"}`} data-tooltip={`${port.interface_name} • Fluxo total ${totalMbps.toFixed(3)} Mbps • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span>{port.interface_name}</span><small>Σ {totalMbps.toFixed(2)} Mbps</small></div>; })}
                 </div>
                 {renderPortDetail()}
                 <div className="switch-legend"><span><i className="legend-dot is-up" />Ativa</span><span><i className="legend-dot is-down" />Inativa</span><span><i className="legend-dot is-critical" />Alerta</span></div>
