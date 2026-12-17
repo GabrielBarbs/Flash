@@ -323,7 +323,7 @@ async function handleFinanceRoutes(req, res) {
     }));
   } catch (error) {
     console.error("Financeiro desconto:", error.message);
-    send(res, 502, { error: error.message === "cliente_nao_encontrado" ? error.message : "Falha ao calcular relatório financeiro" });
+    send(res, 502, { error: error.message === "cliente_nao_encontrado" ? error.message : "Falha ao calcular relatório financeiro", detail: error.message });
   }
   return true;
 }
