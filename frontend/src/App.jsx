@@ -822,7 +822,6 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
                       {cabecalhoOrdenavel("lastSession", "Última sessão")}
                       {cabecalhoOrdenavel("concentrador", "PoP")}
                       <th>Causa física</th>
-                      {cabecalhoOrdenavel("ip", "IP anterior")}
                     </tr>                  </thead>
                   <tbody>
                     {clientesVisiveis.map((item) => (
@@ -839,13 +838,12 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
                         <td>{item.login || "—"}</td>
                         <td><span className="offline-duration">{item.fimSessao ? formatOfflineDuration(item.fimSessao) : "Sem horário"}</span></td>
                         <td>{item.fimSessao || "Não informado"}</td>
-                        <td>{item.causaFisica ? <><strong className="offline-cause offline-cause--confirmed">{item.causaFisica}</strong><small className="table-secondary">{item.causaFisicaDetalhe}</small></> : <strong className="offline-cause offline-cause--unknown">Não confirmada</strong>}</td>
                         <td>{item.concentrador === "201.216.83.0" ? <><strong>PoP não identificado</strong><small className="table-secondary">Concentrador 201.216.83.0</small></> : (item.concentrador || "—")}</td>
                         <td>{item.causaFisica ? <><strong className="offline-cause offline-cause--confirmed">{item.causaFisica}</strong><small className="table-secondary">{item.causaFisicaDetalhe}</small></> : <strong className="offline-cause offline-cause--unknown">Não confirmada</strong>}</td>
-                        <td>{item.ip || "—"}</td>               </tr>
+                      </tr>
                     ))}
                     {!clientesVisiveis.length && (
-                      <tr><td colSpan="7">Nenhum cliente se encaixa no período selecionado.</td></tr>
+                      <tr><td colSpan="6">Nenhum cliente se encaixa no período selecionado.</td></tr>
                     )}
                   </tbody>
                 </table>
