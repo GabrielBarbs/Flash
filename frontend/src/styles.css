@@ -1674,3 +1674,11 @@ tbody tr:hover { background: #151515; }
 .incident-item small{display:block;margin-top:6px;color:#9ca9a3;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .detail-empty{color:#77857e;font-size:12px;padding-top:20px}
 @media (max-width:800px){.monitor-detail__stats{grid-template-columns:repeat(2,minmax(0,1fr))}.monitor-detail__columns{grid-template-columns:1fr}.monitor-detail__header{align-items:flex-start;flex-direction:column}}
+
+.detail-periods{display:flex;align-items:center;gap:7px;margin:4px 0 14px}
+.detail-periods>span{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#81908a;margin-right:4px}
+.detail-periods button{border:1px solid #2b3932;background:#101512;color:#9eaba4;border-radius:7px;padding:6px 10px;font-size:11px;cursor:pointer}
+.detail-periods button:hover,.detail-periods button.is-active{color:#07130c;background:#51df96;border-color:#51df96}
+.metric-bar-item{position:relative}
+.metric-bar-item::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);background:#07100b;color:#ecfff3;border:1px solid #3f8f65;border-radius:6px;padding:6px 8px;font-size:11px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .08s ease;z-index:5}
+.metric-bar-item:hover::after{opacity:1}
