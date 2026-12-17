@@ -1904,3 +1904,7 @@ tbody tr:hover { background: #151515; }
 .olt-health-card--saudavel{border-left-color:#22c55e}.olt-health-card--saudavel span{color:#86efac}
 .olt-health-card--alerta{border-left-color:#eab308}.olt-health-card--alerta span{color:#fde047}
 .olt-health-card--indisponivel{border-left-color:#ef4444}.olt-health-card--indisponivel span{color:#fca5a5}
+
+.offline-cause{display:inline-flex;padding:4px 7px;border-radius:5px;font-size:10px;font-weight:800;text-transform:uppercase}
+.offline-cause--confirmed{color:#ffcf82;background:#2b1d08;border:1px solid #73521f}
+.offline-cause--unknown{color:#999;background:#171717;border:1px solid #333}
