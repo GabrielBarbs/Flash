@@ -13,7 +13,7 @@ function authorized(req) {
 
 async function handleSmartOLTRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
-  if (url.pathname !== "/api/integrations/smartolt/test") return false;
+  if (url.pathname !== "/api/integrations/smartolt/test" && url.pathname !== "/api/integrations/smartolt/statuses/test") return false;
 
   if (!authorized(req)) {
     send(res, process.env.DUDE_WEBHOOK_TOKEN ? 401 : 503, { error: "unauthorized" });
@@ -29,6 +29,25 @@ async function handleSmartOLTRoutes(req, res) {
   }
 
   try {
+    if (url.pathname === "/api/integrations/smartolt/statuses/test") {
+      const response = await fetch(`${baseUrl}/api/onu/get_onus_statuses`, {
+        headers: { "X-Token": apiKey, Accept: "application/json" }
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.status === false) {
+        send(res, 502, { error: "smartolt_api_error", statusCode: response.status, detail: body.error || null });
+        return true;
+      }
+      const onus = Array.isArray(body.response) ? body.response : Array.isArray(body.onus) ? body.onus : [];
+      const counts = onus.reduce((acc, onu) => {
+        const status = String(onu.status || "Unknown");
+        acc[status] = (acc[status] || 0) + 1;
+        return acc;
+      }, {});
+      send(res, 200, { ok: true, provider: "smartolt", onus: onus.length, counts, sample: onus.slice(0, 5).map((onu) => ({ uniqueExternalId: onu.unique_external_id || null, serial: onu.sn || null, name: onu.name || null, status: onu.status || "Unknown", oltId: onu.olt_id || null, board: onu.board || null, port: onu.port || null, onu: onu.onu || null })) });
+      return true;
+    }
+
     const response = await fetch(`${baseUrl}/api/system/get_olts`, {
       headers: { "X-Token": apiKey, Accept: "application/json" }
     });
