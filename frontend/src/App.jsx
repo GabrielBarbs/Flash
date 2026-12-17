@@ -403,7 +403,7 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
   );
 }
 
-function normalizePersonName(value) { return String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+function normalizePersonName(value) { return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
 
 function buildOperationalPortAlerts(interfaces) {
   const groups = new Map();
