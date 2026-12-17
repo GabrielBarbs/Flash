@@ -116,7 +116,7 @@ async function queryRadacct(login, start, end) {
       sortorder: "asc"
     });
     const directRows = (direct.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
-    if (directRows.length > 0) return directRows;
+    if (directRows.length > 0) return { rows: directRows, diagnostic: { login, directTotal: Number(direct.total || 0), directRows: directRows.length, source: "username" } };
 
     const response = await requestIXC("radacct", {
       page: "1",
@@ -130,7 +130,7 @@ async function queryRadacct(login, start, end) {
       ])
     });
     const filtered = (response.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
-    if (filtered.length > 0) return filtered;
+    if (filtered.length > 0) return { rows: filtered, diagnostic: { login, directTotal: Number(direct.total || 0), gridTotal: Number(response.total || 0), gridRows: filtered.length, source: "grid" } };
 
     // Último fallback para instalações em que o filtro por username não é
     // aplicado pelo webservice: os dados são filtrados no servidor e nunca
@@ -144,10 +144,11 @@ async function queryRadacct(login, start, end) {
       sortname: "radacct.acctstarttime",
       sortorder: "asc"
     });
-    return (all.registros || []).map(sessionRow).filter((row, index) => {
+    const allRows = (all.registros || []).map(sessionRow).filter((row, index) => {
       const raw = all.registros[index] || {};
       return clean(raw.username).toLowerCase() === login.toLowerCase() && row.start && row.start <= end && (!row.stop || row.stop >= start);
     });
+    return { rows: allRows, diagnostic: { login, directTotal: Number(direct.total || 0), gridTotal: Number(response.total || 0), allTotal: Number(all.total || 0), matchedRows: allRows.length, source: "all-filtered" } };
   } catch (error) {
     // Algumas versões do IXC rejeitam filtros compostos em radacct.
     // Reconsulta pelo login e filtra o período localmente.
@@ -160,7 +161,8 @@ async function queryRadacct(login, start, end) {
       sortname: "radacct.acctstarttime",
       sortorder: "asc"
     });
-    return (response.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+    const rows = (response.registros || []).map(sessionRow).filter((row) => row.start && row.start <= end && (!row.stop || row.stop >= start));
+    return { rows, diagnostic: { login, fallbackTotal: Number(response.total || 0), matchedRows: rows.length, source: "fallback" } };
   }
 }
 
@@ -242,8 +244,8 @@ async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
     issues: [], sessions: 0
   }]));
 
-  const sessionsByLogin = await Promise.all(logins.map((item) => queryRadacct(item.login, inicio, fim)));
-  const allSessions = sessionsByLogin.flat();
+  const sessionResults = await Promise.all(logins.map((item) => queryRadacct(item.login, inicio, fim)));
+  const allSessions = sessionResults.flatMap((result) => result.rows || []);
   for (const session of allSessions) {
     const sessionEnd = session.stop || (session.sessionSeconds > 0
       ? new Date(session.start.getTime() + session.sessionSeconds * 1000)
@@ -335,7 +337,7 @@ async function buildReport({ clienteId, inicio, fim, valorPlano, diasCiclo }) {
       diasBaixoConsumoSemFalha: rows.filter((row) => row.lowConsumption && !row.hasIssue).length
     },
     dias: rows,
-    fontes: { sessoes: allSessions.length, eventosCliente: localIssues.offline.length, incidentesPop: localIssues.incidents.length }
+    fontes: { sessoes: allSessions.length, eventosCliente: localIssues.offline.length, incidentesPop: localIssues.incidents.length, radacct: sessionResults.map((result) => result.diagnostic).filter(Boolean) }
   };
 }
 
