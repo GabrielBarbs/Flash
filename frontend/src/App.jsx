@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, getSmartOLTHealth, searchCustomers, getFinancialDiscountReport } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
-import TechnicianPage from "./TechnicianPage";
+import TechnicalAccessPage from "./TechnicalAccessPage";
 
 function parseMoney(value) {
   if (typeof value === "number") {
@@ -2439,7 +2439,7 @@ export default function App() {
   let content = null;
 
   if (module === "tecnico") {
-    content = <TechnicianPage onNavigate={setModule} />;
+    content = <TechnicalAccessPage onNavigate={setModule} />;
   } else if (module === "rede") {
     content = <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
   } else if (module === "monitoramento") {
