@@ -71,6 +71,27 @@ function OrderSearch({ value, onChange }) {
   );
 }
 
+function OrderTypeFilter({ value, onChange }) {
+  return (
+    <div className="technical-order-filters" role="group" aria-label="Filtrar ordens">
+      {[
+        ["todas", "Todas"],
+        ["fibra", "Instalação fibra"],
+        ["outras", "Outras O.S."],
+      ].map(([key, label]) => (
+        <button
+          type="button"
+          key={key}
+          className={value === key ? "is-active" : ""}
+          onClick={() => onChange(key)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function compressPhoto(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -325,6 +346,7 @@ export function TechnicianOrdersPage() {
 export function ManagerOrdersPage() {
   const [state, setState] = useState({ loading: true, saving: "", error: "", ordens: [], tecnicos: [] });
   const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("todas");
 
   async function load() {
     setState((current) => ({ ...current, loading: true, error: "" }));
@@ -355,7 +377,12 @@ export function ManagerOrdersPage() {
     }
   }
 
-  const visibleOrders = useMemo(() => state.ordens.filter((order) => matchesOrder(order, search)), [state.ordens, search]);
+  const visibleOrders = useMemo(() => state.ordens.filter((order) => {
+    const matchesType = typeFilter === "todas"
+      || (typeFilter === "fibra" && isFiberInstallation(order))
+      || (typeFilter === "outras" && !isFiberInstallation(order));
+    return matchesType && matchesOrder(order, search);
+  }), [state.ordens, search, typeFilter]);
 
   return (
     <section className="technical-orders-page">
@@ -364,6 +391,7 @@ export function ManagerOrdersPage() {
         <button className="icon-button" type="button" onClick={load} aria-label="Atualizar"><RefreshCw size={17} /></button>
       </div>
       <OrderSearch value={search} onChange={setSearch} />
+      <OrderTypeFilter value={typeFilter} onChange={setTypeFilter} />
       {state.error && <div className="error-banner"><AlertCircle size={17} />{state.error}</div>}
       {state.loading ? <div className="center-state"><span>Consultando O.S. abertas no IXC...</span></div> : (
         <div className="technical-orders-list">
