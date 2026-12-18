@@ -2811,3 +2811,42 @@ tbody tr:hover { background: #151515; }
   .technical-order-assign { align-items: stretch; flex-wrap: wrap; }
   .technical-order-assign select { width: 100%; }
 }
+
+
+.technical-orders-search {
+  max-width: 1180px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 auto 16px;
+  padding: 0 12px;
+  border: 1px solid #385343;
+  border-radius: 10px;
+  color: #86a392;
+  background: #0b100d;
+}
+.technical-orders-search:focus-within {
+  border-color: #51df96;
+  box-shadow: 0 0 0 3px rgba(81,223,150,.12);
+}
+.technical-orders-search input {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  outline: 0;
+  color: #effff4;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+}
+.technical-orders-search input::placeholder {
+  color: #657b6d;
+}
+.technical-orders-search button {
+  border: 0;
+  color: #91a69a;
+  background: transparent;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
