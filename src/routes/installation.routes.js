@@ -5,6 +5,7 @@ const {
   getInstallationOrder,
   updateInstallationOrder
 } = require("../services/installation.service");
+const { authUser } = require("../services/auth.service");
 
 function send(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -52,6 +53,11 @@ async function handleInstallationRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
   const basePath = "/api/tecnico/ordens";
   if (url.pathname !== basePath && !orderIdFromPath(url.pathname)) return false;
+
+  if (!authUser(req)) {
+    send(res, 401, { error: "autenticacao_necessaria" });
+    return true;
+  }
 
   if (req.method === "GET" && url.pathname === basePath) {
     try {
