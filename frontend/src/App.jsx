@@ -466,7 +466,7 @@ function OperationalAlertsPanel({ onSelect }) {
         const [offline, events, interfaces, smartolt, mappings, smartEvents] = await Promise.all([
           getOfflineHistory(),
           getDudeEvents(100),
-          getDudeInterfaces("10.69.0.58", 500, true),
+          getDudeInterfaces("", 500, true),
           getSmartOLTStatusProblems(),
           getSmartOLTMappings().catch(() => ({ mappings: [] })),
           getSmartOLTEvents(100).catch(() => ({ events: [] })),
