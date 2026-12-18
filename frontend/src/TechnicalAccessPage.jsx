@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LogIn, LogOut, ShieldCheck, UserPlus, Users, Wrench, X } from "lucide-react";
+import { ChevronDown, CircleUserRound, LogIn, LogOut, ShieldCheck, UserPlus, Users, Wrench, X } from "lucide-react";
 import TechnicianPage from "./TechnicianPage";
 import { ManagerOrdersPage, TechnicianOrdersPage } from "./TechnicalOrdersPage";
 import {
@@ -28,6 +28,52 @@ function roleLabel(role) {
     gestor: "Gestor",
     tecnico: "Técnico",
   }[role] || role;
+}
+
+function profileInitials(name) {
+  return String(name || "U")
+    .split(/\\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+}
+
+function TechnicalSessionBar({ user, view, setView, isDeveloper, isManager, logout }) {
+  const [open, setOpen] = useState(false);
+
+  function navigate(nextView) {
+    setView(nextView);
+    setOpen(false);
+  }
+
+  return (
+    <header className="technical-session-bar">
+      <button
+        type="button"
+        className="technical-profile-trigger"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+      >
+        <span className="technical-profile-avatar">{profileInitials(user.nome)}</span>
+        <span className="technical-profile-copy">
+          <strong>{user.nome}</strong>
+          <small>ID {user.pontoId} • {roleLabel(user.perfil)}</small>
+        </span>
+        <ChevronDown className={open ? "is-open" : ""} size={17} />
+      </button>
+
+      {open && (
+        <div className="technical-profile-menu" role="menu">
+          {isManager && <button type="button" className={view === "ordens" ? "is-active" : ""} onClick={() => navigate("ordens")}>O.S. abertas</button>}
+          <button type="button" className={view === "consultas" ? "is-active" : ""} onClick={() => navigate("consultas")}>Consultas SmartOLT</button>
+          {isDeveloper && <button type="button" className={view === "perfis" ? "is-active" : ""} onClick={() => navigate("perfis")}>Gerenciar perfis</button>}
+          <button type="button" className="is-danger" onClick={logout}><LogOut size={15} /> Sair</button>
+        </div>
+      )}
+    </header>
+  );
 }
 
 function TechnicalLogin({ onLogin }) {
@@ -178,12 +224,7 @@ export default function TechnicalAccessPage({ onNavigate }) {
   if (isDeveloper && view === "perfis") {
     return (
       <div>
-        <div className="technical-session-bar">
-          <span><ShieldCheck size={15} /> {user.nome} • Desenvolvedor</span>
-          <button type="button" onClick={() => setView("ordens")}>O.S. abertas</button>
-          <button type="button" onClick={() => setView("consultas")}>Consultas SmartOLT</button>
-          <button type="button" onClick={logout}><LogOut size={15} /> Sair</button>
-        </div>
+        <TechnicalSessionBar user={user} view={view} setView={setView} isDeveloper={isDeveloper} isManager={isManager} logout={logout} />
         <ProfileManager onClose={() => setView("ordens")} />
       </div>
     );
@@ -191,13 +232,7 @@ export default function TechnicalAccessPage({ onNavigate }) {
 
   return (
     <div className="technical-access-shell">
-      <div className="technical-session-bar">
-        <span><Wrench size={15} /> {user.nome} • {roleLabel(user.perfil)}</span>
-        {isManager && <button type="button" onClick={() => setView("ordens")}>O.S. abertas</button>}
-        <button type="button" onClick={() => setView("consultas")}>Consultas SmartOLT</button>
-        {isDeveloper && <button type="button" onClick={() => setView("perfis")}>Gerenciar perfis</button>}
-        <button type="button" onClick={logout}><LogOut size={15} /> Sair</button>
-      </div>
+      <TechnicalSessionBar user={user} view={view} setView={setView} isDeveloper={isDeveloper} isManager={isManager} logout={logout} />
       {view === "consultas" ? (
         <TechnicianPage onNavigate={onNavigate} />
       ) : isManager ? (
