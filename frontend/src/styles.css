@@ -3344,3 +3344,58 @@ tbody tr:hover { background: #151515; }
     font-size: 10px;
   }
 }
+
+
+.installation-photo-box input {
+  position: absolute;
+  inset: auto;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.installation-photo-box img {
+  flex: 1 1 auto;
+  width: 100%;
+  max-height: 300px;
+}
+.installation-photo-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+}
+.installation-photo-action {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #385343;
+  border-radius: 8px;
+  color: #bdd2c3;
+  background: #142119;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 800;
+}
+.installation-photo-action--primary {
+  border-color: #51df96;
+  color: #07130c;
+  background: #51df96;
+}
+.installation-photo-action:hover {
+  border-color: #51df96;
+}
+.installation-photo-action input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
