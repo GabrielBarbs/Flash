@@ -21,6 +21,7 @@ import {
   finishTechnicalOrder,
   getMyTechnicalOrders,
   getOpenTechnicalOrders,
+  getOrderSignalValidation,
   getTechnicalExecution,
   getTechnicalProfilesForAssignment,
   saveTechnicalStage,
@@ -400,14 +401,17 @@ export function TechnicianOrdersPage() {
 
 
 function ManagerExecutionPanel({ order, onBack }) {
-  const [state, setState] = useState({ loading: true, error: "", execution: null });
+  const [state, setState] = useState({ loading: true, error: "", execution: null, validation: null });
   const [showWifiPassword, setShowWifiPassword] = useState(false);
 
   async function load() {
     setState((old) => ({ ...old, loading: true, error: "" }));
     try {
-      const execution = await getTechnicalExecution(order.ixcOsId);
-      setState({ loading: false, error: "", execution });
+      const [execution, validation] = await Promise.all([
+        getTechnicalExecution(order.ixcOsId),
+        getOrderSignalValidation(order.ixcOsId),
+      ]);
+      setState({ loading: false, error: "", execution, validation });
     } catch (error) {
       setState((old) => ({ ...old, loading: false, error: error.message }));
     }
@@ -439,6 +443,11 @@ function ManagerExecutionPanel({ order, onBack }) {
   const completed = stages.filter((stage) => stage.concluida).length;
   const isFinished = executionOrder.execucaoStatus === "concluida";
   const statusLabel = isFinished ? "Concluída" : executionOrder.execucaoStatus === "em_execucao" ? "Em execução" : "Não iniciada";
+  const validation = state.validation;
+  const signalStatusLabel = validation?.status === "alerta" ? "Alerta de perda" : validation?.status === "normal" ? "Dentro do limite" : "Aguardando dados";
+  const signalStatusClass = validation?.status === "alerta" ? "is-alert" : validation?.status === "normal" ? "is-ok" : "is-unavailable";
+  const formatDbm = (value) => value == null ? "—" : Number(value).toFixed(2) + " dBm";
+  const formatDb = (value) => value == null ? "—" : (Number(value) > 0 ? "+" : "") + Number(value).toFixed(2) + " dB";
 
   return (
     <section className="manager-execution-page">
@@ -477,6 +486,37 @@ function ManagerExecutionPanel({ order, onBack }) {
           <strong>{executionOrder.atualizadoEm ? new Date(executionOrder.atualizadoEm).toLocaleString("pt-BR") : "Ainda não iniciada"}</strong>
         </div>
       </div>
+
+      {validation && (
+        <section className="manager-signal-validation">
+          <div className="manager-signal-validation__header">
+            <div>
+              <span className="panel-kicker">Validação óptica</span>
+              <h2>Comparação do sinal do cliente</h2>
+              <p>O alerta é gerado quando o cliente fica mais de 2 dB abaixo da referência.</p>
+            </div>
+            <span className={"manager-signal-status " + signalStatusClass}>{signalStatusLabel}</span>
+          </div>
+          <div className="manager-signal-cards">
+            <div><span>CTO informada</span><strong>{validation.ctoInformada || "Não informada"}</strong></div>
+            <div><span>Sinal do cliente</span><strong>{formatDbm(validation.sinalCliente?.valorDbm)}</strong></div>
+            <div><span>Sinal CTO informado</span><strong>{formatDbm(validation.sinalCtoInformado?.valorDbm)}</strong></div>
+            <div><span>Média SmartOLT</span><strong>{formatDbm(validation.smartolt?.mediaDbm)}</strong><small>{validation.smartolt?.leituras ? validation.smartolt.leituras + " leituras" : "Sem leituras"}</small></div>
+          </div>
+          {validation.comparacoes?.length ? (
+            <div className="manager-signal-comparisons">
+              {validation.comparacoes.map((item) => (
+                <div className={"manager-signal-comparison " + (item.alerta ? "is-alert" : "is-ok")} key={item.tipo}>
+                  <div><strong>{item.referencia}</strong><span>{item.mensagem}</span></div>
+                  <b>{formatDb(item.diferencaDb)}</b>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="manager-signal-empty">Não foi possível comparar ainda. Confira se o técnico informou os sinais e o número da CTO.</div>
+          )}
+        </section>
+      )}
 
       <div className="manager-execution-title">
         <div>
