@@ -30,6 +30,22 @@ function orderSummary(row) {
   };
 }
 
+function isCommercialOrder(order) {
+  const tipo = clean(order.tipo).toLowerCase();
+  const assunto = clean(order.assunto).toLowerCase();
+  const processo = clean(order.processo).toLowerCase();
+  const mensagem = clean(order.mensagem).toLowerCase();
+  const primeiraLinha = mensagem.split(/\\r?\\n/)[0];
+
+  return (
+    tipo.includes("comercial") ||
+    assunto.includes("comercial") ||
+    processo.includes("comercial") ||
+    /processo\\s*:\\s*comercial\\b/.test(mensagem) ||
+    /^(comercial)\\b/.test(primeiraLinha)
+  );
+}
+
 function remoteOrder(os) {
   return {
     ixcOsId: clean(os.id),
@@ -44,6 +60,7 @@ function remoteOrder(os) {
     dataAbertura: clean(os.data_abertura),
     dataAgenda: clean(os.data_agenda),
     statusIxc: clean(os.status),
+    processo: clean(os.processo || os.processo_nome),
   };
 }
 
@@ -92,6 +109,7 @@ async function syncOpenOrders() {
 
   const remote = (response.registros || []).map(remoteOrder);
   for (const order of remote) {
+    if (isCommercialOrder(order)) continue;
     await pool.query(
       `INSERT INTO public.tecnico_ordens
         (ixc_os_id, cliente_id, cliente_nome, endereco, tipo, assunto_id, prioridade, protocolo, mensagem, data_abertura, data_agenda, status_ixc)
@@ -134,6 +152,9 @@ async function listOpenOrders() {
   const result = await pool.query(
     `SELECT * FROM public.tecnico_ordens
       WHERE status_ixc = 'A'
+        AND COALESCE(mensagem, '') NOT ILIKE '%comercial%'
+        AND COALESCE(tipo, '') NOT ILIKE '%comercial%'
+        AND COALESCE(processo, '') NOT ILIKE '%comercial%'
       ORDER BY
         CASE WHEN tecnico_id IS NULL OR tecnico_id = '' THEN 0 ELSE 1 END,
         atualizado_em DESC, id DESC`
