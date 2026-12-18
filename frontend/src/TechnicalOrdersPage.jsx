@@ -385,10 +385,6 @@ export function TechnicianOrdersPage() {
     return <InstallationWorkflow order={activeOrder} onBack={() => { setActiveOrder(null); load(); }} onFinished={() => { setActiveOrder(null); load(); }} />;
   }
 
-  if (executionOrder) {
-    return <ManagerExecutionPanel order={executionOrder} onBack={() => setExecutionOrder(null)} />;
-  }
-
   return (
     <section className="technical-orders-page">
       <div className="technical-orders-heading">
@@ -562,6 +558,10 @@ export function ManagerOrdersPage() {
       || (typeFilter === "outras" && !isFiberInstallation(order));
     return matchesType && matchesOrder(order, search);
   }), [state.ordens, search, typeFilter]);
+
+  if (executionOrder) {
+    return <ManagerExecutionPanel order={executionOrder} onBack={() => setExecutionOrder(null)} />;
+  }
 
   return (
     <section className="technical-orders-page">
