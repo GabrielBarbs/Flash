@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ClipboardList, RefreshCw, UserCheck, Wifi, AlertCircle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, RefreshCw, Search, UserCheck, Wifi } from "lucide-react";
 import {
   assignTechnicalOrder,
   getMyTechnicalOrders,
@@ -12,13 +12,53 @@ function isFiberInstallation(order) {
   return value.includes("instala") && value.includes("fibra");
 }
 
+function normalizeSearch(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function clientLabel(order) {
+  const id = order.clienteId || "?";
+  const name = order.clienteNome || "Nome não informado";
+  return `${id} - ${name}`;
+}
+
+function matchesOrder(order, query) {
+  const normalized = normalizeSearch(query);
+  if (!normalized) return true;
+
+  return [
+    order.ixcOsId,
+    order.clienteId,
+    order.clienteNome,
+  ].some((value) => normalizeSearch(value).includes(normalized));
+}
+
+function OrderSearch({ value, onChange }) {
+  return (
+    <label className="technical-orders-search">
+      <Search size={16} />
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Pesquisar por O.S., ID do cliente ou nome"
+        aria-label="Pesquisar ordens"
+      />
+      {value && <button type="button" onClick={() => onChange("")} aria-label="Limpar pesquisa">×</button>}
+    </label>
+  );
+}
+
 function WorkOrderCard({ order }) {
   return (
     <article className="technical-order-card">
       <div className="technical-order-card__heading">
         <div>
           <span className="panel-kicker">O.S. #{order.ixcOsId}</span>
-          <h3>{order.clienteNome || `Cliente #${order.clienteId || "?"}`}</h3>
+          <h3>{clientLabel(order)}</h3>
         </div>
         <span className={`technical-order-badge ${isFiberInstallation(order) ? "is-fiber" : ""}`}>
           {isFiberInstallation(order) ? "Instalação fibra" : "O.S. técnica"}
@@ -37,6 +77,7 @@ function WorkOrderCard({ order }) {
 
 export function TechnicianOrdersPage() {
   const [state, setState] = useState({ loading: true, error: "", ordens: [] });
+  const [search, setSearch] = useState("");
 
   async function load() {
     setState((current) => ({ ...current, loading: true, error: "" }));
@@ -52,20 +93,27 @@ export function TechnicianOrdersPage() {
     load();
   }, []);
 
+  const visibleOrders = useMemo(
+    () => state.ordens.filter((order) => matchesOrder(order, search)),
+    [state.ordens, search]
+  );
+
   return (
     <section className="technical-orders-page">
       <div className="technical-orders-heading">
         <div><span className="panel-kicker">Minhas atividades</span><h1>Ordens de serviço atribuídas</h1><p>Estas são as O.S. vinculadas ao seu ID do ponto eletrônico.</p></div>
         <button className="icon-button" type="button" onClick={load} aria-label="Atualizar"><RefreshCw size={17} /></button>
       </div>
+      <OrderSearch value={search} onChange={setSearch} />
       {state.error && <div className="error-banner"><AlertCircle size={17} />{state.error}</div>}
-      {state.loading ? <div className="center-state"><span>Consultando O.S...</span></div> : state.ordens.length ? <div className="technical-orders-list">{state.ordens.map((order) => <WorkOrderCard key={order.id} order={order} />)}</div> : <div className="panel technical-orders-empty">Nenhuma O.S foi vinculada ao seu ID.</div>}
+      {state.loading ? <div className="center-state"><span>Consultando O.S...</span></div> : visibleOrders.length ? <div className="technical-orders-list">{visibleOrders.map((order) => <WorkOrderCard key={order.id} order={order} />)}</div> : <div className="panel technical-orders-empty">{search ? "Nenhuma O.S. encontrada para essa pesquisa." : "Nenhuma O.S foi vinculada ao seu ID."}</div>}
     </section>
   );
 }
 
 export function ManagerOrdersPage() {
   const [state, setState] = useState({ loading: true, saving: "", error: "", ordens: [], tecnicos: [] });
+  const [search, setSearch] = useState("");
 
   async function load() {
     setState((current) => ({ ...current, loading: true, error: "" }));
@@ -96,19 +144,25 @@ export function ManagerOrdersPage() {
     }
   }
 
+  const visibleOrders = useMemo(
+    () => state.ordens.filter((order) => matchesOrder(order, search)),
+    [state.ordens, search]
+  );
+
   return (
     <section className="technical-orders-page">
       <div className="technical-orders-heading">
-        <div><span className="panel-kicker">Gestão operacional</span><h1>O.S. abertas do IXC</h1><p>Atualize a lista e vincule cada ordem ao ID de um técnico.</p></div>
+        <div><span className="panel-kicker">Gestão operacional</span><h1>O.S. abertas do IXC</h1><p>Pesquise por número da O.S., ID do cliente ou nome completo.</p></div>
         <button className="icon-button" type="button" onClick={load} aria-label="Atualizar"><RefreshCw size={17} /></button>
       </div>
+      <OrderSearch value={search} onChange={setSearch} />
       {state.error && <div className="error-banner"><AlertCircle size={17} />{state.error}</div>}
       {state.loading ? <div className="center-state"><span>Consultando O.S. abertas no IXC...</span></div> : (
         <div className="technical-orders-list">
-          {state.ordens.length ? state.ordens.map((order) => (
+          {visibleOrders.length ? visibleOrders.map((order) => (
             <article className="technical-order-card" key={order.ixcOsId}>
               <div className="technical-order-card__heading">
-                <div><span className="panel-kicker">O.S. #{order.ixcOsId}</span><h3>{order.clienteNome || `Cliente #${order.clienteId || "?"}`}</h3></div>
+                <div><span className="panel-kicker">O.S. #{order.ixcOsId}</span><h3>{clientLabel(order)}</h3></div>
                 <span className={`technical-order-badge ${order.tecnicoId ? "is-assigned" : ""}`}>{order.tecnicoId ? "Atribuída" : "Sem técnico"}</span>
               </div>
               <div className="technical-order-meta">
@@ -126,7 +180,7 @@ export function ManagerOrdersPage() {
                 {state.saving === order.ixcOsId && <span>Salvando...</span>}
               </div>
             </article>
-          )) : <div className="panel technical-orders-empty">Nenhuma O.S. aberta encontrada no IXC.</div>}
+          )) : <div className="panel technical-orders-empty">{search ? "Nenhuma O.S. encontrada para essa pesquisa." : "Nenhuma O.S. aberta encontrada no IXC."}</div>}
         </div>
       )}
     </section>
