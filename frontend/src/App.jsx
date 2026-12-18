@@ -1979,8 +1979,8 @@ function DudeMonitoringPage({ onNavigate }) {
 
   const load = useCallback(async () => {
     try {
-      const [metrics, events, interfaces] = await Promise.all([getDudeMetrics(200), getDudeEvents(200), getDudeInterfaces("10.69.0.58", 500, true)]);
-      setState({ loading: false, error: "", metricas: metrics.metricas || [], incidentes: events.incidentes || [], interfaces: interfaces.interfaces || [] });
+      const [metrics, events] = await Promise.all([getDudeMetrics(200), getDudeEvents(200)]);
+      setState({ loading: false, error: "", metricas: metrics.metricas || [], incidentes: events.incidentes || [], interfaces: [] });
     } catch (error) {
       setState((current) => ({ ...current, loading: false, error: error.message }));
     }
@@ -1991,6 +1991,25 @@ function DudeMonitoringPage({ onNavigate }) {
     const timer = setInterval(load, 30000);
     return () => clearInterval(timer);
   }, [load]);
+
+  useEffect(() => {
+    const deviceIp = selectedDevice && /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(selectedDevice) ? selectedDevice : "";
+    if (!deviceIp) {
+      setState((current) => ({ ...current, interfaces: [] }));
+      return undefined;
+    }
+
+    let active = true;
+    getDudeInterfaces(deviceIp, 500, true)
+      .then((data) => {
+        if (active) setState((current) => ({ ...current, interfaces: data.interfaces || [] }));
+      })
+      .catch(() => {
+        if (active) setState((current) => ({ ...current, interfaces: [] }));
+      });
+
+    return () => { active = false; };
+  }, [selectedDevice]);
 
   const latest = useMemo(() => {
     const map = new Map();
@@ -2235,10 +2254,10 @@ function DudeMonitoringPage({ onNavigate }) {
               <button type="button" className="selected-device-view__close" onClick={() => setSelectedDevice(null)}>Fechar</button>
             </div>
             {renderDetail(selectedItem)}
-            {selectedDevice === "10.69.0.58" && <div className="switch-map-panel">
-              <div className="panel-heading"><div><span className="panel-kicker">Topologia física</span><h2>SW - ACS - SANTA MARIA</h2></div><span className="counter">{interfaceLatest.length} portas</span></div>
+            {selectedItem && <div className="switch-map-panel">
+              <div className="panel-heading"><div><span className="panel-kicker">Topologia física</span><h2>{selectedItem.device_name}</h2></div><span className="counter">{interfaceLatest.length} portas</span></div>
               <div className="switch-face">
-                <div className="switch-face__title">CRS326-24G-2S+</div>
+                <div className="switch-face__title">{selectedItem.device_name}</div>
                 <div className="switch-ports">
                   {interfaceLatest.filter((port) => /^ether\d+$/.test(port.interface_name)).sort((a,b) => a.interface_index-b.interface_index).map((port) => {
                     const active = Number(port.status) === 1;
@@ -2248,7 +2267,7 @@ function DudeMonitoringPage({ onNavigate }) {
                   })}
                 </div>
                 <div className="switch-special">
-                  {interfaceLatest.filter((port) => /sfp|Bridge|vlan/i.test(port.interface_name)).map((port) => { const totalMbps = Number(port.rx_mbps || 0) + Number(port.tx_mbps || 0); return <div key={port.interface_index} onClick={() => setSelectedPort(String(port.interface_index))} className={`switch-special__port ${Number(port.status) === 1 ? "is-up" : "is-down"}`} data-tooltip={`${port.interface_name} • Fluxo total ${totalMbps.toFixed(3)} Mbps • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span>{port.interface_name}</span><small>Σ {totalMbps.toFixed(2)} Mbps</small></div>; })}
+                  {interfaceLatest.filter((port) => /Bridge|vlan/i.test(port.interface_name)).map((port) => { const totalMbps = Number(port.rx_mbps || 0) + Number(port.tx_mbps || 0); return <div key={port.interface_index} onClick={() => setSelectedPort(String(port.interface_index))} className={`switch-special__port ${Number(port.status) === 1 ? "is-up" : "is-down"}`} data-tooltip={`${port.interface_name} • Fluxo total ${totalMbps.toFixed(3)} Mbps • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span>{port.interface_name}</span><small>Σ {totalMbps.toFixed(2)} Mbps</small></div>; })}
                 </div>
                 {renderPortDetail()}
                 <div className="switch-legend"><span><i className="legend-dot is-up" />Ativa</span><span><i className="legend-dot is-down" />Inativa</span><span><i className="legend-dot is-critical" />Alerta</span></div>
