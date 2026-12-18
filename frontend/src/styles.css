@@ -2553,3 +2553,124 @@ tbody tr:hover { background: #151515; }
     width: 100%;
   }
 }
+
+
+.technical-auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: #080b0a;
+}
+.technical-auth-card {
+  width: min(420px, 100%);
+  padding: 32px;
+  border: 1px solid rgba(103, 224, 167, .22);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(19, 34, 27, .96), rgba(10, 16, 13, .98));
+  box-shadow: 0 24px 80px rgba(0,0,0,.32);
+}
+.technical-auth-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: #55dfa5;
+  border-radius: 14px;
+  background: rgba(45, 205, 132, .12);
+  margin-bottom: 18px;
+}
+.technical-auth-card h1, .technical-admin-heading h1 {
+  margin: 6px 0 8px;
+}
+.technical-auth-card p, .technical-admin-heading p {
+  color: #9baea3;
+  margin: 0 0 24px;
+}
+.technical-auth-submit {
+  width: 100%;
+  justify-content: center;
+  margin-top: 12px;
+}
+.technical-session-bar {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 8px 24px;
+  color: #c7d8cf;
+  background: #0c1511;
+  border-bottom: 1px solid rgba(103, 224, 167, .14);
+}
+.technical-session-bar span {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.technical-session-bar button, .status-button, .icon-button {
+  border: 1px solid rgba(129, 161, 145, .28);
+  border-radius: 9px;
+  background: transparent;
+  color: #c7d8cf;
+  padding: 8px 11px;
+  cursor: pointer;
+}
+.technical-session-bar button:hover, .status-button:hover, .icon-button:hover {
+  border-color: #55dfa5;
+  color: #55dfa5;
+}
+.technical-admin-page {
+  min-height: calc(100vh - 48px);
+  padding: 34px clamp(18px, 5vw, 70px);
+  background: #080b0a;
+}
+.technical-admin-heading {
+  max-width: 1180px;
+  margin: 0 auto 24px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.technical-admin-grid {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(260px, .8fr) minmax(340px, 1.2fr);
+  gap: 18px;
+}
+.technical-profile-form, .technical-profile-list {
+  padding: 22px;
+}
+.technical-profile-form {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.technical-profile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(129, 161, 145, .16);
+}
+.technical-profile-row div {
+  display: grid;
+  gap: 4px;
+}
+.technical-profile-row span {
+  color: #91a69a;
+  font-size: .86rem;
+}
+.status-button--active {
+  color: #55dfa5;
+  border-color: rgba(85, 223, 165, .42);
+}
+@media (max-width: 760px) {
+  .technical-session-bar { padding: 8px 14px; flex-wrap: wrap; }
+  .technical-session-bar span { width: 100%; }
+  .technical-admin-grid { grid-template-columns: 1fr; }
+  .technical-admin-page { padding: 24px 14px; }
+}
