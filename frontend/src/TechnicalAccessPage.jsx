@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, CircleUserRound, LogIn, LogOut, ShieldCheck, UserPlus, Users, Wrench, X } from "lucide-react";
+import { ChevronDown, LogIn, LogOut, ShieldCheck, UserPlus, Users, Wrench, X } from "lucide-react";
 import TechnicianPage from "./TechnicianPage";
 import { ManagerOrdersPage, TechnicianOrdersPage } from "./TechnicalOrdersPage";
 import {
@@ -32,7 +32,7 @@ function roleLabel(role) {
 
 function profileInitials(name) {
   return String(name || "U")
-    .split(/\\s+/)
+    .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0].toUpperCase())
