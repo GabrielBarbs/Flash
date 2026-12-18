@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Camera,
@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  ImagePlus,
   RefreshCw,
   Save,
   Search,
@@ -269,10 +270,19 @@ function InstallationWorkflow({ order, onBack, onFinished }) {
           </div>
           <div className="installation-stage-card">
             <div className="installation-stage-card__title"><span>Etapa {stage.id}</span><h2>{stage.title}</h2><p>Fotografe com boa iluminação e mantenha o equipamento centralizado.</p></div>
-            <label className="installation-photo-box">
-              {photo.dataUrl ? <img src={photo.dataUrl} alt={"Registro: " + stage.title} /> : <><Camera size={34} /><strong>Adicionar foto</strong><small>Toque para abrir a câmera ou escolher uma imagem</small></>}
-              <input type="file" accept="image/*" capture="environment" onChange={handlePhoto} />
-            </label>
+            <div className="installation-photo-box">
+              {photo.dataUrl ? <img src={photo.dataUrl} alt={"Registro: " + stage.title} /> : <><Camera size={34} /><strong>Adicionar registro fotográfico</strong><small>Escolha uma das opções abaixo</small></>}
+              <div className="installation-photo-actions">
+                <label className="installation-photo-action installation-photo-action--primary">
+                  <Camera size={17} /> Tirar foto
+                  <input type="file" accept="image/*" capture="environment" onChange={handlePhoto} />
+                </label>
+                <label className="installation-photo-action">
+                  <ImagePlus size={17} /> Galeria
+                  <input type="file" accept="image/*" onChange={handlePhoto} />
+                </label>
+              </div>
+            </div>
             {stage.requiresText && (
               <label className="installation-value-field">
                 <span>{stage.fieldLabel}</span>
