@@ -20,6 +20,7 @@ const INSTALLATION_STAGES = [
   { id: 8, slug: "tecnico_epi", title: "Técnico com EPI", fieldLabel: "", requiresText: false },
   { id: 9, slug: "auxiliar_epi", title: "Auxiliar com EPI", fieldLabel: "", requiresText: false },
   { id: 10, slug: "lacre_localizacao", title: "Lacre de localização", fieldLabel: "Lacre / localização", requiresText: true },
+  { id: 11, slug: "wifi_roteador", title: "Wi-Fi e foto traseira do roteador", fieldLabel: "", requiresText: false, fields: ["wifiNome", "wifiSenha"] },
 ];
 
 function orderSummary(row) {
@@ -113,6 +114,9 @@ async function ensureWorkOrderSchema() {
       ADD COLUMN IF NOT EXISTS execucao_iniciada_em TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS execucao_finalizada_em TIMESTAMPTZ;
 
+    ALTER TABLE public.tecnico_ordem_etapas
+      ADD COLUMN IF NOT EXISTS dados JSONB NOT NULL DEFAULT '{}'::jsonb;
+
     CREATE TABLE IF NOT EXISTS public.tecnico_ordem_etapas (
       id BIGSERIAL PRIMARY KEY,
       ixc_os_id TEXT NOT NULL,
@@ -123,6 +127,7 @@ async function ensureWorkOrderSchema() {
       foto_nome TEXT NOT NULL DEFAULT '',
       foto_mime TEXT NOT NULL DEFAULT '',
       foto_base64 TEXT NOT NULL DEFAULT '',
+      dados JSONB NOT NULL DEFAULT '{}'::jsonb,
       atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE(ixc_os_id, etapa)
     );
@@ -271,7 +276,7 @@ async function getOrderExecution(ixcOsId) {
   if (!row) return null;
 
   const stagesResult = await pool.query(
-    `SELECT etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64, atualizado_em
+    `SELECT etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64, dados, atualizado_em
        FROM public.tecnico_ordem_etapas
       WHERE ixc_os_id = $1
       ORDER BY etapa ASC`,
@@ -287,6 +292,7 @@ async function getOrderExecution(ixcOsId) {
       fotoNome: stage ? clean(stage.foto_nome) : "",
       fotoMime: stage ? clean(stage.foto_mime) : "",
       fotoBase64: stage ? clean(stage.foto_base64) : "",
+      dados: stage?.dados || {},
       atualizadoEm: stage?.atualizado_em || null,
     };
   });
@@ -348,11 +354,12 @@ async function saveOrderStage(ixcOsId, tecnicoId, etapa, input = {}) {
   const valor = clean(input.valor);
   const fotoNome = clean(input.fotoNome);
   const fotoMime = clean(input.fotoMime);
+  const dados = input.dados && typeof input.dados === "object" ? input.dados : {};
 
   await pool.query(
     `INSERT INTO public.tecnico_ordem_etapas
-      (ixc_os_id, etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      (ixc_os_id, etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64, dados)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
      ON CONFLICT (ixc_os_id, etapa) DO UPDATE SET
        slug=EXCLUDED.slug,
        titulo=EXCLUDED.titulo,
@@ -360,8 +367,9 @@ async function saveOrderStage(ixcOsId, tecnicoId, etapa, input = {}) {
        foto_nome=EXCLUDED.foto_nome,
        foto_mime=EXCLUDED.foto_mime,
        foto_base64=EXCLUDED.foto_base64,
+       dados=EXCLUDED.dados,
        atualizado_em=NOW()`,
-    [clean(ixcOsId), stageId, definition.slug, definition.title, valor, fotoNome, fotoMime, fotoBase64]
+    [clean(ixcOsId), stageId, definition.slug, definition.title, valor, fotoNome, fotoMime, fotoBase64, JSON.stringify(dados)]
   );
 
   const result = await pool.query(
@@ -385,6 +393,7 @@ async function saveOrderStage(ixcOsId, tecnicoId, etapa, input = {}) {
       fotoNome,
       fotoMime,
       fotoBase64,
+      dados,
     },
   };
 }
