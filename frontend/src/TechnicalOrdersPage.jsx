@@ -1,15 +1,43 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, RefreshCw, Search, UserCheck, Wifi } from "lucide-react";
+import {
+  AlertCircle,
+  Camera,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  RefreshCw,
+  Save,
+  Search,
+  UserCheck,
+} from "lucide-react";
 import {
   assignTechnicalOrder,
+  finishTechnicalOrder,
   getMyTechnicalOrders,
   getOpenTechnicalOrders,
+  getTechnicalExecution,
   getTechnicalProfilesForAssignment,
+  saveTechnicalStage,
+  startTechnicalOrder,
 } from "./api";
 
+const FALLBACK_STAGES = [
+  { id: 1, slug: "patrimonio", title: "Patrimônio do equipamento", fieldLabel: "Patrimônio do equipamento", requiresText: true },
+  { id: 2, slug: "local_equipamento", title: "Local de instalação do equipamento", fieldLabel: "", requiresText: false },
+  { id: 3, slug: "sinal_cliente", title: "Sinal do cliente", fieldLabel: "Sinal do cliente", requiresText: true },
+  { id: 4, slug: "frente_casa", title: "Frente da casa do cliente", fieldLabel: "", requiresText: false },
+  { id: 5, slug: "foto_cto", title: "Foto da CTO", fieldLabel: "CTO", requiresText: true },
+  { id: 6, slug: "sinal_cto", title: "Sinal da CTO", fieldLabel: "Sinal da CTO", requiresText: true },
+  { id: 7, slug: "teste_velocidade", title: "Teste de velocidade", fieldLabel: "Resultado do teste", requiresText: true },
+  { id: 8, slug: "tecnico_epi", title: "Técnico com EPI", fieldLabel: "", requiresText: false },
+  { id: 9, slug: "auxiliar_epi", title: "Auxiliar com EPI", fieldLabel: "", requiresText: false },
+  { id: 10, slug: "lacre_localizacao", title: "Lacre de localização", fieldLabel: "Lacre / localização", requiresText: true },
+];
+
 function isFiberInstallation(order) {
-  const value = `${order.tipo || ""} ${order.mensagem || ""}`.toLowerCase();
-  return value.includes("instala") && value.includes("fibra");
+  const value = String(order.tipo || "") + " " + String(order.mensagem || "");
+  return value.toLowerCase().includes("instala") && value.toLowerCase().includes("fibra");
 }
 
 function normalizeSearch(value) {
@@ -23,36 +51,58 @@ function normalizeSearch(value) {
 function clientLabel(order) {
   const id = order.clienteId || "?";
   const name = order.clienteNome || "Nome não informado";
-  return `${id} - ${name}`;
+  return String(id) + " - " + name;
 }
 
 function matchesOrder(order, query) {
   const normalized = normalizeSearch(query);
   if (!normalized) return true;
-
-  return [
-    order.ixcOsId,
-    order.clienteId,
-    order.clienteNome,
-  ].some((value) => normalizeSearch(value).includes(normalized));
+  return [order.ixcOsId, order.clienteId, order.clienteNome]
+    .some((value) => normalizeSearch(value).includes(normalized));
 }
 
 function OrderSearch({ value, onChange }) {
   return (
     <label className="technical-orders-search">
       <Search size={16} />
-      <input
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder="Pesquisar por O.S., ID do cliente ou nome"
-        aria-label="Pesquisar ordens"
-      />
+      <input value={value} onChange={(event) => onChange(event.target.value)} placeholder="Pesquisar por O.S., ID do cliente ou nome" aria-label="Pesquisar ordens" />
       {value && <button type="button" onClick={() => onChange("")} aria-label="Limpar pesquisa">×</button>}
     </label>
   );
 }
 
-function WorkOrderCard({ order }) {
+function compressPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Não foi possível ler a foto."));
+    reader.onload = () => {
+      const source = String(reader.result || "");
+      const image = new Image();
+      image.onerror = () => resolve({ dataUrl: source, name: file.name, mime: file.type || "image/jpeg" });
+      image.onload = () => {
+        const maxSide = 1440;
+        const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve({
+          dataUrl: canvas.toDataURL("image/jpeg", 0.78),
+          name: file.name.replace(/\.[^/.]+$/, "") + ".jpg",
+          mime: "image/jpeg",
+        });
+      };
+      image.src = source;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function WorkOrderCard({ order, onStart, starting }) {
+  const fiber = isFiberInstallation(order);
+  const inProgress = order.execucaoStatus === "em_execucao";
+
   return (
     <article className="technical-order-card">
       <div className="technical-order-card__heading">
@@ -60,8 +110,8 @@ function WorkOrderCard({ order }) {
           <span className="panel-kicker">O.S. #{order.ixcOsId}</span>
           <h3>{clientLabel(order)}</h3>
         </div>
-        <span className={`technical-order-badge ${isFiberInstallation(order) ? "is-fiber" : ""}`}>
-          {isFiberInstallation(order) ? "Instalação fibra" : "O.S. técnica"}
+        <span className={"technical-order-badge " + (fiber ? "is-fiber" : "")}>
+          {fiber ? "Instalação fibra" : "O.S. técnica"}
         </span>
       </div>
       <div className="technical-order-meta">
@@ -70,14 +120,162 @@ function WorkOrderCard({ order }) {
         <span><strong>Agenda:</strong> {order.dataAgenda || "Sem agenda"}</span>
       </div>
       {order.mensagem && <p className="technical-order-description">{order.mensagem}</p>}
-      {isFiberInstallation(order) && <div className="technical-order-note"><Wifi size={15} /> Formulário de instalação será aberto na próxima etapa.</div>}
+      {fiber && (
+        <div className="technical-order-execution">
+          <div>
+            <strong>{inProgress ? "Instalação em andamento" : "Instalação pronta para iniciar"}</strong>
+            <small>{inProgress ? "Etapa " + (order.execucaoEtapa || 1) + " de 10" : "Fotos e informações serão preenchidas pelo celular."}</small>
+          </div>
+          <button type="button" className="technical-action" onClick={() => onStart(order)} disabled={starting}>
+            {starting ? "Abrindo..." : inProgress ? "Continuar O.S." : "Iniciar O.S."}
+          </button>
+        </div>
+      )}
     </article>
+  );
+}
+
+function InstallationWorkflow({ order, onBack, onFinished }) {
+  const [state, setState] = useState({ loading: true, saving: false, error: "", etapas: FALLBACK_STAGES, ordem: order });
+  const [current, setCurrent] = useState(0);
+  const [photo, setPhoto] = useState({ dataUrl: "", name: "", mime: "" });
+  const [value, setValue] = useState("");
+
+  async function load() {
+    setState((old) => ({ ...old, loading: true, error: "" }));
+    try {
+      const data = await getTechnicalExecution(order.ixcOsId);
+      const etapas = data.etapas?.length ? data.etapas : FALLBACK_STAGES;
+      setState({ loading: false, saving: false, error: "", etapas, ordem: data.ordem || order });
+      const next = Math.min(Math.max(Number(data.ordem?.execucaoEtapa || 1) - 1, 0), etapas.length - 1);
+      setCurrent(next);
+    } catch (error) {
+      setState((old) => ({ ...old, loading: false, error: error.message }));
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const stage = state.etapas[current] || FALLBACK_STAGES[current];
+
+  useEffect(() => {
+    setPhoto({ dataUrl: stage?.fotoBase64 || "", name: stage?.fotoNome || "", mime: stage?.fotoMime || "" });
+    setValue(stage?.valor || "");
+  }, [current, state.etapas]);
+
+  async function handlePhoto(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      setPhoto(await compressPhoto(file));
+      setState((old) => ({ ...old, error: "" }));
+    } catch (error) {
+      setState((old) => ({ ...old, error: error.message }));
+    } finally {
+      event.target.value = "";
+    }
+  }
+
+  async function saveStage() {
+    if (!photo.dataUrl) {
+      setState((old) => ({ ...old, error: "Adicione a foto desta etapa para continuar." }));
+      return false;
+    }
+    setState((old) => ({ ...old, saving: true, error: "" }));
+    try {
+      const data = await saveTechnicalStage(order.ixcOsId, stage.id, {
+        fotoBase64: photo.dataUrl,
+        fotoNome: photo.name || "etapa-" + stage.id + ".jpg",
+        fotoMime: photo.mime || "image/jpeg",
+        valor: value,
+      });
+      setState((old) => ({
+        ...old,
+        saving: false,
+        etapas: old.etapas.map((item) => item.id === stage.id ? { ...item, ...data.etapa, fotoBase64: photo.dataUrl, valor: value, concluida: true } : item),
+        ordem: data.ordem || old.ordem,
+        error: "",
+      }));
+      return true;
+    } catch (error) {
+      setState((old) => ({ ...old, saving: false, error: error.message }));
+      return false;
+    }
+  }
+
+  async function nextStage() {
+    const saved = await saveStage();
+    if (saved && current < state.etapas.length - 1) setCurrent((old) => old + 1);
+  }
+
+  async function finish() {
+    const saved = await saveStage();
+    if (!saved) return;
+    const incomplete = state.etapas.filter((item, index) => index !== current && !item.concluida);
+    if (incomplete.length) {
+      setState((old) => ({ ...old, error: "Ainda faltam as etapas: " + incomplete.map((item) => item.id).join(", ") + "." }));
+      return;
+    }
+    try {
+      setState((old) => ({ ...old, saving: true, error: "" }));
+      await finishTechnicalOrder(order.ixcOsId);
+      onFinished();
+    } catch (error) {
+      setState((old) => ({ ...old, saving: false, error: error.message }));
+    }
+  }
+
+  return (
+    <section className="installation-workflow">
+      <header className="installation-workflow__header">
+        <button type="button" className="installation-back" onClick={onBack}><ChevronLeft size={18} /> Voltar</button>
+        <div>
+          <span className="panel-kicker">Instalação de fibra • O.S. #{order.ixcOsId}</span>
+          <h1>{clientLabel(order)}</h1>
+          <small>{order.endereco || "Endereço não informado"}</small>
+        </div>
+      </header>
+      {state.loading ? <div className="center-state"><span>Carregando formulário...</span></div> : (
+        <>
+          <div className="installation-progress">
+            <div className="installation-progress__top"><strong>Etapa {current + 1} de {state.etapas.length}</strong><span>{state.etapas.filter((item) => item.concluida).length}/{state.etapas.length} concluídas</span></div>
+            <div className="installation-progress__bar"><span style={{ width: (((current + 1) / state.etapas.length) * 100) + "%" }} /></div>
+            <div className="installation-stepper">
+              {state.etapas.map((item, index) => <button type="button" key={item.id} className={(index === current ? "is-current " : "") + (item.concluida ? "is-done" : "")} onClick={() => item.concluida || index <= current ? setCurrent(index) : null} aria-label={item.title}><span>{item.concluida ? <CheckCircle2 size={15} /> : item.id}</span></button>)}
+            </div>
+          </div>
+          <div className="installation-stage-card">
+            <div className="installation-stage-card__title"><span>Etapa {stage.id}</span><h2>{stage.title}</h2><p>Fotografe com boa iluminação e mantenha o equipamento centralizado.</p></div>
+            <label className="installation-photo-box">
+              {photo.dataUrl ? <img src={photo.dataUrl} alt={"Registro: " + stage.title} /> : <><Camera size={34} /><strong>Adicionar foto</strong><small>Toque para abrir a câmera ou escolher uma imagem</small></>}
+              <input type="file" accept="image/*" capture="environment" onChange={handlePhoto} />
+            </label>
+            {stage.requiresText && (
+              <label className="installation-value-field">
+                <span>{stage.fieldLabel}</span>
+                <input value={value} onChange={(event) => setValue(event.target.value)} placeholder="Digite a informação desta etapa" />
+              </label>
+            )}
+            {state.error && <div className="error-banner"><CircleAlert size={17} />{state.error}</div>}
+            <div className="installation-stage-actions">
+              <button type="button" className="installation-secondary" onClick={() => setCurrent((old) => Math.max(0, old - 1))} disabled={current === 0 || state.saving}><ChevronLeft size={17} /> Anterior</button>
+              {current < state.etapas.length - 1 ? <button type="button" className="installation-primary" onClick={nextStage} disabled={state.saving}><Save size={17} /> {state.saving ? "Salvando..." : "Salvar e próxima"}<ChevronRight size={17} /></button> : <button type="button" className="installation-primary" onClick={finish} disabled={state.saving}><CheckCircle2 size={17} /> {state.saving ? "Finalizando..." : "Finalizar O.S."}</button>}
+            </div>
+            <div className="installation-help"><AlertCircle size={15} /> A foto é obrigatória em todas as etapas. Você pode voltar e substituir qualquer registro.</div>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
 export function TechnicianOrdersPage() {
   const [state, setState] = useState({ loading: true, error: "", ordens: [] });
   const [search, setSearch] = useState("");
+  const [activeOrder, setActiveOrder] = useState(null);
+  const [starting, setStarting] = useState("");
 
   async function load() {
     setState((current) => ({ ...current, loading: true, error: "" }));
@@ -93,10 +291,23 @@ export function TechnicianOrdersPage() {
     load();
   }, []);
 
-  const visibleOrders = useMemo(
-    () => state.ordens.filter((order) => matchesOrder(order, search)),
-    [state.ordens, search]
-  );
+  async function startOrder(order) {
+    setStarting(order.ixcOsId);
+    try {
+      await startTechnicalOrder(order.ixcOsId);
+      setActiveOrder(order);
+    } catch (error) {
+      setState((old) => ({ ...old, error: error.message }));
+    } finally {
+      setStarting("");
+    }
+  }
+
+  const visibleOrders = useMemo(() => state.ordens.filter((order) => matchesOrder(order, search)), [state.ordens, search]);
+
+  if (activeOrder) {
+    return <InstallationWorkflow order={activeOrder} onBack={() => { setActiveOrder(null); load(); }} onFinished={() => { setActiveOrder(null); load(); }} />;
+  }
 
   return (
     <section className="technical-orders-page">
@@ -106,7 +317,7 @@ export function TechnicianOrdersPage() {
       </div>
       <OrderSearch value={search} onChange={setSearch} />
       {state.error && <div className="error-banner"><AlertCircle size={17} />{state.error}</div>}
-      {state.loading ? <div className="center-state"><span>Consultando O.S...</span></div> : visibleOrders.length ? <div className="technical-orders-list">{visibleOrders.map((order) => <WorkOrderCard key={order.id} order={order} />)}</div> : <div className="panel technical-orders-empty">{search ? "Nenhuma O.S. encontrada para essa pesquisa." : "Nenhuma O.S foi vinculada ao seu ID."}</div>}
+      {state.loading ? <div className="center-state"><span>Consultando O.S...</span></div> : visibleOrders.length ? <div className="technical-orders-list">{visibleOrders.map((order) => <WorkOrderCard key={order.id} order={order} onStart={startOrder} starting={starting === order.ixcOsId} />)}</div> : <div className="panel technical-orders-empty">{search ? "Nenhuma O.S. encontrada para essa pesquisa." : "Nenhuma O.S foi vinculada ao seu ID."}</div>}
     </section>
   );
 }
@@ -144,10 +355,7 @@ export function ManagerOrdersPage() {
     }
   }
 
-  const visibleOrders = useMemo(
-    () => state.ordens.filter((order) => matchesOrder(order, search)),
-    [state.ordens, search]
-  );
+  const visibleOrders = useMemo(() => state.ordens.filter((order) => matchesOrder(order, search)), [state.ordens, search]);
 
   return (
     <section className="technical-orders-page">
@@ -163,7 +371,7 @@ export function ManagerOrdersPage() {
             <article className="technical-order-card" key={order.ixcOsId}>
               <div className="technical-order-card__heading">
                 <div><span className="panel-kicker">O.S. #{order.ixcOsId}</span><h3>{clientLabel(order)}</h3></div>
-                <span className={`technical-order-badge ${order.tecnicoId ? "is-assigned" : ""}`}>{order.tecnicoId ? "Atribuída" : "Sem técnico"}</span>
+                <span className={"technical-order-badge " + (order.tecnicoId ? "is-assigned" : "")}>{order.tecnicoId ? "Atribuída" : "Sem técnico"}</span>
               </div>
               <div className="technical-order-meta">
                 <span><strong>Tipo:</strong> {order.tipo || "Não informado"}</span>
