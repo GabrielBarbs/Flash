@@ -114,9 +114,6 @@ async function ensureWorkOrderSchema() {
       ADD COLUMN IF NOT EXISTS execucao_iniciada_em TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS execucao_finalizada_em TIMESTAMPTZ;
 
-    ALTER TABLE public.tecnico_ordem_etapas
-      ADD COLUMN IF NOT EXISTS dados JSONB NOT NULL DEFAULT '{}'::jsonb;
-
     CREATE TABLE IF NOT EXISTS public.tecnico_ordem_etapas (
       id BIGSERIAL PRIMARY KEY,
       ixc_os_id TEXT NOT NULL,
@@ -131,6 +128,9 @@ async function ensureWorkOrderSchema() {
       atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE(ixc_os_id, etapa)
     );
+
+    ALTER TABLE public.tecnico_ordem_etapas
+      ADD COLUMN IF NOT EXISTS dados JSONB NOT NULL DEFAULT '{}'::jsonb;
 
     CREATE INDEX IF NOT EXISTS idx_tecnico_ordem_etapas_os
       ON public.tecnico_ordem_etapas(ixc_os_id, etapa);
