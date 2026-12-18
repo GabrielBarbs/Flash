@@ -2991,3 +2991,319 @@ tbody tr:hover { background: #151515; }
   min-width: 0;
   flex: 1 1 auto;
 }
+
+
+/* Fluxo de instalação fibra — preenchimento mobile */
+.technical-order-execution {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #26382d;
+}
+.technical-order-execution > div {
+  display: grid;
+  gap: 4px;
+}
+.technical-order-execution strong {
+  color: #dcf5e5;
+  font-size: 12px;
+}
+.technical-order-execution small {
+  color: #8ea696;
+  font-size: 11px;
+}
+.technical-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 1px solid #51df96;
+  border-radius: 9px;
+  color: #07130c;
+  background: #51df96;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.technical-action:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+.installation-workflow {
+  min-height: calc(100vh - 66px);
+  padding: 18px clamp(14px, 5vw, 70px) 50px;
+  background:
+    radial-gradient(circle at 80% 0%, rgba(52,216,135,.12), transparent 28rem),
+    #080b0a;
+}
+.installation-workflow__header {
+  width: min(820px, 100%);
+  margin: 0 auto 15px;
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+.installation-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 9px 10px;
+  border: 1px solid #355443;
+  border-radius: 9px;
+  color: #cde6d5;
+  background: #132019;
+  cursor: pointer;
+}
+.installation-workflow__header > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.installation-workflow__header h1 {
+  margin: 2px 0 0;
+  color: #effff4;
+  font-size: clamp(19px, 4vw, 28px);
+  line-height: 1.15;
+}
+.installation-workflow__header small {
+  overflow: hidden;
+  color: #91a69a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.installation-progress,
+.installation-stage-card {
+  width: min(820px, 100%);
+  margin: 0 auto;
+  border: 1px solid #2d4637;
+  border-radius: 15px;
+  background: #111b15;
+}
+.installation-progress {
+  padding: 15px;
+}
+.installation-progress__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #dff4e6;
+  font-size: 12px;
+}
+.installation-progress__top span {
+  color: #8ea696;
+}
+.installation-progress__bar {
+  height: 7px;
+  margin-top: 11px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #25372b;
+}
+.installation-progress__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #51df96;
+  transition: width .2s ease;
+}
+.installation-stepper {
+  display: flex;
+  gap: 7px;
+  margin-top: 14px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.installation-stepper button {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid #3a5242;
+  border-radius: 50%;
+  color: #8fa698;
+  background: #0c130f;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 800;
+}
+.installation-stepper button.is-current {
+  color: #07130c;
+  border-color: #51df96;
+  background: #51df96;
+}
+.installation-stepper button.is-done {
+  color: #8af0ae;
+  border-color: #2f7449;
+  background: #143421;
+}
+.installation-stage-card {
+  margin-top: 14px;
+  padding: 18px;
+}
+.installation-stage-card__title > span {
+  color: #51df96;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.installation-stage-card__title h2 {
+  margin: 5px 0 6px;
+  color: #f0fff4;
+  font-size: clamp(20px, 5vw, 28px);
+}
+.installation-stage-card__title p {
+  margin: 0 0 17px;
+  color: #91a69a;
+  font-size: 12px;
+}
+.installation-photo-box {
+  min-height: 230px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px dashed #4b7b5e;
+  border-radius: 13px;
+  color: #83dca1;
+  background: #0b130e;
+  cursor: pointer;
+  text-align: center;
+}
+.installation-photo-box:hover {
+  border-color: #51df96;
+  background: #102018;
+}
+.installation-photo-box input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.installation-photo-box img {
+  width: 100%;
+  height: 100%;
+  min-height: 230px;
+  object-fit: contain;
+  background: #050806;
+}
+.installation-photo-box strong {
+  color: #e4f9e9;
+  font-size: 15px;
+}
+.installation-photo-box small {
+  max-width: 240px;
+  color: #8ea696;
+  font-size: 11px;
+}
+.installation-value-field {
+  display: grid;
+  gap: 7px;
+  margin-top: 15px;
+}
+.installation-value-field span {
+  color: #a8c0ae;
+  font-size: 12px;
+  font-weight: 700;
+}
+.installation-value-field input {
+  width: 100%;
+  min-height: 45px;
+  padding: 10px 12px;
+  border: 1px solid #385343;
+  border-radius: 9px;
+  outline: 0;
+  color: #effff4;
+  background: #0b100d;
+}
+.installation-value-field input:focus {
+  border-color: #51df96;
+  box-shadow: 0 0 0 3px rgba(81,223,150,.12);
+}
+.installation-stage-card .error-banner {
+  margin-top: 14px;
+}
+.installation-stage-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 9px;
+  margin-top: 17px;
+}
+.installation-primary,
+.installation-secondary {
+  min-height: 45px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-weight: 800;
+}
+.installation-primary {
+  border: 1px solid #51df96;
+  color: #07130c;
+  background: #51df96;
+}
+.installation-secondary {
+  border: 1px solid #385343;
+  color: #bdd2c3;
+  background: #142119;
+}
+.installation-primary:disabled,
+.installation-secondary:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+.installation-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 15px;
+  color: #819889;
+  font-size: 11px;
+  line-height: 1.45;
+}
+@media (max-width: 600px) {
+  .technical-order-execution {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .technical-action {
+    width: 100%;
+  }
+  .installation-workflow {
+    padding: 14px 12px 38px;
+  }
+  .installation-workflow__header {
+    gap: 8px;
+  }
+  .installation-back {
+    padding: 8px 8px;
+  }
+  .installation-stage-card {
+    padding: 15px;
+  }
+  .installation-photo-box,
+  .installation-photo-box img {
+    min-height: 210px;
+  }
+  .installation-stage-actions {
+    grid-template-columns: 1fr;
+  }
+  .installation-secondary {
+    order: 2;
+  }
+}
