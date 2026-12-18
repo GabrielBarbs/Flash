@@ -8,6 +8,20 @@ function clean(value) {
   return value == null ? "" : String(value).trim();
 }
 
+
+const INSTALLATION_STAGES = [
+  { id: 1, slug: "patrimonio", title: "Patrimônio do equipamento", fieldLabel: "Patrimônio do equipamento", requiresText: true },
+  { id: 2, slug: "local_equipamento", title: "Local de instalação do equipamento", fieldLabel: "", requiresText: false },
+  { id: 3, slug: "sinal_cliente", title: "Sinal do cliente", fieldLabel: "Sinal do cliente", requiresText: true },
+  { id: 4, slug: "frente_casa", title: "Frente da casa do cliente", fieldLabel: "", requiresText: false },
+  { id: 5, slug: "foto_cto", title: "Foto da CTO", fieldLabel: "CTO", requiresText: true },
+  { id: 6, slug: "sinal_cto", title: "Sinal da CTO", fieldLabel: "Sinal da CTO", requiresText: true },
+  { id: 7, slug: "teste_velocidade", title: "Teste de velocidade", fieldLabel: "Resultado do teste", requiresText: true },
+  { id: 8, slug: "tecnico_epi", title: "Técnico com EPI", fieldLabel: "", requiresText: false },
+  { id: 9, slug: "auxiliar_epi", title: "Auxiliar com EPI", fieldLabel: "", requiresText: false },
+  { id: 10, slug: "lacre_localizacao", title: "Lacre de localização", fieldLabel: "Lacre / localização", requiresText: true },
+];
+
 function orderSummary(row) {
   return {
     id: String(row.id),
@@ -26,6 +40,10 @@ function orderSummary(row) {
     tecnicoId: clean(row.tecnico_id),
     tecnicoNome: clean(row.tecnico_nome),
     estadoInterno: clean(row.estado_interno),
+    execucaoStatus: clean(row.execucao_status || "nao_iniciada"),
+    execucaoEtapa: Number(row.execucao_etapa || 1),
+    execucaoIniciadaEm: row.execucao_iniciada_em,
+    execucaoFinalizadaEm: row.execucao_finalizada_em,
     atualizadoEm: row.atualizado_em,
   };
 }
@@ -87,6 +105,30 @@ async function ensureWorkOrderSchema() {
       criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+
+    ALTER TABLE public.tecnico_ordens
+      ADD COLUMN IF NOT EXISTS execucao_status TEXT NOT NULL DEFAULT 'nao_iniciada',
+      ADD COLUMN IF NOT EXISTS execucao_etapa INTEGER NOT NULL DEFAULT 1,
+      ADD COLUMN IF NOT EXISTS execucao_iniciada_em TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS execucao_finalizada_em TIMESTAMPTZ;
+
+    CREATE TABLE IF NOT EXISTS public.tecnico_ordem_etapas (
+      id BIGSERIAL PRIMARY KEY,
+      ixc_os_id TEXT NOT NULL,
+      etapa INTEGER NOT NULL,
+      slug TEXT NOT NULL DEFAULT '',
+      titulo TEXT NOT NULL DEFAULT '',
+      valor TEXT NOT NULL DEFAULT '',
+      foto_nome TEXT NOT NULL DEFAULT '',
+      foto_mime TEXT NOT NULL DEFAULT '',
+      foto_base64 TEXT NOT NULL DEFAULT '',
+      atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(ixc_os_id, etapa)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_tecnico_ordem_etapas_os
+      ON public.tecnico_ordem_etapas(ixc_os_id, etapa);
 
     CREATE INDEX IF NOT EXISTS idx_tecnico_ordens_tecnico
       ON public.tecnico_ordens(tecnico_id, atualizado_em DESC);
@@ -219,6 +261,170 @@ async function listAssignedOrders(tecnicoId) {
   return result.rows.map(orderSummary);
 }
 
+
+async function getOrderExecution(ixcOsId) {
+  const orderResult = await pool.query(
+    \`SELECT * FROM public.tecnico_ordens WHERE ixc_os_id = $1\`,
+    [clean(ixcOsId)]
+  );
+  const row = orderResult.rows[0];
+  if (!row) return null;
+
+  const stagesResult = await pool.query(
+    \`SELECT etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64, atualizado_em
+       FROM public.tecnico_ordem_etapas
+      WHERE ixc_os_id = $1
+      ORDER BY etapa ASC\`,
+    [clean(ixcOsId)]
+  );
+  const saved = new Map(stagesResult.rows.map((stage) => [Number(stage.etapa), stage]));
+  const etapas = INSTALLATION_STAGES.map((definition) => {
+    const stage = saved.get(definition.id);
+    return {
+      ...definition,
+      concluida: Boolean(stage && clean(stage.foto_base64)),
+      valor: stage ? clean(stage.valor) : "",
+      fotoNome: stage ? clean(stage.foto_nome) : "",
+      fotoMime: stage ? clean(stage.foto_mime) : "",
+      fotoBase64: stage ? clean(stage.foto_base64) : "",
+      atualizadoEm: stage?.atualizado_em || null,
+    };
+  });
+
+  return {
+    ordem: orderSummary(row),
+    etapas,
+  };
+}
+
+async function startOrderExecution(ixcOsId, tecnicoId) {
+  const result = await pool.query(
+    \`UPDATE public.tecnico_ordens
+        SET estado_interno = 'em_execucao',
+            execucao_status = 'em_execucao',
+            execucao_iniciada_em = COALESCE(execucao_iniciada_em, NOW()),
+            atualizado_em = NOW()
+      WHERE ixc_os_id = $1
+        AND tecnico_id = $2
+        AND status_ixc = 'A'
+      RETURNING *\`,
+    [clean(ixcOsId), clean(tecnicoId)]
+  );
+  if (!result.rows[0]) {
+    const error = new Error("ordem_nao_atribuida");
+    error.code = "ordem_nao_atribuida";
+    throw error;
+  }
+  return orderSummary(result.rows[0]);
+}
+
+async function saveOrderStage(ixcOsId, tecnicoId, etapa, input = {}) {
+  const stageId = Number(etapa);
+  const definition = INSTALLATION_STAGES.find((item) => item.id === stageId);
+  if (!definition) {
+    const error = new Error("etapa_invalida");
+    error.code = "etapa_invalida";
+    throw error;
+  }
+
+  const orderResult = await pool.query(
+    \`SELECT * FROM public.tecnico_ordens
+      WHERE ixc_os_id = $1 AND tecnico_id = $2\`,
+    [clean(ixcOsId), clean(tecnicoId)]
+  );
+  if (!orderResult.rows[0]) {
+    const error = new Error("ordem_nao_atribuida");
+    error.code = "ordem_nao_atribuida";
+    throw error;
+  }
+
+  const fotoBase64 = clean(input.fotoBase64);
+  if (!fotoBase64) {
+    const error = new Error("foto_obrigatoria");
+    error.code = "foto_obrigatoria";
+    throw error;
+  }
+
+  const valor = clean(input.valor);
+  const fotoNome = clean(input.fotoNome);
+  const fotoMime = clean(input.fotoMime);
+
+  await pool.query(
+    \`INSERT INTO public.tecnico_ordem_etapas
+      (ixc_os_id, etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+     ON CONFLICT (ixc_os_id, etapa) DO UPDATE SET
+       slug=EXCLUDED.slug,
+       titulo=EXCLUDED.titulo,
+       valor=EXCLUDED.valor,
+       foto_nome=EXCLUDED.foto_nome,
+       foto_mime=EXCLUDED.foto_mime,
+       foto_base64=EXCLUDED.foto_base64,
+       atualizado_em=NOW()\`,
+    [clean(ixcOsId), stageId, definition.slug, definition.title, valor, fotoNome, fotoMime, fotoBase64]
+  );
+
+  const result = await pool.query(
+    \`UPDATE public.tecnico_ordens
+        SET estado_interno = 'em_execucao',
+            execucao_status = 'em_execucao',
+            execucao_etapa = GREATEST(execucao_etapa, $2),
+            execucao_iniciada_em = COALESCE(execucao_iniciada_em, NOW()),
+            atualizado_em = NOW()
+      WHERE ixc_os_id = $1 AND tecnico_id = $3
+      RETURNING *\`,
+    [clean(ixcOsId), Math.min(stageId + 1, INSTALLATION_STAGES.length), clean(tecnicoId)]
+  );
+
+  return {
+    ordem: orderSummary(result.rows[0]),
+    etapa: {
+      ...definition,
+      concluida: true,
+      valor,
+      fotoNome,
+      fotoMime,
+      fotoBase64,
+    },
+  };
+}
+
+async function finishOrderExecution(ixcOsId, tecnicoId) {
+  const savedResult = await pool.query(
+    \`SELECT etapa FROM public.tecnico_ordem_etapas WHERE ixc_os_id = $1\`,
+    [clean(ixcOsId)]
+  );
+  const saved = new Set(savedResult.rows.map((row) => Number(row.etapa)));
+  const missing = INSTALLATION_STAGES
+    .filter((stage) => !saved.has(stage.id))
+    .map((stage) => stage.id);
+
+  if (missing.length) {
+    const error = new Error("etapas_incompletas");
+    error.code = "etapas_incompletas";
+    error.missing = missing;
+    throw error;
+  }
+
+  const result = await pool.query(
+    \`UPDATE public.tecnico_ordens
+        SET estado_interno = 'concluida',
+            execucao_status = 'concluida',
+            execucao_etapa = $2,
+            execucao_finalizada_em = NOW(),
+            atualizado_em = NOW()
+      WHERE ixc_os_id = $1 AND tecnico_id = $3
+      RETURNING *\`,
+    [clean(ixcOsId), INSTALLATION_STAGES.length, clean(tecnicoId)]
+  );
+  if (!result.rows[0]) {
+    const error = new Error("ordem_nao_atribuida");
+    error.code = "ordem_nao_atribuida";
+    throw error;
+  }
+  return orderSummary(result.rows[0]);
+}
+
 async function assignOrder(ixcOsId, technician, assignedBy) {
   const result = await pool.query(
     `UPDATE public.tecnico_ordens
@@ -239,4 +445,8 @@ module.exports = {
   listOpenOrders,
   listAssignedOrders,
   assignOrder,
+  getOrderExecution,
+  startOrderExecution,
+  saveOrderStage,
+  finishOrderExecution,
 };
