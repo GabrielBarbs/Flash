@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { LogIn, LogOut, ShieldCheck, UserPlus, Users, Wrench, X } from "lucide-react";
 import TechnicianPage from "./TechnicianPage";
+import { ManagerOrdersPage, TechnicianOrdersPage } from "./TechnicalOrdersPage";
 import {
   createTechnicalProfile,
   getTechnicalProfiles,
@@ -172,13 +173,15 @@ export default function TechnicalAccessPage({ onNavigate }) {
 
   const user = session.user;
   const isDeveloper = user.perfil === "desenvolvedor";
+  const isManager = isDeveloper || user.perfil === "gestor";
 
   if (isDeveloper && view === "perfis") {
     return (
       <div>
         <div className="technical-session-bar">
           <span><ShieldCheck size={15} /> {user.nome} • Desenvolvedor</span>
-          <button type="button" onClick={() => setView("ordens")}>Área técnica</button>
+          <button type="button" onClick={() => setView("ordens")}>O.S. abertas</button>
+          <button type="button" onClick={() => setView("consultas")}>Consultas SmartOLT</button>
           <button type="button" onClick={logout}><LogOut size={15} /> Sair</button>
         </div>
         <ProfileManager onClose={() => setView("ordens")} />
@@ -190,10 +193,18 @@ export default function TechnicalAccessPage({ onNavigate }) {
     <div className="technical-access-shell">
       <div className="technical-session-bar">
         <span><Wrench size={15} /> {user.nome} • {roleLabel(user.perfil)}</span>
+        {isManager && <button type="button" onClick={() => setView("ordens")}>O.S. abertas</button>}
+        <button type="button" onClick={() => setView("consultas")}>Consultas SmartOLT</button>
         {isDeveloper && <button type="button" onClick={() => setView("perfis")}>Gerenciar perfis</button>}
         <button type="button" onClick={logout}><LogOut size={15} /> Sair</button>
       </div>
-      <TechnicianPage onNavigate={onNavigate} />
+      {view === "consultas" ? (
+        <TechnicianPage onNavigate={onNavigate} />
+      ) : isManager ? (
+        <ManagerOrdersPage />
+      ) : (
+        <TechnicianOrdersPage />
+      )}
     </div>
   );
 }
