@@ -1,6 +1,10 @@
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const DUDE_TOKEN = import.meta.env.VITE_DUDE_TOKEN || "";
 
+function technicalToken() {
+  return typeof window === "undefined" ? "" : window.localStorage.getItem("flash_tecnico_token") || "";
+}
+
 async function request(path) {
   const url = API_URL ? `${API_URL}${path}` : path;
   const headers = {
@@ -9,6 +13,11 @@ async function request(path) {
 
   if (path.startsWith("/api/monitoring/dude/metrics") || path.startsWith("/api/monitoring/dude/events") || path.startsWith("/api/monitoring/dude/interfaces") || path.startsWith("/api/integrations/smartolt/")) {
     headers["X-Dude-Token"] = DUDE_TOKEN;
+  }
+
+  if (path.startsWith("/api/auth/") || path.startsWith("/api/tecnico/")) {
+    const token = technicalToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
   }
 
   const response = await fetch(url, { headers });
@@ -75,6 +84,7 @@ async function requestWithBody(path, method, body) {
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
+      ...(technicalToken() ? { Authorization: `Bearer ${technicalToken()}` } : {}),
     },
     body: JSON.stringify(body),
   });
@@ -82,6 +92,22 @@ async function requestWithBody(path, method, body) {
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || `Erro HTTP ${response.status}`);
   return data;
+}
+
+export function loginTechnical(pontoId) {
+  return requestWithBody("/api/auth/login", "POST", { pontoId });
+}
+
+export function getTechnicalProfiles() {
+  return request("/api/auth/perfis");
+}
+
+export function createTechnicalProfile(payload) {
+  return requestWithBody("/api/auth/perfis", "POST", payload);
+}
+
+export function updateTechnicalProfile(id, payload) {
+  return requestWithBody(`/api/auth/perfis/${encodeURIComponent(id)}`, "PATCH", payload);
 }
 
 export function getInstallationOrders(limit = 50) {
