@@ -68,6 +68,34 @@ export function getDudeEvents(limit = 200) {
   return request(`/api/monitoring/dude/events?limit=${encodeURIComponent(limit)}`);
 }
 
+async function requestWithBody(path, method, body) {
+  const url = API_URL ? `${API_URL}${path}` : path;
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || `Erro HTTP ${response.status}`);
+  return data;
+}
+
+export function getInstallationOrders(limit = 50) {
+  return request(`/api/tecnico/ordens?limit=${encodeURIComponent(limit)}`);
+}
+
+export function createInstallationOrder(payload) {
+  return requestWithBody("/api/tecnico/ordens", "POST", payload);
+}
+
+export function updateInstallationOrder(id, payload) {
+  return requestWithBody(`/api/tecnico/ordens/${encodeURIComponent(id)}`, "PATCH", payload);
+}
+
 export function getSmartOLTOnus(query = "") {
   const suffix = query ? `?q=${encodeURIComponent(query)}` : "";
   return request(`/api/integrations/smartolt/onus${suffix}`);

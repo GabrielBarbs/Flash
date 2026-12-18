@@ -12,6 +12,8 @@ const { handleSmartOLTMappingRoutes } = require("./routes/smartoltMapping.routes
 const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { handleFinanceRoutes } = require("./routes/finance.routes");
+const { handleInstallationRoutes } = require("./routes/installation.routes");
+const { ensureInstallationSchema } = require("./services/installation.service");
 const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 const { processRadacctIncremental } = require("./services/radacctMonitor.service");
 const { startSmartOLTEventStream } = require("./services/smartoltEventStream.service");
@@ -30,7 +32,7 @@ function applyCors(req, res) {
   if (allowedOrigins.includes(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type, Accept, X-Dude-Token");
   }
 }
@@ -101,6 +103,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleIXCRoutes(req, res)) return;
     if (await handleOfflineHistoryRoutes(req, res)) return;
     if (await handleFinanceRoutes(req, res)) return;
+    if (await handleInstallationRoutes(req, res)) return;
 
     res.writeHead(404);
     res.end(JSON.stringify({ error: "Not found" }));
@@ -111,8 +114,14 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, "0.0.0.0", () => {
+server.listen(port, "0.0.0.0", async () => {
   console.log(`Flash Dashboard rodando na porta ${port}`);
+  try {
+    await ensureInstallationSchema();
+    console.log("Schema de ordens de instalação verificado");
+  } catch (error) {
+    console.error("Schema de ordens de instalação:", error.message);
+  }
   startOfflineMonitor();
   startSmartOLTEventStream();
 
