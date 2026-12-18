@@ -183,7 +183,7 @@ async function handleTechnicalOrderRoutes(req, res) {
       const result = await saveOrderStage(stageMatch[1], user.pontoId, stageMatch[2], payload);
       send(res, 200, { ok: true, ...result });
     } catch (error) {
-      const status = ["ordem_nao_atribuida"].includes(error.code) ? 403 : ["etapa_invalida", "foto_obrigatoria", "payload_invalido"].includes(error.code) ? 400 : error.code === "payload_muito_grande" ? 413 : 500;
+      const status = ["ordem_nao_atribuida"].includes(error.code) ? 403 : ["etapa_invalida", "foto_obrigatoria", "wifi_dados_obrigatorios", "payload_invalido"].includes(error.code) ? 400 : error.code === "payload_muito_grande" ? 413 : 500;
       send(res, status, { error: error.code || "falha_ao_salvar_etapa" });
     }
     return true;
