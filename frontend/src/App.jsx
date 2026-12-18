@@ -2462,11 +2462,13 @@ export default function App() {
   return (
     <>
       {content}
-      <div className="offline-alert-stack" aria-live="assertive">
-        {offlineAlerts.map((alert) => (
-          <OfflineAlertToast key={alert.id} alert={alert} onDismiss={dismissOfflineAlert} onOpen={openOfflineAlert} />
-        ))}
-      </div>
+      {module !== "tecnico" && (
+        <div className="offline-alert-stack" aria-live="assertive">
+          {offlineAlerts.map((alert) => (
+            <OfflineAlertToast key={alert.id} alert={alert} onDismiss={dismissOfflineAlert} onOpen={openOfflineAlert} />
+          ))}
+        </div>
+      )}
     </>
   );
 }
