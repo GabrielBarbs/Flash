@@ -134,7 +134,7 @@ async function handleTechnicalOrderRoutes(req, res) {
   }
 
 
-  const executionMatch = url.pathname.match(/^\\/api\\/tecnico\\/ordens\\/([^/]+)\\/execucao$/);
+  const executionMatch = url.pathname.match(/^\/api\/tecnico\/ordens\/([^/]+)\/execucao$/);
   if (req.method === "GET" && executionMatch) {
     const user = technician(req, res);
     if (!user) return true;
@@ -158,7 +158,7 @@ async function handleTechnicalOrderRoutes(req, res) {
     return true;
   }
 
-  const startMatch = url.pathname.match(/^\\/api\\/tecnico\\/ordens\\/([^/]+)\\/iniciar$/);
+  const startMatch = url.pathname.match(/^\/api\/tecnico\/ordens\/([^/]+)\/iniciar$/);
   if (req.method === "POST" && startMatch) {
     const user = technician(req, res);
     if (!user) return true;
@@ -172,7 +172,7 @@ async function handleTechnicalOrderRoutes(req, res) {
     return true;
   }
 
-  const stageMatch = url.pathname.match(/^\\/api\\/tecnico\\/ordens\\/([^/]+)\\/etapas\\/(\\d+)$/);
+  const stageMatch = url.pathname.match(/^\/api\/tecnico\/ordens\/([^/]+)\/etapas\/(\d+)$/);
   if (req.method === "POST" && stageMatch) {
     const user = technician(req, res);
     if (!user) return true;
@@ -187,7 +187,7 @@ async function handleTechnicalOrderRoutes(req, res) {
     return true;
   }
 
-  const finishMatch = url.pathname.match(/^\\/api\\/tecnico\\/ordens\\/([^/]+)\\/finalizar$/);
+  const finishMatch = url.pathname.match(/^\/api\/tecnico\/ordens\/([^/]+)\/finalizar$/);
   if (req.method === "POST" && finishMatch) {
     const user = technician(req, res);
     if (!user) return true;
