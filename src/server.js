@@ -12,8 +12,10 @@ const { handleSmartOLTMappingRoutes } = require("./routes/smartoltMapping.routes
 const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { handleFinanceRoutes } = require("./routes/finance.routes");
+const { handleAuthRoutes } = require("./routes/auth.routes");
 const { handleInstallationRoutes } = require("./routes/installation.routes");
 const { ensureInstallationSchema } = require("./services/installation.service");
+const { ensureAuthSchema } = require("./services/auth.service");
 const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 const { processRadacctIncremental } = require("./services/radacctMonitor.service");
 const { startSmartOLTEventStream } = require("./services/smartoltEventStream.service");
@@ -94,6 +96,7 @@ const server = http.createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
 
     if (await handleHealthRoutes(req, res)) return;
+    if (await handleAuthRoutes(req, res)) return;
     if (await handleDudeRoutes(req, res)) return;
     if (await handleDudeMetricsRoutes(req, res)) return;
     if (await handleDudeInterfaceRoutes(req, res)) return;
@@ -119,6 +122,8 @@ server.listen(port, "0.0.0.0", async () => {
   try {
     await ensureInstallationSchema();
     console.log("Schema de ordens de instalação verificado");
+    await ensureAuthSchema();
+    console.log("Schema de usuários técnicos verificado");
   } catch (error) {
     console.error("Schema de ordens de instalação:", error.message);
   }
