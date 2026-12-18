@@ -83,12 +83,23 @@ async function handleDudeMetricsRoutes(req, res) {
   if (req.method === "GET") {
     try {
       const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get("limit") || 100)));
+      const latestOnly = url.searchParams.get("latest") === "1";
       const rows = await withDb(async (client) => {
         await ensureTable(client);
-        const result = await client.query(
-          "SELECT * FROM dude_monitor_metrics ORDER BY collected_at DESC LIMIT $1",
-          [limit]
-        );
+        const query = latestOnly
+          ? `
+            SELECT *
+            FROM (
+              SELECT DISTINCT ON (COALESCE(device_ip::text, device_name))
+                *
+              FROM dude_monitor_metrics
+              ORDER BY COALESCE(device_ip::text, device_name), collected_at DESC, id DESC
+            ) latest
+            ORDER BY collected_at DESC
+            LIMIT $1
+          `
+          : "SELECT * FROM dude_monitor_metrics ORDER BY collected_at DESC LIMIT $1";
+        const result = await client.query(query, [limit]);
         return result.rows;
       });
       send(res, 200, { metricas: rows });
