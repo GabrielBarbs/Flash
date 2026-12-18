@@ -8,6 +8,8 @@ const {
   startOrderExecution,
   saveOrderStage,
   finishOrderExecution,
+  createTestOrder,
+  deleteTestOrder,
 } = require("../services/workOrder.service");
 
 function send(res, status, body) {
@@ -197,6 +199,40 @@ async function handleTechnicalOrderRoutes(req, res) {
     } catch (error) {
       const status = error.code === "ordem_nao_atribuida" ? 403 : error.code === "etapas_incompletas" ? 400 : 500;
       send(res, status, { error: error.code || "falha_ao_finalizar_os", missing: error.missing || [] });
+    }
+    return true;
+  }
+
+
+  if (req.method === "POST" && url.pathname === "/api/tecnico/gestao/ordens-teste") {
+    const user = manager(req, res);
+    if (!user) return true;
+    if (user.perfil !== "desenvolvedor") {
+      send(res, 403, { error: "somente_desenvolvedor" });
+      return true;
+    }
+    try {
+      send(res, 201, { ok: true, ordem: await createTestOrder() });
+    } catch (error) {
+      console.error("Criação de O.S. de teste:", error.message);
+      send(res, 500, { error: "falha_ao_criar_os_teste" });
+    }
+    return true;
+  }
+
+  const deleteTestMatch = url.pathname.match(/^\/api\/tecnico\/gestao\/ordens-teste\/([^/]+)$/);
+  if (req.method === "DELETE" && deleteTestMatch) {
+    const user = manager(req, res);
+    if (!user) return true;
+    if (user.perfil !== "desenvolvedor") {
+      send(res, 403, { error: "somente_desenvolvedor" });
+      return true;
+    }
+    try {
+      const removed = await deleteTestOrder(deleteTestMatch[1]);
+      send(res, removed ? 200 : 404, { ok: removed });
+    } catch (error) {
+      send(res, 500, { error: "falha_ao_remover_os_teste" });
     }
     return true;
   }
