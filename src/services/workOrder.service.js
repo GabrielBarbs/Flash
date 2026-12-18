@@ -35,14 +35,14 @@ function isCommercialOrder(order) {
   const assunto = clean(order.assunto).toLowerCase();
   const processo = clean(order.processo).toLowerCase();
   const mensagem = clean(order.mensagem).toLowerCase();
-  const primeiraLinha = mensagem.split(/\\r?\\n/)[0];
+  const primeiraLinha = mensagem.split(/\r?\n/)[0];
 
   return (
     tipo.includes("comercial") ||
     assunto.includes("comercial") ||
     processo.includes("comercial") ||
-    /processo\\s*:\\s*comercial\\b/.test(mensagem) ||
-    /^(comercial)\\b/.test(primeiraLinha)
+    /processo\s*:\s*comercial\b/.test(mensagem) ||
+    /^(comercial)\b/.test(primeiraLinha)
   );
 }
 
