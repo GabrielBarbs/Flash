@@ -96,6 +96,52 @@ async function ensureWorkOrderSchema() {
   `);
 }
 
+async function enrichClientData(orders) {
+  const clientIds = [...new Set(orders.map((order) => clean(order.clienteId)).filter(Boolean))];
+  if (!clientIds.length) return orders;
+
+  try {
+    const response = await requestIXC("cliente", {
+      qtype: "cliente.id",
+      query: clientIds.join(","),
+      oper: "IN",
+      page: "1",
+      rp: String(clientIds.length),
+      sortname: "cliente.id",
+      sortorder: "asc"
+    });
+
+    const clients = new Map(
+      (response.registros || []).map((client) => [
+        clean(client.id),
+        {
+          nome: clean(client.razao || client.fantasia),
+          endereco: clean([
+            client.endereco,
+            client.numero,
+            client.complemento,
+            client.bairro,
+            client.cidade
+          ].filter(Boolean).join(", "))
+        }
+      ])
+    );
+
+    return orders.map((order) => {
+      const client = clients.get(clean(order.clienteId));
+      if (!client) return order;
+      return {
+        ...order,
+        clienteNome: order.clienteNome || client.nome,
+        endereco: order.endereco || client.endereco
+      };
+    });
+  } catch (error) {
+    console.warn("IXC nomes das O.S.:", error.message);
+    return orders;
+  }
+}
+
 async function syncOpenOrders() {
   const response = await requestIXC("su_oss_chamado", {
     page: "1",
@@ -107,7 +153,7 @@ async function syncOpenOrders() {
     ])
   });
 
-  const remote = (response.registros || []).map(remoteOrder);
+  const remote = await enrichClientData((response.registros || []).map(remoteOrder));
   for (const order of remote) {
     if (isCommercialOrder(order)) continue;
     await pool.query(
