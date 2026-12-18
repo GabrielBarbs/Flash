@@ -154,7 +154,6 @@ async function listOpenOrders() {
       WHERE status_ixc = 'A'
         AND COALESCE(mensagem, '') NOT ILIKE '%comercial%'
         AND COALESCE(tipo, '') NOT ILIKE '%comercial%'
-        AND COALESCE(processo, '') NOT ILIKE '%comercial%'
       ORDER BY
         CASE WHEN tecnico_id IS NULL OR tecnico_id = '' THEN 0 ELSE 1 END,
         atualizado_em DESC, id DESC`
