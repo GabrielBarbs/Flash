@@ -11,8 +11,8 @@ function clean(value) {
 function parseDbm(value) {
   const raw = clean(value);
   if (!raw) return null;
-  const labeled = raw.match(/(-?\\d+(?:[.,]\\d+)?)\\s*d\\s*b\\s*m/i);
-  const fallback = raw.match(/-?\\d+(?:[.,]\\d+)?/);
+  const labeled = raw.match(/(-?\d+(?:[.,]\d+)?)\s*d\s*b\s*m/i);
+  const fallback = raw.match(/-?\d+(?:[.,]\d+)?/);
   const parsed = Number(String((labeled || fallback || [])[1] || "").replace(",", "."));
   return Number.isFinite(parsed) && parsed >= -60 && parsed <= 20 ? parsed : null;
 }
@@ -22,7 +22,7 @@ function smartoltHeaders() {
 }
 
 async function smartoltRequest(path) {
-  const baseUrl = String(process.env.SMARTOLT_BASE_URL || "").replace(/\\/$/, "");
+  const baseUrl = String(process.env.SMARTOLT_BASE_URL || "").replace(/\/$/, "");
   const apiKey = String(process.env.SMARTOLT_API_KEY || "").trim();
   if (!baseUrl || !apiKey) {
     const error = new Error("smartolt_not_configured");
@@ -47,7 +47,7 @@ function uniqueKeys(row) {
 }
 
 async function fetchSmartoltCtoSignals(ctoName) {
-  const candidates = [...new Set([clean(ctoName), clean(ctoName).replace(/^cto[\\s_#:-]*/i, "")].filter(Boolean))];
+  const candidates = [...new Set([clean(ctoName), clean(ctoName).replace(/^cto[\s_#:-]*/i, "")].filter(Boolean))];
   let details = [];
   let usedCto = candidates[0] || "";
 
