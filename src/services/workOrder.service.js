@@ -8,6 +8,195 @@ function clean(value) {
   return value == null ? "" : String(value).trim();
 }
 
+function parseDbm(value) {
+  const raw = clean(value);
+  if (!raw) return null;
+  const labeled = raw.match(/(-?\\d+(?:[.,]\\d+)?)\\s*d\\s*b\\s*m/i);
+  const fallback = raw.match(/-?\\d+(?:[.,]\\d+)?/);
+  const parsed = Number(String((labeled || fallback || [])[1] || "").replace(",", "."));
+  return Number.isFinite(parsed) && parsed >= -60 && parsed <= 20 ? parsed : null;
+}
+
+function smartoltHeaders() {
+  return { "X-Token": String(process.env.SMARTOLT_API_KEY || "").trim(), Accept: "application/json" };
+}
+
+async function smartoltRequest(path) {
+  const baseUrl = String(process.env.SMARTOLT_BASE_URL || "").replace(/\\/$/, "");
+  const apiKey = String(process.env.SMARTOLT_API_KEY || "").trim();
+  if (!baseUrl || !apiKey) {
+    const error = new Error("smartolt_not_configured");
+    error.code = "smartolt_not_configured";
+    throw error;
+  }
+  const response = await fetch(baseUrl + path, { headers: smartoltHeaders() });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || body.status === false) {
+    const error = new Error(body.error || "smartolt_api_error");
+    error.code = "smartolt_api_error";
+    error.statusCode = response.status;
+    throw error;
+  }
+  return body;
+}
+
+function uniqueKeys(row) {
+  return [row.unique_external_id, row.sn, row.serial, row.id]
+    .map((value) => clean(value))
+    .filter(Boolean);
+}
+
+async function fetchSmartoltCtoSignals(ctoName) {
+  const candidates = [...new Set([clean(ctoName), clean(ctoName).replace(/^cto[\\s_#:-]*/i, "")].filter(Boolean))];
+  let details = [];
+  let usedCto = candidates[0] || "";
+
+  for (const candidate of candidates) {
+    const params = new URLSearchParams({
+      odb: candidate,
+      page: "1",
+      page_size: "100",
+      fields: "unique_external_id,sn,olt_id,board,port,onu,name,odb_name,signal_1310,signal_1490",
+    });
+    try {
+      const body = await smartoltRequest("/api/onu/get_all_onus_details?" + params.toString());
+      details = Array.isArray(body.onus) ? body.onus : Array.isArray(body.response) ? body.response : [];
+    } catch (error) {
+      const fallbackParams = new URLSearchParams({ odb: candidate, page: "1", page_size: "100" });
+      const body = await smartoltRequest("/api/onu/get_all_onus_details?" + fallbackParams.toString());
+      details = Array.isArray(body.onus) ? body.onus : Array.isArray(body.response) ? body.response : [];
+    }
+    if (details.length) {
+      usedCto = candidate;
+      break;
+    }
+  }
+
+  if (!details.length) {
+    return { ctoNome: usedCto, onus: [], mediaDbm: null, leituras: 0 };
+  }
+
+  const groups = new Map();
+  for (const onu of details) {
+    const key = [clean(onu.olt_id), clean(onu.board), clean(onu.port)].join(":");
+    if (key !== "::") groups.set(key, { oltId: onu.olt_id, board: onu.board, port: onu.port });
+  }
+
+  const signalResponses = await Promise.all([...groups.values()].map(async (group) => {
+    const params = new URLSearchParams({
+      olt_id: String(group.oltId),
+      board: String(group.board),
+      port: String(group.port),
+    });
+    try {
+      const body = await smartoltRequest("/api/onu/get_onus_signals?" + params.toString());
+      return Array.isArray(body.response) ? body.response : Array.isArray(body.onus) ? body.onus : [];
+    } catch (error) {
+      return [];
+    }
+  }));
+
+  const signals = new Map();
+  for (const rows of signalResponses) {
+    for (const row of rows) {
+      for (const key of uniqueKeys(row)) signals.set(key, row);
+    }
+  }
+
+  const readings = details.map((onu) => {
+    const signal = uniqueKeys(onu).map((key) => signals.get(key)).find(Boolean) || onu;
+    const raw = signal.signal_1310 || signal.signal || onu.signal_1310 || onu.signal || "";
+    const value = parseDbm(raw);
+    return {
+      externalId: clean(onu.unique_external_id),
+      serial: clean(onu.sn),
+      nome: clean(onu.name),
+      oltId: clean(onu.olt_id),
+      board: clean(onu.board),
+      port: clean(onu.port),
+      sinal: value,
+      sinalBruto: clean(raw),
+    };
+  }).filter((item) => item.sinal !== null);
+
+  const mediaDbm = readings.length
+    ? readings.reduce((sum, item) => sum + item.sinal, 0) / readings.length
+    : null;
+
+  return {
+    ctoNome: usedCto,
+    onus: readings,
+    mediaDbm,
+    leituras: readings.length,
+    onusEncontradas: details.length,
+  };
+}
+
+async function validateOrderSignal(ixcOsId) {
+  const result = await pool.query(
+    `SELECT etapa, slug, valor, dados, foto_base64
+       FROM public.tecnico_ordem_etapas
+      WHERE ixc_os_id = $1
+      ORDER BY etapa ASC`,
+    [clean(ixcOsId)]
+  );
+  const stages = new Map(result.rows.map((row) => [Number(row.etapa), row]));
+  const sinalClienteRaw = clean(stages.get(3)?.valor);
+  const sinalCtoRaw = clean(stages.get(6)?.valor);
+  const ctoRaw = clean(stages.get(5)?.valor);
+  const sinalClienteDbm = parseDbm(sinalClienteRaw);
+  const sinalCtoDbm = parseDbm(sinalCtoRaw);
+
+  const base = {
+    ctoInformada: ctoRaw,
+    sinalCliente: { valorDbm: sinalClienteDbm, bruto: sinalClienteRaw },
+    sinalCtoInformado: { valorDbm: sinalCtoDbm, bruto: sinalCtoRaw },
+    limitePerdaDb: 2,
+  };
+
+  if (!ctoRaw) {
+    return { ok: true, status: "indisponivel", motivo: "cto_nao_informada", ...base, smartolt: null, comparacoes: [] };
+  }
+
+  let smartolt;
+  try {
+    smartolt = await fetchSmartoltCtoSignals(ctoRaw);
+  } catch (error) {
+    return { ok: true, status: "indisponivel", motivo: error.code || "falha_smartolt", ...base, smartolt: { erro: error.code || error.message }, comparacoes: [] };
+  }
+
+  const comparacoes = [];
+  if (sinalClienteDbm !== null && sinalCtoDbm !== null) {
+    const diferenca = sinalClienteDbm - sinalCtoDbm;
+    comparacoes.push({
+      tipo: "cliente_vs_cto_informada",
+      referencia: "Sinal informado da CTO",
+      diferencaDb: diferenca,
+      alerta: diferenca < -2,
+      mensagem: diferenca < -2 ? "Sinal do cliente está mais de 2 dB abaixo do sinal da CTO." : "Dentro da diferença esperada.",
+    });
+  }
+  if (sinalClienteDbm !== null && smartolt.mediaDbm !== null) {
+    const diferenca = sinalClienteDbm - smartolt.mediaDbm;
+    comparacoes.push({
+      tipo: "cliente_vs_media_smartolt",
+      referencia: "Média das ONUs da CTO na SmartOLT",
+      diferencaDb: diferenca,
+      alerta: diferenca < -2,
+      mensagem: diferenca < -2 ? "Sinal do cliente está mais de 2 dB abaixo da média da CTO." : "Dentro da diferença esperada.",
+    });
+  }
+
+  return {
+    ok: true,
+    status: comparacoes.some((item) => item.alerta) ? "alerta" : comparacoes.length ? "normal" : "indisponivel",
+    motivo: comparacoes.length ? null : "sinais_insuficientes",
+    ...base,
+    smartolt,
+    comparacoes,
+  };
+}
+
 
 const INSTALLATION_STAGES = [
   { id: 1, slug: "patrimonio", title: "Patrimônio do equipamento", fieldLabel: "Patrimônio do equipamento", requiresText: true },
@@ -510,4 +699,5 @@ module.exports = {
   finishOrderExecution,
   createTestOrder,
   deleteTestOrder,
+  validateOrderSignal,
 };
