@@ -1993,7 +1993,7 @@ function DudeMonitoringPage({ onNavigate }) {
   }, [load]);
 
   useEffect(() => {
-    const deviceIp = selectedDevice && /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(selectedDevice) ? selectedDevice : "";
+    const deviceIp = selectedDevice && /^\d{1,3}(?:\.\d{1,3}){3}$/.test(selectedDevice) ? selectedDevice : "";
     if (!deviceIp) {
       setState((current) => ({ ...current, interfaces: [] }));
       return undefined;
@@ -2259,7 +2259,7 @@ function DudeMonitoringPage({ onNavigate }) {
               <div className="switch-face">
                 <div className="switch-face__title">{selectedItem.device_name}</div>
                 <div className="switch-ports">
-                  {interfaceLatest.filter((port) => /^ether\d+$/.test(port.interface_name)).sort((a,b) => a.interface_index-b.interface_index).map((port) => {
+                  {interfaceLatest.filter((port) => !/Bridge|vlan/i.test(port.interface_name)).sort((a,b) => a.interface_index-b.interface_index).map((port) => {
                     const active = Number(port.status) === 1;
                     const critical = getPortAlerts(port).length > 0;
                     const totalMbps = Number(port.rx_mbps || 0) + Number(port.tx_mbps || 0);
