@@ -2674,3 +2674,140 @@ tbody tr:hover { background: #151515; }
   .technical-admin-grid { grid-template-columns: 1fr; }
   .technical-admin-page { padding: 24px 14px; }
 }
+
+
+/* Fila de ordens da área técnica */
+.technical-orders-page {
+  min-height: calc(100vh - 48px);
+  padding: 30px clamp(16px, 5vw, 70px) 56px;
+  background: #080b0a;
+}
+.technical-orders-heading {
+  max-width: 1180px;
+  margin: 0 auto 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.technical-orders-heading h1 {
+  margin: 6px 0 7px;
+  font-size: clamp(22px, 3vw, 30px);
+}
+.technical-orders-heading p {
+  margin: 0;
+  color: #91a69a;
+}
+.technical-orders-list {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  gap: 12px;
+}
+.technical-order-card {
+  padding: 18px 20px;
+  border: 1px solid #2d4637;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #111b15, #0e1511);
+  box-shadow: 0 14px 36px rgba(0,0,0,.16);
+}
+.technical-order-card__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.technical-order-card h3 {
+  margin: 5px 0 0;
+  font-size: 17px;
+}
+.technical-order-meta {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin-top: 15px;
+  color: #aac0b1;
+  font-size: 12px;
+}
+.technical-order-meta strong {
+  color: #e6f4ea;
+}
+.technical-order-description {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #26382d;
+  color: #c4d5ca;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-size: 12px;
+}
+.technical-order-badge {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid #765522;
+  border-radius: 999px;
+  color: #f4d17e;
+  background: #251e0c;
+  font-size: 10px;
+  font-weight: 800;
+}
+.technical-order-badge.is-assigned,
+.technical-order-badge.is-fiber {
+  color: #8af0ae;
+  border-color: #27633c;
+  background: #10251a;
+}
+.technical-order-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+  padding: 10px 11px;
+  border: 1px solid #2c6040;
+  border-radius: 8px;
+  color: #9ee6b7;
+  background: rgba(39, 99, 60, .14);
+  font-size: 12px;
+}
+.technical-order-assign {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid #26382d;
+  color: #8fb09a;
+}
+.technical-order-assign select {
+  min-width: min(380px, 100%);
+  padding: 9px 11px;
+  border: 1px solid #385343;
+  border-radius: 8px;
+  outline: 0;
+  color: #e7f5eb;
+  background: #0b100d;
+}
+.technical-order-assign select:focus {
+  border-color: #51df96;
+  box-shadow: 0 0 0 3px rgba(81,223,150,.12);
+}
+.technical-order-assign span {
+  color: #91a69a;
+  font-size: 11px;
+}
+.technical-orders-empty {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px;
+  text-align: center;
+  color: #91a69a;
+}
+@media (max-width: 700px) {
+  .technical-orders-page { padding: 22px 14px 40px; }
+  .technical-orders-heading { align-items: stretch; flex-direction: column; }
+  .technical-order-card { padding: 16px 14px; }
+  .technical-order-card__heading { flex-direction: column; }
+  .technical-order-meta { grid-template-columns: 1fr; }
+  .technical-order-assign { align-items: stretch; flex-wrap: wrap; }
+  .technical-order-assign select { width: 100%; }
+}
