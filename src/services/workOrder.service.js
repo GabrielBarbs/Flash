@@ -264,17 +264,17 @@ async function listAssignedOrders(tecnicoId) {
 
 async function getOrderExecution(ixcOsId) {
   const orderResult = await pool.query(
-    \`SELECT * FROM public.tecnico_ordens WHERE ixc_os_id = $1\`,
+    `SELECT * FROM public.tecnico_ordens WHERE ixc_os_id = $1`,
     [clean(ixcOsId)]
   );
   const row = orderResult.rows[0];
   if (!row) return null;
 
   const stagesResult = await pool.query(
-    \`SELECT etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64, atualizado_em
+    `SELECT etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64, atualizado_em
        FROM public.tecnico_ordem_etapas
       WHERE ixc_os_id = $1
-      ORDER BY etapa ASC\`,
+      ORDER BY etapa ASC`,
     [clean(ixcOsId)]
   );
   const saved = new Map(stagesResult.rows.map((stage) => [Number(stage.etapa), stage]));
@@ -299,7 +299,7 @@ async function getOrderExecution(ixcOsId) {
 
 async function startOrderExecution(ixcOsId, tecnicoId) {
   const result = await pool.query(
-    \`UPDATE public.tecnico_ordens
+    `UPDATE public.tecnico_ordens
         SET estado_interno = 'em_execucao',
             execucao_status = 'em_execucao',
             execucao_iniciada_em = COALESCE(execucao_iniciada_em, NOW()),
@@ -307,7 +307,7 @@ async function startOrderExecution(ixcOsId, tecnicoId) {
       WHERE ixc_os_id = $1
         AND tecnico_id = $2
         AND status_ixc = 'A'
-      RETURNING *\`,
+      RETURNING *`,
     [clean(ixcOsId), clean(tecnicoId)]
   );
   if (!result.rows[0]) {
@@ -328,8 +328,8 @@ async function saveOrderStage(ixcOsId, tecnicoId, etapa, input = {}) {
   }
 
   const orderResult = await pool.query(
-    \`SELECT * FROM public.tecnico_ordens
-      WHERE ixc_os_id = $1 AND tecnico_id = $2\`,
+    `SELECT * FROM public.tecnico_ordens
+      WHERE ixc_os_id = $1 AND tecnico_id = $2`,
     [clean(ixcOsId), clean(tecnicoId)]
   );
   if (!orderResult.rows[0]) {
@@ -350,7 +350,7 @@ async function saveOrderStage(ixcOsId, tecnicoId, etapa, input = {}) {
   const fotoMime = clean(input.fotoMime);
 
   await pool.query(
-    \`INSERT INTO public.tecnico_ordem_etapas
+    `INSERT INTO public.tecnico_ordem_etapas
       (ixc_os_id, etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
      ON CONFLICT (ixc_os_id, etapa) DO UPDATE SET
@@ -360,19 +360,19 @@ async function saveOrderStage(ixcOsId, tecnicoId, etapa, input = {}) {
        foto_nome=EXCLUDED.foto_nome,
        foto_mime=EXCLUDED.foto_mime,
        foto_base64=EXCLUDED.foto_base64,
-       atualizado_em=NOW()\`,
+       atualizado_em=NOW()`,
     [clean(ixcOsId), stageId, definition.slug, definition.title, valor, fotoNome, fotoMime, fotoBase64]
   );
 
   const result = await pool.query(
-    \`UPDATE public.tecnico_ordens
+    `UPDATE public.tecnico_ordens
         SET estado_interno = 'em_execucao',
             execucao_status = 'em_execucao',
             execucao_etapa = GREATEST(execucao_etapa, $2),
             execucao_iniciada_em = COALESCE(execucao_iniciada_em, NOW()),
             atualizado_em = NOW()
       WHERE ixc_os_id = $1 AND tecnico_id = $3
-      RETURNING *\`,
+      RETURNING *`,
     [clean(ixcOsId), Math.min(stageId + 1, INSTALLATION_STAGES.length), clean(tecnicoId)]
   );
 
@@ -391,7 +391,7 @@ async function saveOrderStage(ixcOsId, tecnicoId, etapa, input = {}) {
 
 async function finishOrderExecution(ixcOsId, tecnicoId) {
   const savedResult = await pool.query(
-    \`SELECT etapa FROM public.tecnico_ordem_etapas WHERE ixc_os_id = $1\`,
+    `SELECT etapa FROM public.tecnico_ordem_etapas WHERE ixc_os_id = $1`,
     [clean(ixcOsId)]
   );
   const saved = new Set(savedResult.rows.map((row) => Number(row.etapa)));
@@ -407,14 +407,14 @@ async function finishOrderExecution(ixcOsId, tecnicoId) {
   }
 
   const result = await pool.query(
-    \`UPDATE public.tecnico_ordens
+    `UPDATE public.tecnico_ordens
         SET estado_interno = 'concluida',
             execucao_status = 'concluida',
             execucao_etapa = $2,
             execucao_finalizada_em = NOW(),
             atualizado_em = NOW()
       WHERE ixc_os_id = $1 AND tecnico_id = $3
-      RETURNING *\`,
+      RETURNING *`,
     [clean(ixcOsId), INSTALLATION_STAGES.length, clean(tecnicoId)]
   );
   if (!result.rows[0]) {
