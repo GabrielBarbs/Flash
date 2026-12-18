@@ -506,7 +506,7 @@ function ManagerExecutionPanel({ order, onBack }) {
               <div className="manager-wifi-data">
                 <div><span><Wifi size={14} /> Nome da rede</span><strong>{stage.dados?.wifiNome || "Não informado"}</strong></div>
                 <div><span>Senha do Wi-Fi</span><strong>{stage.dados?.wifiSenha ? (showWifiPassword ? stage.dados.wifiSenha : "••••••••") : "Não informada"}</strong></div>
-                {stage.dados?.wifiSenha && <button type="button" onClick={() => setShowWifiPassword((old) => !old)}><EyeOff size={14} />{showWifiPassword ? "Ocultar senha" : "Mostrar senha"}</button>}
+                {stage.dados?.wifiSenha && <button type="button" onClick={() => setShowWifiPassword((old) => !old)}>{showWifiPassword ? <EyeOff size={14} /> : <Eye size={14} />}{showWifiPassword ? "Ocultar senha" : "Mostrar senha"}</button>}
               </div>
             )}
             {stage.atualizadoEm && <small className="manager-stage-updated">Atualizado em {new Date(stage.atualizadoEm).toLocaleString("pt-BR")}</small>}
@@ -586,11 +586,13 @@ export function ManagerOrdersPage() {
                 <span><strong>Agenda:</strong> {order.dataAgenda || "Sem agenda"}</span>
               </div>
               {order.mensagem && <p className="technical-order-description">{order.mensagem}</p>}
-              <div className="technical-order-manager-actions">
-                <button type="button" className="technical-action technical-action--outline" onClick={() => setExecutionOrder(order)}>
-                  <Eye size={16} /> Ver painel da O.S.
-                </button>
-              </div>
+              {(isFiberInstallation(order) || order.execucaoStatus !== "nao_iniciada") && (
+                <div className="technical-order-manager-actions">
+                  <button type="button" className="technical-action technical-action--outline" onClick={() => setExecutionOrder(order)}>
+                    <Eye size={16} /> Ver painel da O.S.
+                  </button>
+                </div>
+              )}
               <div className="technical-order-assign">
                 <UserCheck size={16} />
                 <select value={order.tecnicoId || ""} disabled={state.saving === order.ixcOsId} onChange={(event) => assign(order, event.target.value)}>
