@@ -355,6 +355,11 @@ async function saveOrderStage(ixcOsId, tecnicoId, etapa, input = {}) {
   const fotoNome = clean(input.fotoNome);
   const fotoMime = clean(input.fotoMime);
   const dados = input.dados && typeof input.dados === "object" ? input.dados : {};
+  if (stageId === 11 && (!clean(dados.wifiNome) || !clean(dados.wifiSenha))) {
+    const error = new Error("wifi_dados_obrigatorios");
+    error.code = "wifi_dados_obrigatorios";
+    throw error;
+  }
 
   await pool.query(
     `INSERT INTO public.tecnico_ordem_etapas
