@@ -126,6 +126,22 @@ export function getMyTechnicalOrders() {
   return request("/api/tecnico/minhas-ordens");
 }
 
+export function getTechnicalExecution(ixcOsId) {
+  return request(`/api/tecnico/ordens/${encodeURIComponent(ixcOsId)}/execucao`);
+}
+
+export function startTechnicalOrder(ixcOsId) {
+  return requestWithBody(`/api/tecnico/ordens/${encodeURIComponent(ixcOsId)}/iniciar`, "POST", {});
+}
+
+export function saveTechnicalStage(ixcOsId, etapa, payload) {
+  return requestWithBody(`/api/tecnico/ordens/${encodeURIComponent(ixcOsId)}/etapas/${encodeURIComponent(etapa)}`, "POST", payload);
+}
+
+export function finishTechnicalOrder(ixcOsId) {
+  return requestWithBody(`/api/tecnico/ordens/${encodeURIComponent(ixcOsId)}/finalizar`, "POST", {});
+}
+
 export function getInstallationOrders(limit = 50) {
   return request(`/api/tecnico/ordens?limit=${encodeURIComponent(limit)}`);
 }
