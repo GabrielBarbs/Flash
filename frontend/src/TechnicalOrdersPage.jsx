@@ -6,8 +6,12 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Eye,
+  EyeOff,
   ImagePlus,
+  MapPin,
   RefreshCw,
+  Wifi,
   Save,
   Search,
   UserCheck,
@@ -381,6 +385,10 @@ export function TechnicianOrdersPage() {
     return <InstallationWorkflow order={activeOrder} onBack={() => { setActiveOrder(null); load(); }} onFinished={() => { setActiveOrder(null); load(); }} />;
   }
 
+  if (executionOrder) {
+    return <ManagerExecutionPanel order={executionOrder} onBack={() => setExecutionOrder(null)} />;
+  }
+
   return (
     <section className="technical-orders-page">
       <div className="technical-orders-heading">
@@ -394,10 +402,130 @@ export function TechnicianOrdersPage() {
   );
 }
 
+
+function ManagerExecutionPanel({ order, onBack }) {
+  const [state, setState] = useState({ loading: true, error: "", execution: null });
+  const [showWifiPassword, setShowWifiPassword] = useState(false);
+
+  async function load() {
+    setState((old) => ({ ...old, loading: true, error: "" }));
+    try {
+      const execution = await getTechnicalExecution(order.ixcOsId);
+      setState({ loading: false, error: "", execution });
+    } catch (error) {
+      setState((old) => ({ ...old, loading: false, error: error.message }));
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, [order.ixcOsId]);
+
+  if (state.loading) {
+    return (
+      <section className="manager-execution-page">
+        <div className="center-state"><span>Carregando dados da execução...</span></div>
+      </section>
+    );
+  }
+
+  if (!state.execution) {
+    return (
+      <section className="manager-execution-page">
+        <button type="button" className="installation-back" onClick={onBack}><ChevronLeft size={18} /> Voltar para O.S.</button>
+        {state.error && <div className="error-banner"><AlertCircle size={17} />{state.error}</div>}
+      </section>
+    );
+  }
+
+  const executionOrder = state.execution.ordem || order;
+  const stages = state.execution.etapas || [];
+  const completed = stages.filter((stage) => stage.concluida).length;
+  const isFinished = executionOrder.execucaoStatus === "concluida";
+  const statusLabel = isFinished ? "Concluída" : executionOrder.execucaoStatus === "em_execucao" ? "Em execução" : "Não iniciada";
+
+  return (
+    <section className="manager-execution-page">
+      <div className="manager-execution-topbar">
+        <button type="button" className="installation-back" onClick={onBack}><ChevronLeft size={18} /> Voltar para O.S. abertas</button>
+        <button type="button" className="icon-button" onClick={load} aria-label="Atualizar painel"><RefreshCw size={17} /></button>
+      </div>
+
+      <header className="manager-execution-header">
+        <div>
+          <span className="panel-kicker">Painel do gestor • instalação de fibra</span>
+          <h1>{clientLabel(executionOrder)}</h1>
+          <p><span>O.S. #{executionOrder.ixcOsId}</span><span>{executionOrder.tecnicoNome ? "Técnico: " + executionOrder.tecnicoNome : "Sem técnico atribuído"}</span></p>
+        </div>
+        <span className={"manager-execution-status " + (isFinished ? "is-complete" : executionOrder.execucaoStatus === "em_execucao" ? "is-running" : "is-pending")}>{statusLabel}</span>
+      </header>
+
+      {state.error && <div className="error-banner"><AlertCircle size={17} />{state.error}</div>}
+
+      <div className="manager-execution-summary">
+        <div className="manager-summary-card">
+          <span>Progresso</span>
+          <strong>{completed}/{stages.length || 11} etapas</strong>
+          <div className="manager-progress"><span style={{ width: ((completed / (stages.length || 11)) * 100) + "%" }} /></div>
+        </div>
+        <div className="manager-summary-card">
+          <span><MapPin size={14} /> Endereço</span>
+          <strong>{executionOrder.endereco || "Não informado"}</strong>
+        </div>
+        <div className="manager-summary-card">
+          <span>Agenda</span>
+          <strong>{executionOrder.dataAgenda || "Sem agenda"}</strong>
+        </div>
+        <div className="manager-summary-card">
+          <span>Última atualização</span>
+          <strong>{executionOrder.atualizadoEm ? new Date(executionOrder.atualizadoEm).toLocaleString("pt-BR") : "Ainda não iniciada"}</strong>
+        </div>
+      </div>
+
+      <div className="manager-execution-title">
+        <div>
+          <span className="panel-kicker">Registros da instalação</span>
+          <h2>Fotos e informações coletadas</h2>
+        </div>
+        <span className="counter">{completed} de {stages.length || 11} concluídas</span>
+      </div>
+
+      <div className="manager-stage-grid">
+        {stages.map((stage) => (
+          <article className={"manager-stage-card " + (stage.concluida ? "is-complete" : "is-pending")} key={stage.id}>
+            <div className="manager-stage-card__heading">
+              <div><span>Etapa {stage.id}</span><h3>{stage.title}</h3></div>
+              <span className="manager-stage-card__status">{stage.concluida ? "Preenchida" : "Pendente"}</span>
+            </div>
+            <div className="manager-stage-photo">
+              {stage.fotoBase64 ? <img src={stage.fotoBase64} alt={"Foto da etapa " + stage.id + " - " + stage.title} /> : <div className="manager-stage-photo__empty"><Camera size={24} /><span>Sem foto registrada</span></div>}
+            </div>
+            {stage.valor && (
+              <div className="manager-stage-value">
+                <span>Informação registrada</span>
+                <strong>{stage.valor}</strong>
+              </div>
+            )}
+            {stage.id === 11 && (
+              <div className="manager-wifi-data">
+                <div><span><Wifi size={14} /> Nome da rede</span><strong>{stage.dados?.wifiNome || "Não informado"}</strong></div>
+                <div><span>Senha do Wi-Fi</span><strong>{stage.dados?.wifiSenha ? (showWifiPassword ? stage.dados.wifiSenha : "••••••••") : "Não informada"}</strong></div>
+                {stage.dados?.wifiSenha && <button type="button" onClick={() => setShowWifiPassword((old) => !old)}><EyeOff size={14} />{showWifiPassword ? "Ocultar senha" : "Mostrar senha"}</button>}
+              </div>
+            )}
+            {stage.atualizadoEm && <small className="manager-stage-updated">Atualizado em {new Date(stage.atualizadoEm).toLocaleString("pt-BR")}</small>}
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function ManagerOrdersPage() {
   const [state, setState] = useState({ loading: true, saving: "", error: "", ordens: [], tecnicos: [] });
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("todas");
+  const [executionOrder, setExecutionOrder] = useState(null);
 
   async function load() {
     setState((current) => ({ ...current, loading: true, error: "" }));
@@ -458,6 +586,11 @@ export function ManagerOrdersPage() {
                 <span><strong>Agenda:</strong> {order.dataAgenda || "Sem agenda"}</span>
               </div>
               {order.mensagem && <p className="technical-order-description">{order.mensagem}</p>}
+              <div className="technical-order-manager-actions">
+                <button type="button" className="technical-action technical-action--outline" onClick={() => setExecutionOrder(order)}>
+                  <Eye size={16} /> Ver painel da O.S.
+                </button>
+              </div>
               <div className="technical-order-assign">
                 <UserCheck size={16} />
                 <select value={order.tecnicoId || ""} disabled={state.saving === order.ixcOsId} onChange={(event) => assign(order, event.target.value)}>
