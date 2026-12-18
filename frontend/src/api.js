@@ -59,8 +59,9 @@ export function getOfflineHistory() {
   return request("/api/clientes/offline/historico");
 }
 
-export function getDudeMetrics(limit = 100) {
-  return request(`/api/monitoring/dude/metrics?limit=${encodeURIComponent(limit)}`);
+export function getDudeMetrics(limit = 100, latest = false) {
+  const suffix = latest ? "&latest=1" : "";
+  return request(`/api/monitoring/dude/metrics?limit=${encodeURIComponent(limit)}${suffix}`);
 }
 
 export function getDudeEvents(limit = 200) {
