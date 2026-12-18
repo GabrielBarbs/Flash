@@ -3399,3 +3399,97 @@ tbody tr:hover { background: #151515; }
   pointer-events: auto;
   cursor: pointer;
 }
+
+
+/* Campos finais da instalação: credenciais Wi-Fi */
+.installation-wifi-fields {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid #284b38;
+  border-radius: 12px;
+  background: #0e1a14;
+}
+
+.installation-wifi-fields label {
+  display: grid;
+  gap: 7px;
+  color: #a8c0ae;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.installation-wifi-fields input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid #315743;
+  border-radius: 9px;
+  outline: none;
+  color: #eefbf1;
+  background: #09110d;
+}
+
+.installation-wifi-fields input:focus {
+  border-color: #4bd98d;
+  box-shadow: 0 0 0 3px rgba(75, 217, 141, .14);
+}
+
+.installation-password-field {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  min-height: 46px;
+  padding: 0 6px 0 0;
+  border: 1px solid #315743;
+  border-radius: 9px;
+  background: #09110d;
+}
+
+.installation-password-field:focus-within {
+  border-color: #4bd98d;
+  box-shadow: 0 0 0 3px rgba(75, 217, 141, .14);
+}
+
+.installation-password-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.installation-password-field input:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.installation-password-field button {
+  align-self: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #315743;
+  border-radius: 7px;
+  color: #b9e9c8;
+  background: #12271b;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.installation-password-field button:hover {
+  color: #fff;
+  background: #1a3d28;
+}
+
+@media (max-width: 520px) {
+  .installation-wifi-fields {
+    padding: 12px;
+  }
+
+  .installation-password-field button {
+    padding-inline: 8px;
+  }
+}
