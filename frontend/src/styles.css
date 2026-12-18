@@ -3493,3 +3493,334 @@ tbody tr:hover { background: #151515; }
     padding-inline: 8px;
   }
 }
+
+
+/* Painel de execução para o gestor */
+.manager-execution-page {
+  width: min(1280px, 100%);
+  margin: 0 auto;
+  padding: 18px 0 40px;
+}
+
+.manager-execution-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.manager-execution-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid #284b38;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0e1d15, #0d120f);
+}
+
+.manager-execution-header h1 {
+  margin: 4px 0 8px;
+  color: #f3fff6;
+  font-size: clamp(20px, 3vw, 30px);
+}
+
+.manager-execution-header p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  color: #9ab3a2;
+  font-size: 12px;
+}
+
+.manager-execution-status,
+.manager-stage-card__status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  white-space: nowrap;
+  padding: 7px 10px;
+  border: 1px solid #365b43;
+  border-radius: 999px;
+  color: #b7d6c0;
+  background: #122219;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.manager-execution-status.is-complete,
+.manager-stage-card__status {
+  color: #71e3a1;
+  border-color: #2e8153;
+  background: #123521;
+}
+
+.manager-execution-status.is-running {
+  color: #f7cd7a;
+  border-color: #80642c;
+  background: #33270e;
+}
+
+.manager-execution-status.is-pending,
+.manager-stage-card.is-pending .manager-stage-card__status {
+  color: #a5aaa7;
+  border-color: #454b47;
+  background: #181d1a;
+}
+
+.manager-execution-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 22px;
+}
+
+.manager-summary-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #252f29;
+  border-radius: 10px;
+  background: #101512;
+}
+
+.manager-summary-card > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #7e9987;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.manager-summary-card > strong {
+  display: block;
+  margin-top: 7px;
+  overflow-wrap: anywhere;
+  color: #e9f7ed;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.manager-progress {
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #1b2b20;
+}
+
+.manager-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #42dc8a;
+}
+
+.manager-execution-title {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.manager-execution-title h2 {
+  margin: 3px 0 0;
+  color: #effaf2;
+  font-size: 18px;
+}
+
+.manager-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.manager-stage-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #252f29;
+  border-radius: 12px;
+  background: #101512;
+}
+
+.manager-stage-card.is-complete {
+  border-color: #275a3b;
+}
+
+.manager-stage-card__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 14px 10px;
+}
+
+.manager-stage-card__heading > div {
+  min-width: 0;
+}
+
+.manager-stage-card__heading > div > span {
+  color: #6f8d79;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.manager-stage-card__heading h3 {
+  margin: 4px 0 0;
+  color: #eef9f1;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.manager-stage-card__status {
+  padding: 5px 8px;
+  font-size: 9px;
+}
+
+.manager-stage-photo {
+  aspect-ratio: 16 / 10;
+  margin: 0 12px;
+  overflow: hidden;
+  border: 1px solid #27382c;
+  border-radius: 9px;
+  background: #0a100c;
+}
+
+.manager-stage-photo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.manager-stage-photo__empty {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  color: #738579;
+  font-size: 11px;
+}
+
+.manager-stage-value,
+.manager-wifi-data {
+  margin: 10px 12px 0;
+  padding: 10px;
+  border: 1px solid #26382b;
+  border-radius: 8px;
+  background: #0d1a11;
+}
+
+.manager-stage-value span,
+.manager-wifi-data span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #7c9984;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.manager-stage-value strong,
+.manager-wifi-data strong {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  color: #eaf9ee;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.manager-wifi-data {
+  display: grid;
+  gap: 9px;
+}
+
+.manager-wifi-data button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  border: 1px solid #315743;
+  border-radius: 7px;
+  color: #b9e9c8;
+  background: #12271b;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.manager-stage-updated {
+  display: block;
+  padding: 10px 14px 13px;
+  color: #66806f;
+  font-size: 10px;
+}
+
+.technical-order-manager-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid #26332a;
+}
+
+.technical-action--outline {
+  color: #a7edbd;
+  background: #112219;
+  border-color: #2f7047;
+}
+
+@media (max-width: 900px) {
+  .manager-stage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .manager-execution-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .manager-execution-page {
+    padding: 10px 0 28px;
+  }
+
+  .manager-execution-header {
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .manager-execution-summary,
+  .manager-stage-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .manager-execution-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .manager-execution-header p {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .technical-order-manager-actions {
+    justify-content: stretch;
+  }
+
+  .technical-order-manager-actions .technical-action {
+    width: 100%;
+    justify-content: center;
+  }
+}
