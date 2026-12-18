@@ -1971,7 +1971,7 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
 function isTestRecord(value) { return /^teste\b/i.test(String(value || "").trim()); }
 
 function DudeMonitoringPage({ onNavigate }) {
-  const [state, setState] = useState({ loading: true, error: "", metricas: [], incidentes: [], interfaces: [], oltHealth: null });
+  const [state, setState] = useState({ loading: true, error: "", metricas: [], latestMetricas: [], incidentes: [], interfaces: [], oltHealth: null });
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [selectedPort, setSelectedPort] = useState(null);
   const [detailPeriod, setDetailPeriod] = useState("24h");
@@ -1979,8 +1979,8 @@ function DudeMonitoringPage({ onNavigate }) {
 
   const load = useCallback(async () => {
     try {
-      const [metrics, events] = await Promise.all([getDudeMetrics(200), getDudeEvents(200)]);
-      setState({ loading: false, error: "", metricas: metrics.metricas || [], incidentes: events.incidentes || [], interfaces: [] });
+      const [metrics, latestMetrics, events] = await Promise.all([getDudeMetrics(200), getDudeMetrics(1000, true).catch(() => ({ metricas: [] })), getDudeEvents(200)]);
+      setState({ loading: false, error: "", metricas: metrics.metricas || [], latestMetricas: latestMetrics.metricas || [], incidentes: events.incidentes || [], interfaces: [] });
     } catch (error) {
       setState((current) => ({ ...current, loading: false, error: error.message }));
     }
@@ -2013,13 +2013,13 @@ function DudeMonitoringPage({ onNavigate }) {
 
   const latest = useMemo(() => {
     const map = new Map();
-    for (const item of state.metricas) {
+    for (const item of (state.latestMetricas.length ? state.latestMetricas : state.metricas)) {
       if (isTestRecord(item.device_name)) continue;
       const key = item.device_ip || item.device_name;
       if (!map.has(key)) map.set(key, item);
     }
     return [...map.values()];
-  }, [state.metricas]);
+  }, [state.latestMetricas, state.metricas]);
 
   const interfaceLatest = useMemo(() => {
     const map = new Map();
