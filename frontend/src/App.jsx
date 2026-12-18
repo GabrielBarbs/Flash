@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, getSmartOLTHealth, searchCustomers, getFinancialDiscountReport } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
+import TechnicianPage from "./TechnicianPage";
 
 function parseMoney(value) {
   if (typeof value === "number") {
@@ -383,6 +384,7 @@ function StatusBadge({ active, children }) {
 function Sidebar({ activeModule = "clientes", onModuleChange }) {
   const items = [
     { key: "clientes", label: "Clientes", icon: Users },
+    { key: "tecnico", label: "Área do técnico", icon: Wrench },
     { key: "rede", label: "Clientes offline", icon: Network },
     { key: "historico", label: "Histórico de quedas", icon: Activity },
     { key: "monitoramento", label: "Monitoramento", icon: Gauge },
@@ -2436,7 +2438,9 @@ export default function App() {
 
   let content = null;
 
-  if (module === "rede") {
+  if (module === "tecnico") {
+    content = <TechnicianPage onNavigate={setModule} />;
+  } else if (module === "rede") {
     content = <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
   } else if (module === "monitoramento") {
     content = <DudeMonitoringPage onNavigate={setModule} />;

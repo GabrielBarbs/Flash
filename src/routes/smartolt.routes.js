@@ -21,7 +21,7 @@ function authorized(req) {
 
 async function handleSmartOLTRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
-  if (url.pathname !== "/api/integrations/smartolt/test" && url.pathname !== "/api/integrations/smartolt/statuses/test" && url.pathname !== "/api/integrations/smartolt/health") return false;
+  if (url.pathname !== "/api/integrations/smartolt/test" && url.pathname !== "/api/integrations/smartolt/statuses/test" && url.pathname !== "/api/integrations/smartolt/health" && url.pathname !== "/api/integrations/smartolt/onus") return false;
 
   if (!authorized(req)) {
     send(res, process.env.DUDE_WEBHOOK_TOKEN ? 401 : 503, { error: "unauthorized" });
@@ -37,6 +37,61 @@ async function handleSmartOLTRoutes(req, res) {
   }
 
   try {
+    if (url.pathname === "/api/integrations/smartolt/onus") {
+      const query = String(url.searchParams.get("q") || "").trim().toLowerCase();
+      const response = await fetch(`${baseUrl}/api/onu/get_onus_statuses`, {
+        headers: { "X-Token": apiKey, Accept: "application/json" }
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.status === false) {
+        send(res, 502, { error: "smartolt_api_error", statusCode: response.status, detail: body.error || null });
+        return true;
+      }
+
+      const source = Array.isArray(body.response) ? body.response : Array.isArray(body.onus) ? body.onus : [];
+      const normalize = (onu) => ({
+        id: onu.id || null,
+        uniqueExternalId: onu.unique_external_id || null,
+        serial: onu.sn || onu.serial_number || null,
+        name: onu.name || onu.description || null,
+        status: onu.status || "Unknown",
+        oltId: onu.olt_id || null,
+        oltName: onu.olt_name || null,
+        board: onu.board || null,
+        port: onu.port || onu.pon_port || null,
+        onu: onu.onu || onu.onu_number || null,
+        model: onu.model || onu.onu_type || onu.modelo || null,
+        signalRx: onu.signal_rx ?? onu.rx_power ?? onu.rx ?? null,
+        signalTx: onu.signal_tx ?? onu.tx_power ?? onu.tx ?? null
+      });
+
+      const onus = source.map(normalize);
+      const filtered = query
+        ? onus.filter((onu) => [
+          onu.uniqueExternalId,
+          onu.serial,
+          onu.name,
+          onu.oltId,
+          onu.oltName,
+          onu.board,
+          onu.port,
+          onu.onu,
+          onu.model
+        ].some((value) => String(value || "").toLowerCase().includes(query)))
+        : onus;
+
+      send(res, 200, {
+        ok: true,
+        provider: "smartolt",
+        total: filtered.length,
+        onus: filtered.slice(0, 200),
+        truncated: filtered.length > 200,
+        query,
+        collectedAt: new Date().toISOString()
+      });
+      return true;
+    }
+
     if (url.pathname === "/api/integrations/smartolt/health") {
       if (healthCache.body && Date.now() - healthCache.at < 120000) {
         send(res, 200, healthCache.body);

@@ -68,6 +68,11 @@ export function getDudeEvents(limit = 200) {
   return request(`/api/monitoring/dude/events?limit=${encodeURIComponent(limit)}`);
 }
 
+export function getSmartOLTOnus(query = "") {
+  const suffix = query ? `?q=${encodeURIComponent(query)}` : "";
+  return request(`/api/integrations/smartolt/onus${suffix}`);
+}
+
 export function getSmartOLTHealth() {
   return request("/api/integrations/smartolt/health");
 }
