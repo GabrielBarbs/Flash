@@ -10,6 +10,7 @@ const {
   finishOrderExecution,
   createTestOrder,
   deleteTestOrder,
+  validateOrderSignal,
 } = require("../services/workOrder.service");
 
 function send(res, status, body) {
@@ -156,6 +157,19 @@ async function handleTechnicalOrderRoutes(req, res) {
     } catch (error) {
       console.error("Execução da O.S.:", error.message);
       send(res, 500, { error: "falha_ao_consultar_execucao" });
+    }
+    return true;
+  }
+
+  const signalValidationMatch = url.pathname.match(/^\/api\/tecnico\/ordens\/([^/]+)\/validacao-sinal$/);
+  if (req.method === "GET" && signalValidationMatch) {
+    const user = manager(req, res);
+    if (!user) return true;
+    try {
+      send(res, 200, await validateOrderSignal(signalValidationMatch[1]));
+    } catch (error) {
+      console.error("Validação de sinal da O.S.:", error.message);
+      send(res, 500, { error: error.code || "falha_ao_validar_sinal" });
     }
     return true;
   }
