@@ -130,6 +130,10 @@ export function getTechnicalExecution(ixcOsId) {
   return request(`/api/tecnico/ordens/${encodeURIComponent(ixcOsId)}/execucao`);
 }
 
+export function getOrderSignalValidation(ixcOsId) {
+  return request(`/api/tecnico/ordens/${encodeURIComponent(ixcOsId)}/validacao-sinal`);
+}
+
 export function startTechnicalOrder(ixcOsId) {
   return requestWithBody(`/api/tecnico/ordens/${encodeURIComponent(ixcOsId)}/iniciar`, "POST", {});
 }
