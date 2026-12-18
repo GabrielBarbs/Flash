@@ -110,6 +110,22 @@ export function updateTechnicalProfile(id, payload) {
   return requestWithBody(`/api/auth/perfis/${encodeURIComponent(id)}`, "PATCH", payload);
 }
 
+export function getOpenTechnicalOrders() {
+  return request("/api/tecnico/gestao/ordens-abertas");
+}
+
+export function getTechnicalProfilesForAssignment() {
+  return request("/api/tecnico/gestao/tecnicos");
+}
+
+export function assignTechnicalOrder(ixcOsId, tecnicoId) {
+  return requestWithBody(`/api/tecnico/gestao/ordens/${encodeURIComponent(ixcOsId)}/atribuir`, "POST", { tecnicoId });
+}
+
+export function getMyTechnicalOrders() {
+  return request("/api/tecnico/minhas-ordens");
+}
+
 export function getInstallationOrders(limit = 50) {
   return request(`/api/tecnico/ordens?limit=${encodeURIComponent(limit)}`);
 }
