@@ -2850,3 +2850,127 @@ tbody tr:hover { background: #151515; }
   font-size: 20px;
   line-height: 1;
 }
+
+
+/* Perfil da área técnica */
+.technical-session-bar {
+  position: relative;
+  justify-content: flex-start;
+  min-height: 66px;
+  padding: 9px clamp(14px, 4vw, 42px);
+  background: rgba(12, 21, 17, .96);
+}
+.technical-profile-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  max-width: 100%;
+  padding: 7px 10px 7px 7px !important;
+  border: 1px solid rgba(129, 161, 145, .28) !important;
+  border-radius: 12px !important;
+  color: #e7f5eb !important;
+  background: #111c16 !important;
+  text-align: left;
+}
+.technical-profile-trigger:hover {
+  border-color: #55dfa5 !important;
+  background: #16291e !important;
+}
+.technical-profile-trigger > svg {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: #8fab99;
+  transition: transform .18s ease;
+}
+.technical-profile-trigger > svg.is-open {
+  transform: rotate(180deg);
+}
+.technical-profile-avatar {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  margin-right: 0 !important;
+  border: 1px solid rgba(85, 223, 165, .42);
+  border-radius: 50%;
+  color: #07130c;
+  background: #55dfa5;
+  font-size: 12px;
+  font-weight: 900;
+}
+.technical-profile-copy {
+  min-width: 0;
+  display: grid !important;
+  gap: 2px;
+  margin-right: 0 !important;
+}
+.technical-profile-copy strong,
+.technical-profile-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.technical-profile-copy strong {
+  color: #effff4;
+  font-size: 13px;
+}
+.technical-profile-copy small {
+  color: #8fa698;
+  font-size: 10px;
+}
+.technical-profile-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 7px);
+  left: clamp(14px, 4vw, 42px);
+  width: min(260px, calc(100vw - 28px));
+  display: grid;
+  gap: 4px;
+  padding: 7px;
+  border: 1px solid #2d4637;
+  border-radius: 12px;
+  background: #111b15;
+  box-shadow: 0 20px 45px rgba(0,0,0,.45);
+}
+.technical-profile-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 10px 11px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  color: #b9cdbf !important;
+  background: transparent !important;
+  text-align: left;
+  cursor: pointer;
+}
+.technical-profile-menu button:hover,
+.technical-profile-menu button.is-active {
+  color: #07130c !important;
+  background: #55dfa5 !important;
+}
+.technical-profile-menu button.is-danger {
+  color: #ffadb2 !important;
+}
+.technical-profile-menu button.is-danger:hover {
+  color: #fff !important;
+  background: #772d38 !important;
+}
+@media (max-width: 700px) {
+  .technical-session-bar {
+    min-height: 72px;
+    padding: 10px 14px;
+  }
+  .technical-profile-trigger {
+    width: 100%;
+    min-width: 0;
+  }
+  .technical-profile-menu {
+    right: 14px;
+    left: 14px;
+    width: auto;
+  }
+}
