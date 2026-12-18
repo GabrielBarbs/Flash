@@ -425,6 +425,51 @@ async function finishOrderExecution(ixcOsId, tecnicoId) {
   return orderSummary(result.rows[0]);
 }
 
+
+async function createTestOrder() {
+  const testId = "TEST-FIBRA-" + Date.now();
+  const result = await pool.query(
+    `INSERT INTO public.tecnico_ordens
+      (ixc_os_id, cliente_id, cliente_nome, endereco, tipo, assunto_id, prioridade, protocolo, mensagem, data_abertura, data_agenda, status_ixc)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+     RETURNING *`,
+    [
+      testId,
+      "999999",
+      "CLIENTE TESTE - INSTALAÇÃO FIBRA",
+      "ENDEREÇO DE TESTE - NÃO É CLIENTE REAL",
+      "TESTE",
+      "TESTE",
+      "normal",
+      "TESTE",
+      "TESTE: INSTALAÇÃO DE FIBRA PARA VALIDAR O FORMULÁRIO MOBILE.",
+      new Date().toISOString(),
+      "",
+      "A"
+    ]
+  );
+  return orderSummary(result.rows[0]);
+}
+
+async function deleteTestOrder(ixcOsId) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM public.tecnico_ordem_etapas WHERE ixc_os_id = $1", [clean(ixcOsId)]);
+    const result = await client.query(
+      "DELETE FROM public.tecnico_ordens WHERE ixc_os_id = $1 AND ixc_os_id LIKE 'TEST-%' RETURNING id",
+      [clean(ixcOsId)]
+    );
+    await client.query("COMMIT");
+    return Boolean(result.rows[0]);
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function assignOrder(ixcOsId, technician, assignedBy) {
   const result = await pool.query(
     `UPDATE public.tecnico_ordens
@@ -449,4 +494,6 @@ module.exports = {
   startOrderExecution,
   saveOrderStage,
   finishOrderExecution,
+  createTestOrder,
+  deleteTestOrder,
 };
