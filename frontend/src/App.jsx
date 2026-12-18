@@ -2348,8 +2348,24 @@ const MAX_VISIBLE_OFFLINE_ALERTS = 5;
 
 export default function App() {
   const [customerId, setCustomerId] = useState(null);
-  const [module, setModule] = useState("clientes");
+  const [module, setModuleState] = useState(() => {
+    if (typeof window === "undefined") return "clientes";
+    try {
+      return window.localStorage.getItem("flash_active_module") || "clientes";
+    } catch {
+      return "clientes";
+    }
+  });
   const [offlineAlerts, setOfflineAlerts] = useState([]);
+
+  const setModule = useCallback((nextModule) => {
+    setModuleState(nextModule);
+    try {
+      window.localStorage.setItem("flash_active_module", nextModule);
+    } catch {
+      // A navegação continua funcionando mesmo se o armazenamento estiver indisponível.
+    }
+  }, []);
 
   const dismissOfflineAlert = useCallback((id) => {
     setOfflineAlerts((current) => current.filter((alert) => alert.id !== id));
