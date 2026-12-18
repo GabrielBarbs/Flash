@@ -629,29 +629,132 @@ async function finishOrderExecution(ixcOsId, tecnicoId) {
 }
 
 
+
+function testPhoto(stage) {
+  const title = "TESTE • Etapa " + stage + " • Registro demonstrativo";
+  const svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\"><rect width=\"1280\" height=\"800\" fill=\"#10271a\"/><rect x=\"42\" y=\"42\" width=\"1196\" height=\"716\" rx=\"28\" fill=\"none\" stroke=\"#3ed481\" stroke-width=\"4\"/><text x=\"640\" y=\"365\" text-anchor=\"middle\" font-family=\"Arial\" font-size=\"42\" fill=\"#eafff0\">" + title + "</text><text x=\"640\" y=\"430\" text-anchor=\"middle\" font-family=\"Arial\" font-size=\"24\" fill=\"#9cd9ad\">O.S. de teste • não é uma foto real</text></svg>";
+  return "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
+}
+
+async function getSmartoltTestSeed() {
+  let first = null;
+  try {
+    const body = await smartoltRequest("/api/onu/get_all_onus_details?page=1&page_size=100");
+    const onus = Array.isArray(body.onus) ? body.onus : Array.isArray(body.response) ? body.response : [];
+    first = onus.find((item) => clean(item.odb_name || item.odb)) || onus[0] || null;
+  } catch (error) {
+    first = null;
+  }
+
+  const ctoName = clean(first?.odb_name || first?.odb);
+  let smartolt = { ctoNome: ctoName, mediaDbm: null, leituras: 0, onus: [] };
+  if (ctoName) {
+    try {
+      smartolt = await fetchSmartoltCtoSignals(ctoName);
+    } catch (error) {
+      smartolt = { ctoNome: ctoName, mediaDbm: null, leituras: 0, onus: [], erro: error.code || error.message };
+    }
+  }
+
+  const media = Number.isFinite(Number(smartolt.mediaDbm)) ? Number(smartolt.mediaDbm) : null;
+  const realSignal = parseDbm(first?.signal_1310 || first?.signal);
+  const ctoSignal = media ?? realSignal ?? -18.2;
+  const clientSignal = Number((ctoSignal - 3.2).toFixed(2));
+
+  return {
+    ctoName: ctoName || "CTO-TESTE-SMARTOLT",
+    ctoSignal,
+    clientSignal,
+    media,
+    leituras: Number(smartolt.leituras || 0),
+    realSource: Boolean(ctoName),
+  };
+}
+
 async function createTestOrder() {
-  const testId = "TEST-FIBRA-" + Date.now();
-  const result = await pool.query(
-    `INSERT INTO public.tecnico_ordens
-      (ixc_os_id, cliente_id, cliente_nome, endereco, tipo, assunto_id, prioridade, protocolo, mensagem, data_abertura, data_agenda, status_ixc)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-     RETURNING *`,
-    [
-      testId,
-      "999999",
-      "CLIENTE TESTE - INSTALAÇÃO FIBRA",
-      "ENDEREÇO DE TESTE - NÃO É CLIENTE REAL",
-      "TESTE",
-      "TESTE",
-      "normal",
-      "TESTE",
-      "TESTE: INSTALAÇÃO DE FIBRA PARA VALIDAR O FORMULÁRIO MOBILE.",
-      new Date().toISOString(),
-      "",
-      "A"
-    ]
-  );
-  return orderSummary(result.rows[0]);
+  const testId = "TEST-FIBRA-REAL-" + Date.now();
+  const seed = await getSmartoltTestSeed();
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `INSERT INTO public.tecnico_ordens
+        (ixc_os_id, cliente_id, cliente_nome, endereco, tipo, assunto_id, prioridade, protocolo, mensagem, data_abertura, data_agenda, status_ixc, tecnico_id, tecnico_nome, estado_interno, execucao_status, execucao_etapa, execucao_iniciada_em, execucao_finalizada_em)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'concluida','concluida',11,NOW(),NOW())
+       RETURNING *`,
+      [
+        testId,
+        "999999",
+        "CLIENTE TESTE • DADOS REAIS SMARTOLT",
+        "ENDEREÇO DE TESTE • NÃO É CLIENTE REAL",
+        "INSTALAÇÃO FIBRA • TESTE",
+        "INSTALAÇÃO FIBRA",
+        "normal",
+        "TESTE-" + testId,
+        "TESTE CONTROLADO: CTO e média consultadas na SmartOLT. A perda do cliente foi simulada em -3,20 dB para validar os alertas do painel.",
+        new Date().toISOString(),
+        "",
+        "A",
+        "TESTE",
+        "Técnico de Teste"
+      ]
+    );
+
+    const values = new Map([
+      [1, "PATRIMONIO-TESTE-001"],
+      [2, ""],
+      [3, seed.clientSignal.toFixed(2) + " dBm"],
+      [4, ""],
+      [5, seed.ctoName],
+      [6, seed.ctoSignal.toFixed(2) + " dBm"],
+      [7, "Download 950 Mbps • Upload 480 Mbps • teste demonstrativo"],
+      [8, ""],
+      [9, ""],
+      [10, "LACRE-TESTE-001 • localização demonstrativa"],
+      [11, ""],
+    ]);
+
+    for (const definition of INSTALLATION_STAGES) {
+      const dados = definition.id === 11
+        ? { wifiNome: "FLASH-TESTE-SMARTOLT", wifiSenha: "Teste@12345" }
+        : {};
+      const foto = testPhoto(definition.id);
+      await client.query(
+        `INSERT INTO public.tecnico_ordem_etapas
+          (ixc_os_id, etapa, slug, titulo, valor, foto_nome, foto_mime, foto_base64, dados)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [
+          testId,
+          definition.id,
+          definition.slug,
+          definition.title,
+          values.get(definition.id) || "",
+          "teste-etapa-" + definition.id + ".svg",
+          "image/svg+xml",
+          foto,
+          JSON.stringify(dados),
+        ]
+      );
+    }
+
+    await client.query("COMMIT");
+    return {
+      ...orderSummary(result.rows[0]),
+      testeSmartolt: {
+        cto: seed.ctoName,
+        mediaDbm: seed.media,
+        leituras: seed.leituras,
+        fonteRealEncontrada: seed.realSource,
+        perdaSimuladaDb: 3.2,
+      },
+    };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function deleteTestOrder(ixcOsId) {
