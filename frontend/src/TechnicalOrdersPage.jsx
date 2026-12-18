@@ -34,6 +34,7 @@ const FALLBACK_STAGES = [
   { id: 8, slug: "tecnico_epi", title: "Técnico com EPI", fieldLabel: "", requiresText: false },
   { id: 9, slug: "auxiliar_epi", title: "Auxiliar com EPI", fieldLabel: "", requiresText: false },
   { id: 10, slug: "lacre_localizacao", title: "Lacre de localização", fieldLabel: "Lacre / localização", requiresText: true },
+  { id: 11, slug: "wifi_roteador", title: "Wi-Fi e foto traseira do roteador", fieldLabel: "", requiresText: false, fields: ["wifiNome", "wifiSenha"] },
 ];
 
 function isFiberInstallation(order) {
@@ -146,7 +147,7 @@ function WorkOrderCard({ order, onStart, starting }) {
         <div className="technical-order-execution">
           <div>
             <strong>{inProgress ? "Instalação em andamento" : "Instalação pronta para iniciar"}</strong>
-            <small>{inProgress ? "Etapa " + (order.execucaoEtapa || 1) + " de 10" : "Fotos e informações serão preenchidas pelo celular."}</small>
+            <small>{inProgress ? "Etapa " + (order.execucaoEtapa || 1) + " de 11" : "Fotos e informações serão preenchidas pelo celular."}</small>
           </div>
           <button type="button" className="technical-action" onClick={() => onStart(order)} disabled={starting}>
             {starting ? "Abrindo..." : inProgress ? "Continuar O.S." : "Iniciar O.S."}
@@ -162,6 +163,8 @@ function InstallationWorkflow({ order, onBack, onFinished }) {
   const [current, setCurrent] = useState(0);
   const [photo, setPhoto] = useState({ dataUrl: "", name: "", mime: "" });
   const [value, setValue] = useState("");
+  const [wifiFields, setWifiFields] = useState({ wifiNome: "", wifiSenha: "" });
+  const [showWifiPassword, setShowWifiPassword] = useState(false);
 
   async function load() {
     setState((old) => ({ ...old, loading: true, error: "" }));
@@ -185,6 +188,11 @@ function InstallationWorkflow({ order, onBack, onFinished }) {
   useEffect(() => {
     setPhoto({ dataUrl: stage?.fotoBase64 || "", name: stage?.fotoNome || "", mime: stage?.fotoMime || "" });
     setValue(stage?.valor || "");
+    setWifiFields({
+      wifiNome: stage?.dados?.wifiNome || "",
+      wifiSenha: stage?.dados?.wifiSenha || "",
+    });
+    setShowWifiPassword(false);
   }, [current, state.etapas]);
 
   async function handlePhoto(event) {
@@ -205,6 +213,10 @@ function InstallationWorkflow({ order, onBack, onFinished }) {
       setState((old) => ({ ...old, error: "Adicione a foto desta etapa para continuar." }));
       return false;
     }
+    if (stage.id === 11 && (!wifiFields.wifiNome.trim() || !wifiFields.wifiSenha.trim())) {
+      setState((old) => ({ ...old, error: "Informe o nome e a senha do Wi-Fi antes de continuar." }));
+      return false;
+    }
     setState((old) => ({ ...old, saving: true, error: "" }));
     try {
       const data = await saveTechnicalStage(order.ixcOsId, stage.id, {
@@ -212,11 +224,12 @@ function InstallationWorkflow({ order, onBack, onFinished }) {
         fotoNome: photo.name || "etapa-" + stage.id + ".jpg",
         fotoMime: photo.mime || "image/jpeg",
         valor: value,
+        dados: stage.id === 11 ? wifiFields : {},
       });
       setState((old) => ({
         ...old,
         saving: false,
-        etapas: old.etapas.map((item) => item.id === stage.id ? { ...item, ...data.etapa, fotoBase64: photo.dataUrl, valor: value, concluida: true } : item),
+        etapas: old.etapas.map((item) => item.id === stage.id ? { ...item, ...data.etapa, fotoBase64: photo.dataUrl, valor: value, dados: stage.id === 11 ? wifiFields : (data.etapa?.dados || {}), concluida: true } : item),
         ordem: data.ordem || old.ordem,
         error: "",
       }));
@@ -283,6 +296,34 @@ function InstallationWorkflow({ order, onBack, onFinished }) {
                 </label>
               </div>
             </div>
+            {stage.id === 11 && (
+              <div className="installation-wifi-fields">
+                <label>
+                  <span>Nome da rede Wi-Fi</span>
+                  <input
+                    value={wifiFields.wifiNome}
+                    onChange={(event) => setWifiFields((old) => ({ ...old, wifiNome: event.target.value }))}
+                    placeholder="Ex.: FLASH_CLIENTE"
+                    autoComplete="off"
+                  />
+                </label>
+                <label>
+                  <span>Senha do Wi-Fi</span>
+                  <div className="installation-password-field">
+                    <input
+                      type={showWifiPassword ? "text" : "password"}
+                      value={wifiFields.wifiSenha}
+                      onChange={(event) => setWifiFields((old) => ({ ...old, wifiSenha: event.target.value }))}
+                      placeholder="Digite a senha configurada"
+                      autoComplete="off"
+                    />
+                    <button type="button" onClick={() => setShowWifiPassword((old) => !old)}>
+                      {showWifiPassword ? "Ocultar" : "Mostrar"}
+                    </button>
+                  </div>
+                </label>
+              </div>
+            )}
             {stage.requiresText && (
               <label className="installation-value-field">
                 <span>{stage.fieldLabel}</span>
