@@ -2353,3 +2353,203 @@ tbody tr:hover { background: #151515; }
     padding-right: 15px;
   }
 }
+
+
+/* Histórico e rascunho de ordem — Fase 2 */
+.technician-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 16px 24px 0;
+  padding: 12px 13px;
+  color: #8af0ae;
+  border: 1px solid #27633c;
+  border-radius: 9px;
+  background: #10251a;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.technician-order-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 20px 24px 24px;
+}
+.technician-order-form label {
+  display: grid;
+  gap: 7px;
+}
+.technician-order-form label > span {
+  color: #9db2a4;
+  font-size: 12px;
+}
+.technician-order-form input,
+.technician-order-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #385343;
+  border-radius: 9px;
+  padding: 11px 12px;
+  outline: 0;
+  color: #effff4;
+  background: #0b100d;
+  font: inherit;
+}
+.technician-order-form textarea {
+  resize: vertical;
+}
+.technician-order-form input:focus,
+.technician-order-form textarea:focus {
+  border-color: #51df96;
+  box-shadow: 0 0 0 3px rgba(81, 223, 150, .12);
+}
+.technician-order-form__wide {
+  grid-column: 1 / -1;
+}
+.technician-order-context {
+  grid-column: 1 / -1;
+  padding: 12px 13px;
+  border: 1px solid #355443;
+  border-radius: 9px;
+  color: #a9c4b1;
+  background: #142119;
+  font-size: 12px;
+}
+.technician-order-context strong {
+  color: #e7f5eb;
+}
+.technician-order-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+}
+.technician-orders {
+  display: grid;
+  gap: 10px;
+  padding: 20px 24px 24px;
+}
+.technician-order-card {
+  padding: 15px;
+  border: 1px solid #2d4235;
+  border-radius: 11px;
+  background: #151e18;
+}
+.technician-order-card__heading,
+.technician-order-card__details,
+.technician-order-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.technician-order-card__heading > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.technician-order-card__heading span {
+  color: #718679;
+  font-size: 11px;
+}
+.technician-order-card__heading strong {
+  overflow: hidden;
+  color: #e7f5eb;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.technician-order-card__details {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  color: #9db2a4;
+  font-size: 11px;
+}
+.technician-order-card__actions {
+  justify-content: flex-end;
+  margin-top: 13px;
+}
+.technician-order-card__actions .technician-action {
+  margin-top: 0;
+  padding: 7px 10px;
+  font-size: 11px;
+}
+.technician-order-status {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border: 1px solid #5e5125;
+  border-radius: 999px;
+  color: #f4d47e;
+  background: #241f0d;
+  font-size: 10px;
+  font-weight: 800;
+}
+.technician-order-status--em_validacao,
+.technician-order-status--aguardando_gestor {
+  color: #8bd5ff;
+  border-color: #285a76;
+  background: #10202b;
+}
+.technician-order-status--aprovada {
+  color: #8af0ae;
+  border-color: #27633c;
+  background: #10251a;
+}
+.technician-order-status--bloqueada {
+  color: #ffabb0;
+  border-color: #713842;
+  background: #281317;
+}
+.technician-order-summary {
+  display: grid;
+  gap: 5px;
+  margin-top: 13px;
+  padding: 12px;
+  border-top: 1px solid #2b3e31;
+  color: #a9bcb0;
+  font-size: 12px;
+}
+.technician-order-summary strong {
+  color: #e7f5eb;
+}
+.technician-order-summary small {
+  margin-top: 5px;
+  color: #d9bd70;
+}
+@media (max-width: 700px) {
+  .technician-success {
+    margin-left: 15px;
+    margin-right: 15px;
+  }
+  .technician-order-form {
+    grid-template-columns: 1fr;
+    padding: 16px 15px 20px;
+  }
+  .technician-order-form__wide,
+  .technician-order-context,
+  .technician-order-actions {
+    grid-column: auto;
+  }
+  .technician-order-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+  .technician-order-actions .technician-action {
+    width: 100%;
+  }
+  .technician-orders {
+    padding: 15px;
+  }
+  .technician-order-card__heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .technician-order-card__details,
+  .technician-order-card__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .technician-order-card__actions .technician-action {
+    width: 100%;
+  }
+}
