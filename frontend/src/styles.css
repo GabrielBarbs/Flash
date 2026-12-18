@@ -2974,3 +2974,20 @@ tbody tr:hover { background: #151515; }
     width: auto;
   }
 }
+
+
+/* Corrige o conflito do layout mobile com os spans do cabeçalho */
+.technical-session-bar .technical-profile-trigger span {
+  width: auto;
+}
+.technical-session-bar .technical-profile-trigger .technical-profile-avatar {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+}
+.technical-session-bar .technical-profile-trigger .technical-profile-copy {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+}
