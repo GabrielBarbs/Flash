@@ -4,11 +4,49 @@ const {
   listOpenOrders,
   listAssignedOrders,
   assignOrder,
+  getOrderExecution,
+  startOrderExecution,
+  saveOrderStage,
+  finishOrderExecution,
 } = require("../services/workOrder.service");
 
 function send(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
+}
+
+
+function readJsonBody(req, maxSize = 8 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxSize) {
+        reject(new Error("payload_muito_grande"));
+        req.destroy();
+        return;
+      }
+      body += chunk;
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(body || "{}"));
+      } catch {
+        reject(new Error("payload_invalido"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function technician(req, res) {
+  const user = authUser(req);
+  if (!user) {
+    send(res, 401, { error: "autenticacao_necessaria" });
+    return null;
+  }
+  return user;
 }
 
 function manager(req, res) {
@@ -91,6 +129,74 @@ async function handleTechnicalOrderRoutes(req, res) {
       send(res, 200, { ok: true, ordens: await listAssignedOrders(user.pontoId) });
     } catch (error) {
       send(res, 500, { error: "falha_ao_consultar_ordens" });
+    }
+    return true;
+  }
+
+
+  const executionMatch = url.pathname.match(/^\\/api\\/tecnico\\/ordens\\/([^/]+)\\/execucao$/);
+  if (req.method === "GET" && executionMatch) {
+    const user = technician(req, res);
+    if (!user) return true;
+    try {
+      const execution = await getOrderExecution(executionMatch[1]);
+      if (!execution) {
+        send(res, 404, { error: "os_nao_encontrada" });
+        return true;
+      }
+      const allowed = ["desenvolvedor", "gestor"].includes(user.perfil)
+        || execution.ordem.tecnicoId === user.pontoId;
+      if (!allowed) {
+        send(res, 403, { error: "os_nao_atribuida_ao_usuario" });
+        return true;
+      }
+      send(res, 200, { ok: true, ...execution });
+    } catch (error) {
+      console.error("Execução da O.S.:", error.message);
+      send(res, 500, { error: "falha_ao_consultar_execucao" });
+    }
+    return true;
+  }
+
+  const startMatch = url.pathname.match(/^\\/api\\/tecnico\\/ordens\\/([^/]+)\\/iniciar$/);
+  if (req.method === "POST" && startMatch) {
+    const user = technician(req, res);
+    if (!user) return true;
+    try {
+      const ordem = await startOrderExecution(startMatch[1], user.pontoId);
+      send(res, 200, { ok: true, ordem });
+    } catch (error) {
+      const status = error.code === "ordem_nao_atribuida" ? 403 : 500;
+      send(res, status, { error: error.code || "falha_ao_iniciar_os" });
+    }
+    return true;
+  }
+
+  const stageMatch = url.pathname.match(/^\\/api\\/tecnico\\/ordens\\/([^/]+)\\/etapas\\/(\\d+)$/);
+  if (req.method === "POST" && stageMatch) {
+    const user = technician(req, res);
+    if (!user) return true;
+    try {
+      const payload = await readJsonBody(req);
+      const result = await saveOrderStage(stageMatch[1], user.pontoId, stageMatch[2], payload);
+      send(res, 200, { ok: true, ...result });
+    } catch (error) {
+      const status = ["ordem_nao_atribuida"].includes(error.code) ? 403 : ["etapa_invalida", "foto_obrigatoria", "payload_invalido"].includes(error.code) ? 400 : error.code === "payload_muito_grande" ? 413 : 500;
+      send(res, status, { error: error.code || "falha_ao_salvar_etapa" });
+    }
+    return true;
+  }
+
+  const finishMatch = url.pathname.match(/^\\/api\\/tecnico\\/ordens\\/([^/]+)\\/finalizar$/);
+  if (req.method === "POST" && finishMatch) {
+    const user = technician(req, res);
+    if (!user) return true;
+    try {
+      const ordem = await finishOrderExecution(finishMatch[1], user.pontoId);
+      send(res, 200, { ok: true, ordem });
+    } catch (error) {
+      const status = error.code === "ordem_nao_atribuida" ? 403 : error.code === "etapas_incompletas" ? 400 : 500;
+      send(res, status, { error: error.code || "falha_ao_finalizar_os", missing: error.missing || [] });
     }
     return true;
   }
