@@ -363,7 +363,7 @@ function HomeScreen({ auth, onLogout }) {
       } else {
         throw new Error("O IXC não retornou o arquivo do boleto.");
       }
-      setPaymentState({ loading: "", kind: "boleto", message: "Boleto aberto em uma nova aba.", pixCode: "", qrCode: "" });
+      setPaymentState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
     } catch (error) {
       popup?.close();
       showPaymentError(error.message || "Não foi possível gerar o boleto.");
