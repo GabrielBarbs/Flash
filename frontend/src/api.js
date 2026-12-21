@@ -191,3 +191,8 @@ export function getDudeLinks(deviceIp = "", limit = 500) {
   if (deviceIp) params.set("deviceIp", deviceIp);
   return request(`/api/monitoring/dude/links?${params.toString()}`);
 }
+
+
+export function getCustomerByCpf(cpf) {
+  return request(`/api/clientes/consulta-cpf?cpf=${encodeURIComponent(cpf)}`);
+}
