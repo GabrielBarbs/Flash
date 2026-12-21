@@ -1630,3 +1630,15 @@ body::-webkit-scrollbar {
 .flash-client__invoice-accordion.is-open .flash-client__invoice-panel > .flash-client__bill-warning {
   margin-top: 4px;
 }
+
+
+/* Collapse invoice panels without leaving padding between summaries. */
+.flash-client__invoice-panel > .flash-client__bill-warning {
+  padding: 0;
+  border-width: 0;
+}
+
+.flash-client__invoice-accordion.is-open .flash-client__invoice-panel > .flash-client__bill-warning {
+  padding: 10px 15px 9px;
+  border-width: 2px;
+}
