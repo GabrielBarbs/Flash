@@ -347,7 +347,7 @@ function HomeScreen({ auth, onLogout }) {
         if (popup) popup.location.href = response.pdfUrl;
         else window.open(response.pdfUrl, "_blank", "noopener,noreferrer");
       } else if (response.pdfBase64) {
-        const rawBase64 = response.pdfBase64.replace(/^data:application\\/pdf;base64,/i, "");
+        const rawBase64 = response.pdfBase64.replace(/^data:application\/pdf;base64,/i, "");
         const binary = window.atob(rawBase64);
         const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
         const pdfUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
