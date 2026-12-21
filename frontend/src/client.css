@@ -1371,3 +1371,17 @@ body::-webkit-scrollbar {
   flex: 0 0 auto;
   color: #a0aaa2;
 }
+
+
+/* Atendimento typography lock */
+.flash-client__support-section h2 {
+  font-size: 17px;
+}
+
+.flash-client__support-item strong {
+  font-size: 14px;
+}
+
+.flash-client__support-item small {
+  font-size: 10px;
+}
