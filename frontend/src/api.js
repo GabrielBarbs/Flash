@@ -196,3 +196,19 @@ export function getDudeLinks(deviceIp = "", limit = 500) {
 export function getCustomerByCpf(cpf) {
   return request(`/api/clientes/consulta-cpf?cpf=${encodeURIComponent(cpf)}`);
 }
+
+export function getInvoicePix(invoiceId, clienteId) {
+  return requestWithBody(
+    `/api/clientes/faturas/${encodeURIComponent(invoiceId)}/pix?clienteId=${encodeURIComponent(clienteId)}`,
+    "POST",
+    {}
+  );
+}
+
+export function getInvoiceBoleto(invoiceId, clienteId) {
+  return requestWithBody(
+    `/api/clientes/faturas/${encodeURIComponent(invoiceId)}/boleto?clienteId=${encodeURIComponent(clienteId)}`,
+    "POST",
+    {}
+  );
+}
