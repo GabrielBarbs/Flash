@@ -1,4 +1,4 @@
-const { Client } = require("../config/env").db ? require("pg") : require("pg");
+const { Client } = require("pg");
 const { db } = require("../config/env");
 
 function send(res, status, body) {
