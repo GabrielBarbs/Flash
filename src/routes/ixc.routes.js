@@ -55,20 +55,48 @@ function findBase64(value) {
   return "";
 }
 
+function looksLikePixCode(value) {
+  const text = String(value || "").trim().replace(/^["']|["']$/g, "");
+  return text.length >= 20 && (/^000201/.test(text) || /br\\.gov\\.bcb\\.pix/i.test(text));
+}
+
+function findPixCode(value, keys = []) {
+  if (typeof value === "string") {
+    const text = value.trim().replace(/^["']|["']$/g, "");
+    return looksLikePixCode(text) ? text : "";
+  }
+  if (!value || typeof value !== "object") return "";
+
+  for (const key of keys) {
+    const candidate = findPixCode(value[key], []);
+    if (candidate) return candidate;
+  }
+  for (const child of Object.values(value)) {
+    const candidate = findPixCode(child, keys);
+    if (candidate) return candidate;
+  }
+  return "";
+}
+
 function normalizePixAction(response) {
-  const codigoPix = pickStringByKeys(response, [
+  const pixKeys = [
     "pix_copia_cola",
     "pixCopiaCola",
     "codigo_pix",
     "codigoPix",
-    "codigo",
+    "codigo_pix_copia_cola",
     "copia_cola",
     "copiaCola",
     "copiaecola",
     "pix",
     "brcode",
-    "payload"
-  ]);
+    "payload",
+    "data",
+    "content",
+    "retorno",
+    "resultado"
+  ];
+  const codigoPix = findPixCode(response, pixKeys);
   const qrCode = pickStringByKeys(response, [
     "pix_qr_code",
     "pixQrCode",
