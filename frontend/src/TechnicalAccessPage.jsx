@@ -39,7 +39,7 @@ function profileInitials(name) {
     .join("");
 }
 
-function TechnicalSessionBar({ user, view, setView, isDeveloper, isManager, logout }) {
+function TechnicalSessionBar({ user, view, setView, isDeveloper, isManager, logout, onNavigate }) {
   const [open, setOpen] = useState(false);
 
   function navigate(nextView) {
@@ -66,7 +66,8 @@ function TechnicalSessionBar({ user, view, setView, isDeveloper, isManager, logo
 
       {open && (
         <div className="technical-profile-menu" role="menu">
-          {isManager && <button type="button" className={view === "ordens" ? "is-active" : ""} onClick={() => navigate("ordens")}>O.S. abertas</button>}
+          <button type="button" onClick={() => { setOpen(false); onNavigate?.("clientes"); }}>Dashboard</button>
+          {isManager && <button type="button" className={view === "ordens" ? "is-active" : ""} onClick={() => navigate("ordens")}>O.S. abertas</button>
           <button type="button" className={view === "consultas" ? "is-active" : ""} onClick={() => navigate("consultas")}>Consultas SmartOLT</button>
           {isDeveloper && <button type="button" className={view === "perfis" ? "is-active" : ""} onClick={() => navigate("perfis")}>Gerenciar perfis</button>}
           <button type="button" className="is-danger" onClick={logout}><LogOut size={15} /> Sair</button>
@@ -224,7 +225,7 @@ export default function TechnicalAccessPage({ onNavigate }) {
   if (isDeveloper && view === "perfis") {
     return (
       <div>
-        <TechnicalSessionBar user={user} view={view} setView={setView} isDeveloper={isDeveloper} isManager={isManager} logout={logout} />
+        <TechnicalSessionBar user={user} view={view} setView={setView} isDeveloper={isDeveloper} isManager={isManager} logout={logout} onNavigate={onNavigate} />
         <ProfileManager onClose={() => setView("ordens")} />
       </div>
     );
@@ -232,7 +233,7 @@ export default function TechnicalAccessPage({ onNavigate }) {
 
   return (
     <div className="technical-access-shell">
-      <TechnicalSessionBar user={user} view={view} setView={setView} isDeveloper={isDeveloper} isManager={isManager} logout={logout} />
+      <TechnicalSessionBar user={user} view={view} setView={setView} isDeveloper={isDeveloper} isManager={isManager} logout={logout} onNavigate={onNavigate} />
       {view === "consultas" ? (
         <TechnicianPage onNavigate={onNavigate} />
       ) : isManager ? (
