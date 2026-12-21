@@ -148,6 +148,33 @@ function financeiroResumo(registros) {
   };
 }
 
+function normalizeCpf(value) {
+  return clean(value).replace(/\\D/g, "");
+}
+
+async function buscarClientePorCpf(cpf) {
+  const queries = [cpf];
+  if (cpf.length === 11) {
+    queries.push(cpf.replace(/^(\\d{3})(\\d{3})(\\d{3})(\\d{2})$/, "$1.$2.$3-$4"));
+  }
+
+  for (const query of queries) {
+    const response = await requestIXC("cliente", {
+      qtype: "cliente.cnpj_cpf",
+      query,
+      oper: "=",
+      page: "1",
+      rp: "5",
+      sortname: "cliente.id",
+      sortorder: "desc"
+    });
+    const cliente = (response.registros || [])[0] || null;
+    if (cliente) return cliente;
+  }
+
+  return null;
+}
+
 async function buscarClientes(query) {
   const response = await requestIXC("cliente", {
     qtype: "cliente.razao",
@@ -639,6 +666,45 @@ async function handleIXCRoutes(req, res) {
     } catch (error) {
       console.error("IXC clientes resumo:", error.message);
       send(res, 502, { error: "Falha ao consultar IXC" });
+    }
+
+    return true;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/clientes/consulta-cpf") {
+    const cpf = normalizeCpf(url.searchParams.get("cpf"));
+
+    if (cpf.length !== 11) {
+      send(res, 400, { error: "Digite um CPF válido" });
+      return true;
+    }
+
+    try {
+      const cliente = await buscarClientePorCpf(cpf);
+      if (!cliente) {
+        send(res, 404, { error: "CPF não encontrado no cadastro da Flash" });
+        return true;
+      }
+
+      const contratos = await obterContratos(clean(cliente.id));
+      const contratoAtual =
+        contratos.find((contrato) => contrato.statusInternet === "A" || contrato.status === "A") ||
+        contratos[0] ||
+        null;
+
+      send(res, 200, {
+        ok: true,
+        cliente: {
+          id: clean(cliente.id),
+          nome: clean(cliente.razao || cliente.fantasia),
+          cpfCnpj: clean(cliente.cnpj_cpf)
+        },
+        plano: clean(contratoAtual?.plano),
+        contratoId: clean(contratoAtual?.id)
+      });
+    } catch (error) {
+      console.error("IXC consulta por CPF:", error.message);
+      send(res, 502, { error: "Não foi possível consultar o cadastro agora" });
     }
 
     return true;
