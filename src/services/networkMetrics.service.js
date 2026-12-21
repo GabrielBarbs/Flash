@@ -181,7 +181,7 @@ async function backfillOfflineCauses(batchSize = 80) {
           AND NULLIF(TRIM(login), '') IS NOT NULL
         ORDER BY inicio_offline DESC
         LIMIT $1
-      `, [Math.max(1, Math.min(400, Number(batchSize) || 300))]);
+      `, [Math.max(1, Math.min(600, Number(batchSize) || 500))]);
 
       const byLogin = new Map();
       for (const event of pending.rows) {
@@ -199,7 +199,7 @@ async function backfillOfflineCauses(batchSize = 80) {
       let responsesWithRows = 0;
       let sample = null;
       let cursor = 0;
-      const workers = Math.min(8, jobs.length);
+      const workers = Math.min(10, jobs.length);
 
       async function worker() {
         while (cursor < jobs.length) {
