@@ -1796,6 +1796,15 @@ tbody tr:hover { background: #151515; }
 .switch-port:hover::after,.switch-special__port:hover::after{opacity:1}
 .switch-special{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:22px}
 .switch-special__port{height:31px;padding:0 13px}
+.topology-links{margin:16px 0 10px;padding:12px;border:1px solid #26352e;border-radius:10px;background:#0d120f}
+.topology-links__heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.topology-links__heading strong{color:#c9d8cd;font-size:11px}
+.topology-link-row{display:grid;grid-template-columns:minmax(90px,.8fr) 24px minmax(120px,1.4fr) auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #202b24;color:#b8c8bc;font-size:11px}
+.topology-link-row b{text-align:center;color:#43d989}
+.topology-link-row small{color:#6f8777;font-size:9px;font-weight:700;text-transform:uppercase}
+.topology-links__empty{margin:0;color:#7e9084;font-size:11px}
+@media (max-width:720px){.topology-link-row{grid-template-columns:1fr 20px 1.4fr auto;font-size:10px}.topology-links__heading{align-items:flex-start;flex-direction:column;gap:3px}}
+
 .switch-legend{display:flex;justify-content:center;gap:20px;margin-top:22px;color:#9aa9a0;font-size:11px}
 .switch-legend span{display:flex;align-items:center;gap:6px}
 .legend-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#69756e}
