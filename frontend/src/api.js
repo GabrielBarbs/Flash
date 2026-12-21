@@ -185,3 +185,9 @@ export function getDudeInterfaces(deviceIp, limit = 100, history = false) {
   const suffix = history ? "&history=1" : "";
   return request(`/api/monitoring/dude/interfaces?deviceIp=${encodeURIComponent(deviceIp)}&limit=${encodeURIComponent(limit)}${suffix}`);
 }
+
+export function getDudeLinks(deviceIp = "", limit = 500) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (deviceIp) params.set("deviceIp", deviceIp);
+  return request(`/api/monitoring/dude/links?${params.toString()}`);
+}
