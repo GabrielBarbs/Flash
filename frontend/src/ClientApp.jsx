@@ -295,6 +295,7 @@ function HomeScreen({ auth, onLogout }) {
   const [activeTab, setActiveTab] = useState("inicio");
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
   const invoiceData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
+  const currentInvoiceIsOverdue = invoiceData.current?.days < 0;
 
   const quickActions = useMemo(() => [
     { label: "Alterar Rede Wi-Fi", icon: Wifi, tone: "green" },
@@ -337,7 +338,7 @@ function HomeScreen({ auth, onLogout }) {
 
         <section className="flash-client__bill-card">
           <div className="flash-client__section-title"><span>Faturas</span><small>Fatura do financeiro</small></div>
-          <div className="flash-client__bill-warning">
+          <div className={"flash-client__bill-warning" + (currentInvoiceIsOverdue ? " is-overdue" : "")}>
             <div>
               <span>{invoiceDueLabel(invoiceData.current)}</span>
               <strong>{formatCurrency(invoiceData.current?.amount)}</strong>
