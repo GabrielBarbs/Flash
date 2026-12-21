@@ -215,6 +215,46 @@ async function saveGapEvent(current, previous) {
       return { saved: false, reason: "duplicado" };
     }
 
+    // O monitor por polling pode ter criado o mesmo intervalo antes de o
+    // radacct incremental chegar. Reaproveita esse evento e grava a causa do
+    // IXC nele, evitando uma segunda queda duplicada no histórico.
+    const pollingEvent = await client.query(
+      `
+      SELECT id
+      FROM cliente_offline_eventos
+      WHERE login_id = $1
+        AND origem = 'polling'
+        AND inicio_offline BETWEEN $2::timestamptz - INTERVAL '5 minutes'
+                               AND $2::timestamptz + INTERVAL '5 minutes'
+      ORDER BY ABS(EXTRACT(EPOCH FROM (inicio_offline - $2::timestamptz)))
+      LIMIT 1
+      `,
+      [loginInfo.loginId, startOffline]
+    );
+
+    if (pollingEvent.rows.length) {
+      await client.query(
+        `
+        UPDATE cliente_offline_eventos
+        SET origem = 'radacct',
+            fim_offline = $2,
+            fim_estimado = FALSE,
+            radacct_anterior_id = $3,
+            radacct_atual_id = $4,
+            causa_radius = COALESCE(NULLIF($5, ''), causa_radius)
+        WHERE id = $1
+        `,
+        [
+          pollingEvent.rows[0].id,
+          recoveredAt,
+          previous.id,
+          current.id,
+          previous.terminateCause || ""
+        ]
+      );
+      return { saved: false, reconciled: true, durationSec };
+    }
+
     await client.query(
       `
       INSERT INTO cliente_offline_eventos (
