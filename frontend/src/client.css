@@ -2510,3 +2510,70 @@ body::-webkit-scrollbar {
   min-height: 72px;
   padding: 14px 17px;
 }
+
+
+/* Ajuste final: proporção e encaixe da aba de faturas conforme referência */
+.flash-client__all-invoices-content {
+  padding: 24px 24px 132px;
+}
+
+.flash-client__all-invoices-content .flash-client__invoice-filters {
+  width: calc(100% - 8px);
+  margin: 0 4px;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice {
+  width: 100%;
+  margin: 24px 0 0;
+  padding: 25px 28px 26px;
+  border-radius: 19px;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-heading {
+  gap: 12px;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-heading > small {
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-amount {
+  margin-top: 16px;
+  font-size: 31px;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-plan {
+  margin-top: 9px;
+  font-size: 14px;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-date {
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.flash-client__all-invoices-content .flash-client__pay-now {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 20px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoices {
+  margin-top: 31px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoices h3 {
+  margin: 0 6px 11px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoices-list {
+  width: 100%;
+  border-radius: 19px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoice-summary {
+  min-height: 72px;
+  padding: 14px 18px;
+}
