@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-home-banner.png";
-import { getCustomerByCpf } from "./api";
+import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto } from "./api";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
 const CPF_LENGTH = 11;
@@ -300,6 +300,75 @@ function HomeScreen({ auth, onLogout }) {
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
   const invoiceData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
   const currentInvoiceIsOverdue = invoiceData.current?.days < 0;
+  const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
+
+  function showPaymentError(message) {
+    setPaymentState({ loading: "", kind: "error", message, pixCode: "", qrCode: "" });
+  }
+
+  async function handlePixPayment() {
+    const invoice = invoiceData.current;
+    if (!invoice?.id) {
+      showPaymentError("Nenhuma fatura disponível para pagamento.");
+      return;
+    }
+
+    setPaymentState({ loading: "pix", kind: "", message: "", pixCode: "", qrCode: "" });
+    try {
+      const response = await getInvoicePix(invoice.id, auth.clienteId);
+      const pixCode = response.codigoPix || "";
+      if (pixCode && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(pixCode).catch(() => {});
+      }
+      setPaymentState({
+        loading: "",
+        kind: "pix",
+        message: pixCode ? "Código Pix gerado e copiado." : "Pix gerado pelo IXC.",
+        pixCode,
+        qrCode: response.qrCode || "",
+      });
+    } catch (error) {
+      showPaymentError(error.message || "Não foi possível gerar o Pix.");
+    }
+  }
+
+  async function handleBoletoPayment() {
+    const invoice = invoiceData.current;
+    if (!invoice?.id) {
+      showPaymentError("Nenhuma fatura disponível para pagamento.");
+      return;
+    }
+
+    const popup = window.open("about:blank", "_blank");
+    setPaymentState({ loading: "boleto", kind: "", message: "", pixCode: "", qrCode: "" });
+    try {
+      const response = await getInvoiceBoleto(invoice.id, auth.clienteId);
+      if (response.pdfUrl) {
+        if (popup) popup.location.href = response.pdfUrl;
+        else window.open(response.pdfUrl, "_blank", "noopener,noreferrer");
+      } else if (response.pdfBase64) {
+        const rawBase64 = response.pdfBase64.replace(/^data:application\\/pdf;base64,/i, "");
+        const binary = window.atob(rawBase64);
+        const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+        const pdfUrl = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        if (popup) popup.location.href = pdfUrl;
+        else {
+          const link = document.createElement("a");
+          link.href = pdfUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.click();
+        }
+        window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
+      } else {
+        throw new Error("O IXC não retornou o arquivo do boleto.");
+      }
+      setPaymentState({ loading: "", kind: "boleto", message: "Boleto aberto em uma nova aba.", pixCode: "", qrCode: "" });
+    } catch (error) {
+      popup?.close();
+      showPaymentError(error.message || "Não foi possível gerar o boleto.");
+    }
+  }
 
   const quickActions = useMemo(() => [
     { label: "Alterar Rede Wi-Fi", icon: Wifi, tone: "green" },
@@ -348,7 +417,27 @@ function HomeScreen({ auth, onLogout }) {
               <strong>{formatCurrency(invoiceData.current?.amount)}</strong>
               <small>{invoiceData.current ? `Vencimento em ${formatInvoiceDate(invoiceData.current.date)}` : "Não há faturas pendentes no momento."}</small>
             </div>
-            <div className="flash-client__bill-actions"><button type="button"><PixGlyph /> Pix</button><button type="button"><BarcodeGlyph /> Boleto</button><button type="button"><CardGlyph /> Cartão</button></div>
+            <div className="flash-client__bill-actions">
+              <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}><PixGlyph /> {paymentState.loading === "pix" ? "Gerando..." : "Pix"}</button>
+              <button type="button" onClick={handleBoletoPayment} disabled={Boolean(paymentState.loading)}><BarcodeGlyph /> {paymentState.loading === "boleto" ? "Gerando..." : "Boleto"}</button>
+              <button type="button"><CardGlyph /> Cartão</button>
+            </div>
+            {paymentState.kind === "pix" && (
+              <div className="flash-client__pix-panel">
+                <strong>Pix copia e cola</strong>
+                {paymentState.qrCode && (
+                  <img
+                    src={paymentState.qrCode.startsWith("data:image") || paymentState.qrCode.startsWith("http") ? paymentState.qrCode : `data:image/png;base64,${paymentState.qrCode}`}
+                    alt="QR Code Pix"
+                  />
+                )}
+                {paymentState.pixCode && <textarea readOnly value={paymentState.pixCode} aria-label="Código Pix copia e cola" />}
+                {paymentState.pixCode && <button type="button" onClick={() => navigator.clipboard?.writeText(paymentState.pixCode)}>Copiar código Pix</button>}
+              </div>
+            )}
+            {paymentState.message && paymentState.kind !== "pix" && (
+              <small className={"flash-client__payment-feedback " + (paymentState.kind === "error" ? "is-error" : "")}>{paymentState.message}</small>
+            )}
           </div>
           <div className="flash-client__next-bill">
             <div>
