@@ -2,21 +2,29 @@ function clean(value) {
   return value == null ? "" : String(value).trim();
 }
 
+function firstValue(source, keys) {
+  for (const key of keys) {
+    const value = clean(source?.[key]);
+    if (value) return value;
+  }
+  return "";
+}
+
 function formatCustomerAddress(cliente) {
   if (!cliente) return "";
 
-  const endereco = cliente.endereco && typeof cliente.endereco === "object"
+  const nested = cliente.endereco && typeof cliente.endereco === "object"
     ? cliente.endereco
-    : cliente;
+    : {};
+  const source = { ...cliente, ...nested };
 
   return [
-    endereco.logradouro ?? endereco.endereco,
-    endereco.numero,
-    endereco.complemento,
-    endereco.bairro,
-    endereco.cep
+    firstValue(source, ["logradouro", "endereco", "cliente.logradouro", "cliente.endereco", "cliente_logradouro", "cliente_endereco"]),
+    firstValue(source, ["numero", "cliente.numero", "cliente_numero"]),
+    firstValue(source, ["complemento", "cliente.complemento", "cliente_complemento"]),
+    firstValue(source, ["bairro", "cliente.bairro", "cliente_bairro"]),
+    firstValue(source, ["cep", "cliente.cep", "cliente_cep"])
   ]
-    .map(clean)
     .filter(Boolean)
     .join(", ");
 }
