@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Barcode,
   ClipboardList,
+  Clock3,
   CreditCard,
   Download,
   FileText,
@@ -14,6 +15,7 @@ import {
   MessageCircle,
   MoreHorizontal,
   PlayCircle,
+  RadioTower,
   Receipt,
   RefreshCw,
   Router,
@@ -264,11 +266,11 @@ function HomeScreen({ auth, onLogout }) {
 
   const quickActions = useMemo(() => [
     { label: "Alterar Rede Wi-Fi", icon: Wifi, tone: "green" },
-    { label: "Extrato de Consumo", icon: FileText, tone: "green" },
+    { label: "Extrato de Consumo", icon: RadioTower, tone: "green" },
     { label: "Trocar Plano", icon: RefreshCw, tone: "green" },
-    { label: "Falar com a Flash", icon: MessageCircle, tone: "green" },
+    { label: "Faturas", icon: CreditCard, tone: "green" },
     { label: "Meus Chamados", icon: ClipboardList, tone: "green" },
-    { label: "Mais Opções", icon: MoreHorizontal, tone: "green" },
+    { label: "Histórico", icon: Clock3, tone: "green" },
   ], []);
 
   return (
@@ -305,7 +307,7 @@ function HomeScreen({ auth, onLogout }) {
         </section>
 
         <section className="flash-client__bill-card">
-          <div className="flash-client__section-title"><span>FATURA</span><small>Fatura do financeiro</small></div>
+          <div className="flash-client__section-title"><span>Faturas</span><small>Fatura do financeiro</small></div>
           <div className="flash-client__bill-warning">
             <div><span>Vencida há 5 dias</span><strong>R$ 102,07</strong><small>Venceu em 16/12/2026 · inclui R$ 2,17 de juros</small></div>
             <div className="flash-client__bill-actions"><button type="button"><PixGlyph /> Pix</button><button type="button"><BarcodeGlyph /> Boleto</button><button type="button"><CardGlyph /> Cartão</button></div>
@@ -329,7 +331,7 @@ function HomeScreen({ auth, onLogout }) {
 
       <div className="flash-client__floating-nav" aria-label="Navegação principal">
         <button type="button" className={activeTab === "inicio" ? "is-active" : ""} onClick={() => setActiveTab("inicio")} aria-label="Início"><Home size={22} /></button>
-        <button type="button" className={activeTab === "faturas" ? "is-active" : ""} onClick={() => setActiveTab("faturas")} aria-label="Faturas"><CreditCard size={22} /></button>
+        <button type="button" className={activeTab === "faturas" ? "is-active" : ""} onClick={() => setActiveTab("faturas")} aria-label="Faturas"><Receipt size={22} /></button>
         <button type="button" className={activeTab === "atendimento" ? "is-active" : ""} onClick={() => setActiveTab("atendimento")} aria-label="Atendimento"><MessageCircle size={22} /></button>
       </div>
 
