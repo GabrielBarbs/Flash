@@ -321,10 +321,13 @@ export default function ClientApp() {
   useEffect(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) || "null");
-      if (stored?.firstAccessCompleted) {
+      if (stored?.firstAccessCompleted && stored?.clienteId) {
         setAuth(stored);
         setScreen("home");
         return;
+      }
+      if (stored?.firstAccessCompleted) {
+        window.localStorage.removeItem(AUTH_STORAGE_KEY);
       }
     } catch {
       // A autenticação volta para a tela inicial se o armazenamento estiver inválido.
