@@ -156,7 +156,7 @@ server.listen(port, "0.0.0.0", async () => {
   // o servidor nem sobrecarregar o IXC.
   const runOfflineCauseBackfill = async () => {
     try {
-      const result = await backfillOfflineCauses(300);
+      const result = await backfillOfflineCauses(500);
       if (!result?.skipped) {
         console.log(`Backfill de causas IXC: ${result?.updated || 0} atualizado(s)`);
       }
@@ -166,7 +166,7 @@ server.listen(port, "0.0.0.0", async () => {
   };
 
   runOfflineCauseBackfill();
-  const offlineCauseTimer = setInterval(runOfflineCauseBackfill, 5 * 60 * 1000);
+  const offlineCauseTimer = setInterval(runOfflineCauseBackfill, 3 * 60 * 1000);
   offlineCauseTimer.unref?.();
 
   const runSmartOLTSync = async () => {
