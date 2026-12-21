@@ -3,6 +3,7 @@ import {
   Bell,
   Check,
   ChevronRight,
+  ChevronLeft,
   ChevronDown,
   Barcode,
   ClipboardList,
@@ -142,7 +143,9 @@ function selectInvoiceData(invoices) {
   const currentIndex = current ? openInvoices.findIndex((invoice) => invoiceKey(invoice) === invoiceKey(current)) : -1;
   const next = currentIndex >= 0 ? openInvoices[currentIndex + 1] || null : null;
 
-  return { current, next, openInvoices };
+  const allInvoices = normalized.slice().sort((a, b) => b.date - a.date);
+
+  return { current, next, openInvoices, allInvoices };
 }
 
 
@@ -300,8 +303,117 @@ function OfferBanner() {
   );
 }
 
+function invoiceIsPaid(invoice) {
+  return ["p", "pago", "paid", "recebido", "recebida"].includes(
+    String(invoice?.status || "").trim().toLowerCase()
+  );
+}
+
+function invoiceStatusLabel(invoice) {
+  if (invoiceIsPaid(invoice)) return "Paga";
+  if (invoice?.days < 0) return "Em atraso";
+  return "Em aberto";
+}
+
+function AllInvoicesScreen({ auth, onLogout, onBack }) {
+  const [filter, setFilter] = useState("open");
+  const allInvoices = useMemo(
+    () => selectInvoiceData(auth.faturas).allInvoices,
+    [auth.faturas]
+  );
+  const openInvoices = allInvoices.filter((invoice) => !invoiceIsPaid(invoice));
+  const paidInvoices = allInvoices.filter((invoice) => invoiceIsPaid(invoice));
+  const visibleInvoices = filter === "paid" ? paidInvoices : openInvoices;
+
+  return (
+    <main className="flash-client">
+      <header className="flash-client__topbar">
+        <div className="flash-client__topbar-row">
+          <FlashLogo className="flash-client__logo" />
+          <div className="flash-client__profile">
+            <button type="button" className="flash-client__profile-name" aria-label="Sair" onClick={onLogout}>
+              <span>{(auth.name || "Cliente").trim().toUpperCase()}</span>
+              <ChevronDown size={18} strokeWidth={2.8} />
+            </button>
+            <div className="flash-client__avatar">👤<i /></div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flash-client__all-invoices-content">
+        <button type="button" className="flash-client__all-invoices-back" onClick={onBack}>
+          <ChevronLeft size={18} /> Voltar
+        </button>
+
+        <div className="flash-client__all-invoices-heading">
+          <div>
+            <span>FINANCEIRO</span>
+            <h1>Faturas</h1>
+          </div>
+          <small>{allInvoices.length} {allInvoices.length === 1 ? "fatura" : "faturas"}</small>
+        </div>
+
+        <div className="flash-client__invoice-filters" role="tablist" aria-label="Filtrar faturas">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === "open"}
+            className={filter === "open" ? "is-active" : ""}
+            onClick={() => setFilter("open")}
+          >
+            Em aberto <span>{openInvoices.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === "paid"}
+            className={filter === "paid" ? "is-active" : ""}
+            onClick={() => setFilter("paid")}
+          >
+            Pagas <span>{paidInvoices.length}</span>
+          </button>
+        </div>
+
+        <div className="flash-client__all-invoices-list">
+          {visibleInvoices.length ? visibleInvoices.map((invoice) => {
+            const paid = invoiceIsPaid(invoice);
+            return (
+              <article className={"flash-client__all-invoice-card" + (paid ? " is-paid" : "")} key={invoiceKey(invoice)}>
+                <div className="flash-client__all-invoice-card-top">
+                  <div>
+                    <strong>Fatura de {formatInvoiceMonth(invoice.date)}</strong>
+                    <small>Vencimento em {formatInvoiceDate(invoice.date)}</small>
+                  </div>
+                  <span>{invoiceStatusLabel(invoice)}</span>
+                </div>
+                <div className="flash-client__all-invoice-card-bottom">
+                  <strong>{formatCurrency(invoice.amount)}</strong>
+                  <small>{paid ? "Pagamento confirmado" : invoiceDueLabel(invoice)}</small>
+                </div>
+              </article>
+            );
+          }) : (
+            <div className="flash-client__all-invoices-empty">
+              <Receipt size={25} />
+              <strong>{filter === "paid" ? "Nenhuma fatura paga" : "Nenhuma fatura em aberto"}</strong>
+              <small>Não há faturas para exibir nesta categoria.</small>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flash-client__floating-nav" aria-label="Navegação principal">
+        <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
+        <button type="button" className="is-active" aria-label="Faturas"><Receipt size={22} /></button>
+        <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
+      </div>
+    </main>
+  );
+}
+
 function HomeScreen({ auth, onLogout }) {
   const [activeTab, setActiveTab] = useState("inicio");
+  const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -482,6 +594,10 @@ function HomeScreen({ auth, onLogout }) {
     { label: "Teste de Velocidade", icon: Gauge, tone: "green" },
   ], []);
 
+  if (showAllInvoices) {
+    return <AllInvoicesScreen auth={auth} onLogout={onLogout} onBack={() => setShowAllInvoices(false)} />;
+  }
+
   return (
     <main className="flash-client">
       <header className="flash-client__topbar">
@@ -517,7 +633,9 @@ function HomeScreen({ auth, onLogout }) {
           <div className="flash-client__invoice-list">
             {invoiceCards.map(renderInvoiceCard)}
           </div>
-          <button className="flash-client__link-button" type="button">Ver mais faturas <ChevronRight size={15} /></button>
+          <button className="flash-client__link-button" type="button" onClick={() => setShowAllInvoices(true)}>
+            Ver mais faturas <ChevronRight size={15} />
+          </button>
         </section>
 
         <section className="flash-client__quick-section">
