@@ -9,6 +9,7 @@ const { formatCustomerAddress } = require("../utils/address");
 
 let invalidDurationRepairDone = false;
 let offlineCauseBackfillRunning = false;
+let lastOfflineCauseBackfill = { at: null, pending: 0, queried: 0, updated: 0, failed: 0, lastError: "" };
 
 async function withDb(fn) {
   const client = new Client(db);
@@ -165,7 +166,7 @@ async function backfillOfflineCauses(batchSize = 80) {
   offlineCauseBackfillRunning = true;
 
   try {
-    return await withDb(async (client) => {
+    const result = await withDb(async (client) => {
       await ensureTables(client);
       const pending = await client.query(`
         SELECT id, login, inicio_offline
@@ -187,6 +188,8 @@ async function backfillOfflineCauses(batchSize = 80) {
       const jobs = [...byLogin.entries()];
       let updated = 0;
       let queried = 0;
+      let failed = 0;
+      let lastError = "";
       let cursor = 0;
       const workers = Math.min(6, jobs.length);
 
@@ -218,17 +221,25 @@ async function backfillOfflineCauses(batchSize = 80) {
               updated += result.rowCount;
             }
           } catch (error) {
+            failed += 1;
+            lastError = error.message;
             console.warn(`Backfill de causa IXC (${login}):`, error.message);
           }
         }
       }
 
       await Promise.all(Array.from({ length: workers }, () => worker()));
-      return { pending: pending.rows.length, queried, updated };
+      return { pending: pending.rows.length, queried, updated, failed, lastError };
     });
+    lastOfflineCauseBackfill = { ...result, at: new Date().toISOString() };
+    return result;
   } finally {
     offlineCauseBackfillRunning = false;
   }
+}
+
+function getOfflineCauseBackfillStatus() {
+  return { ...lastOfflineCauseBackfill, running: offlineCauseBackfillRunning };
 }
 
 async function recordNetworkSnapshot({ cliente, rede, equipamentos, ordensServico }) {
@@ -413,7 +424,8 @@ module.exports = {
   getOpenOfflineEvents,
   getRecentEstimatedRecoveries,
   correctRecoveredEvent,
-  backfillOfflineCauses
+  backfillOfflineCauses,
+  getOfflineCauseBackfillStatus
 };
 
 
@@ -592,7 +604,8 @@ async function getOfflineHistory() {
 
     return {
       resumo: resumo.rows[0],
-      eventos: eventos.rows
+      eventos: eventos.rows,
+      backfill: getOfflineCauseBackfillStatus()
     };
   });
 }
