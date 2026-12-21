@@ -82,24 +82,55 @@ async function handleDudeMetricsRoutes(req, res) {
 
   if (req.method === "GET") {
     try {
-      const limit = Math.min(1000, Math.max(1, Number(url.searchParams.get("limit") || 100)));
+      const requestedLimit = Number(url.searchParams.get("limit") || 100);
+      const limit = Math.min(20000, Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : 100));
       const latestOnly = url.searchParams.get("latest") === "1";
+      const deviceIp = clean(url.searchParams.get("deviceIp"));
+      const deviceName = clean(url.searchParams.get("deviceName"));
       const rows = await withDb(async (client) => {
         await ensureTable(client);
-        const query = latestOnly
-          ? `
+
+        // O painel geral usa as últimas amostras globais. O detalhe de um equipamento
+        // precisa consultar o histórico daquele equipamento, sem competir pelo limite
+        // com centenas de outros dispositivos.
+        let query;
+        let params;
+        if (deviceIp) {
+          query = `
             SELECT *
-            FROM (
-              SELECT DISTINCT ON (COALESCE(device_ip::text, device_name))
-                *
-              FROM dude_monitor_metrics
-              ORDER BY COALESCE(device_ip::text, device_name), collected_at DESC, id DESC
-            ) latest
-            ORDER BY collected_at DESC
-            LIMIT $1
-          `
-          : "SELECT * FROM dude_monitor_metrics ORDER BY collected_at DESC LIMIT $1";
-        const result = await client.query(query, [limit]);
+            FROM dude_monitor_metrics
+            WHERE device_ip = $1::inet
+            ORDER BY collected_at DESC, id DESC
+            LIMIT $2
+          `;
+          params = [deviceIp, limit];
+        } else if (deviceName) {
+          query = `
+            SELECT *
+            FROM dude_monitor_metrics
+            WHERE device_name = $1
+            ORDER BY collected_at DESC, id DESC
+            LIMIT $2
+          `;
+          params = [deviceName, limit];
+        } else {
+          query = latestOnly
+            ? `
+              SELECT *
+              FROM (
+                SELECT DISTINCT ON (COALESCE(device_ip::text, device_name))
+                  *
+                FROM dude_monitor_metrics
+                ORDER BY COALESCE(device_ip::text, device_name), collected_at DESC, id DESC
+              ) latest
+              ORDER BY collected_at DESC
+              LIMIT $1
+            `
+            : "SELECT * FROM dude_monitor_metrics ORDER BY collected_at DESC, id DESC LIMIT $1";
+          params = [limit];
+        }
+
+        const result = await client.query(query, params);
         return result.rows;
       });
       send(res, 200, { metricas: rows });
