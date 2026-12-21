@@ -1511,3 +1511,24 @@ body::-webkit-scrollbar {
 .flash-client__payment-feedback.is-error {
   color: #bd3946;
 }
+
+/* Selectable next invoice card */
+.flash-client__next-bill {
+  width: 100%;
+  border: 0;
+  background: #ffffff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.flash-client__next-bill:disabled {
+  cursor: default;
+  opacity: .78;
+}
+
+.flash-client__next-bill:not(:disabled):focus-visible {
+  outline: 2px solid #1f8f49;
+  outline-offset: 2px;
+}
