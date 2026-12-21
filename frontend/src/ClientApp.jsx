@@ -6,6 +6,7 @@ import {
   Barcode,
   ClipboardList,
   Clock3,
+  Gauge,
   CreditCard,
   Download,
   FileText,
@@ -271,9 +272,9 @@ function HomeScreen({ auth, onLogout }) {
     { label: "Alterar Rede Wi-Fi", icon: Wifi, tone: "green" },
     { label: "Extrato de Consumo", icon: RadioTower, tone: "green" },
     { label: "Trocar Plano", icon: RefreshCw, tone: "green" },
-    { label: "Faturas", icon: CreditCard, tone: "green" },
-    { label: "Meus Chamados", icon: ClipboardList, tone: "green" },
-    { label: "Histórico", icon: Clock3, tone: "green" },
+    { label: "Meus Cartões", icon: CreditCard, tone: "green" },
+    { label: "Protocolos de Atendimento", icon: ClipboardList, tone: "green" },
+    { label: "Teste de Velocidade", icon: Gauge, tone: "green" },
   ], []);
 
   return (
