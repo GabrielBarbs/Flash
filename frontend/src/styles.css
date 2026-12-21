@@ -1791,6 +1791,7 @@ tbody tr:hover { background: #151515; }
 .switch-port:hover,.switch-special__port:hover{transform:translateY(-2px);filter:brightness(1.35)}
 .switch-port.is-up,.switch-special__port.is-up{background:linear-gradient(180deg,#36d887,#12834d);border-color:#55e49b}
 .switch-port.is-down,.switch-special__port.is-down{background:#2a302c;color:#7c8982}
+.switch-port.has-link{box-shadow:0 0 0 2px rgba(74,222,128,.28),0 0 16px rgba(74,222,128,.12)}
 .switch-port.is-critical{background:linear-gradient(180deg,#e6a53f,#9b4f16);border-color:#f3bb63}
 .switch-port::after,.switch-special__port::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 9px);transform:translateX(-50%);opacity:0;pointer-events:none;white-space:nowrap;z-index:10;background:#07100b;color:#effff4;border:1px solid #4e9c6f;border-radius:7px;padding:8px 10px;font-size:11px;font-weight:500;box-shadow:0 8px 20px rgba(0,0,0,.4);transition:opacity .08s}
 .switch-port:hover::after,.switch-special__port:hover::after{opacity:1}
