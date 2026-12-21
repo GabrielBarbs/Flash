@@ -1,5 +1,6 @@
 function clean(value) {
-  return value == null ? "" : String(value).trim();
+  if (value == null || typeof value === "object") return "";
+  return String(value).trim();
 }
 
 function firstValue(source, keys) {
