@@ -87,6 +87,7 @@ function ClientAuth({ onAuthenticated }) {
         cpf: cpfDigits,
         name: response.cliente?.nome || "Cliente",
         plan: response.plano || "Plano não identificado",
+        address: response.cliente?.endereco || "Endereço não cadastrado",
         clienteId: response.cliente?.id || null,
         contratoId: response.contratoId || null,
         firstAccessCompleted: true,
@@ -242,7 +243,7 @@ function HomeScreen({ auth, onLogout }) {
           </div>
           <div className="flash-client__plan-main">
             <div className="flash-client__plan-icon"><Router size={20} strokeWidth={2.2} /></div>
-            <div><strong>{auth.plan || "Plano não identificado"}</strong><small>R Vn 72 · Hennio de Paula Barbosa, 1411 · Rua Projetada I</small></div>
+            <div><strong>{auth.plan || "Plano não identificado"}</strong><small>{auth.address || "Endereço não cadastrado"}</small></div>
             <ChevronRight size={18} />
           </div>
         </section>
