@@ -129,7 +129,8 @@ function selectInvoiceData(invoices) {
     .filter((invoice) => !["p", "pago", "paid", "recebido", "recebida", "c", "cancelado", "cancelada", "r", "renegociado", "renegociada"].includes(String(invoice.status || "").trim().toLowerCase()))
     .sort((a, b) => a.date - b.date);
 
-  const current = openInvoices.find((invoice) => invoice.days < 0) || openInvoices[0] || null;
+  const overdueInvoices = openInvoices.filter((invoice) => invoice.days < 0);
+  const current = overdueInvoices[overdueInvoices.length - 1] || openInvoices[0] || null;
   const next = openInvoices.find((invoice) => invoice.id !== current?.id && invoice.days >= 0) || null;
 
   return { current, next };
