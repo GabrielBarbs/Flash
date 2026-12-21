@@ -6,7 +6,9 @@ COPY frontend/package*.json ./
 RUN npm install
 
 COPY frontend ./
-RUN npm run build
+# Bump this marker when the client history query changes so the static bundle is rebuilt.
+ARG FRONTEND_BUILD_VERSION=2026-12-21-history-fix
+RUN echo "Building frontend $FRONTEND_BUILD_VERSION" && npm run build
 
 FROM node:22-alpine
 
