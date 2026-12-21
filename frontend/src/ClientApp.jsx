@@ -113,6 +113,13 @@ function invoiceDueLabel(invoice) {
   return `Vence em ${invoice.days} ${invoice.days === 1 ? "dia" : "dias"}`;
 }
 
+function invoiceKey(invoice) {
+  if (!invoice) return "";
+  if (invoice.id != null && String(invoice.id).trim()) return `id:${invoice.id}`;
+  const date = invoice.date instanceof Date ? invoice.date.toISOString().slice(0, 10) : String(invoice.vencimento || "");
+  return `invoice:${date}:${String(invoice.valor ?? invoice.amount ?? "")}`;
+}
+
 function selectInvoiceData(invoices) {
   const normalized = (Array.isArray(invoices) ? invoices : [])
     .map((invoice) => {
@@ -132,9 +139,10 @@ function selectInvoiceData(invoices) {
 
   const overdueInvoices = openInvoices.filter((invoice) => invoice.days < 0);
   const current = overdueInvoices[overdueInvoices.length - 1] || openInvoices[0] || null;
-  const next = openInvoices.find((invoice) => invoice.id !== current?.id && invoice.days >= 0) || null;
+  const currentIndex = current ? openInvoices.findIndex((invoice) => invoiceKey(invoice) === invoiceKey(current)) : -1;
+  const next = currentIndex >= 0 ? openInvoices[currentIndex + 1] || null : null;
 
-  return { current, next };
+  return { current, next, openInvoices };
 }
 
 
@@ -294,17 +302,46 @@ function OfferBanner() {
 
 function HomeScreen({ auth, onLogout }) {
   const [activeTab, setActiveTab] = useState("inicio");
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
+  const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
   const invoiceData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
-  const currentInvoiceIsOverdue = invoiceData.current?.days < 0;
-  const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
+  const selectedInvoice = useMemo(() => {
+    if (!selectedInvoiceId) return invoiceData.current;
+    return invoiceData.openInvoices.find((invoice) => invoiceKey(invoice) === selectedInvoiceId) || invoiceData.current;
+  }, [invoiceData, selectedInvoiceId]);
+  const selectedInvoiceIndex = selectedInvoice
+    ? invoiceData.openInvoices.findIndex((invoice) => invoiceKey(invoice) === invoiceKey(selectedInvoice))
+    : -1;
+  const nextInvoice = selectedInvoiceIndex >= 0 ? invoiceData.openInvoices[selectedInvoiceIndex + 1] || null : null;
+  const currentInvoiceIsOverdue = selectedInvoice?.days < 0;
+
+  useEffect(() => {
+    const fallbackKey = invoiceKey(invoiceData.current);
+    setSelectedInvoiceId((previous) => (
+      previous && invoiceData.openInvoices.some((invoice) => invoiceKey(invoice) === previous)
+        ? previous
+        : fallbackKey
+    ));
+    setPaymentState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
+  }, [invoiceData]);
+
+  function resetPaymentState() {
+    setPaymentState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
+  }
+
+  function openInvoice(invoice) {
+    if (!invoice) return;
+    setSelectedInvoiceId(invoiceKey(invoice));
+    resetPaymentState();
+  }
 
   function showPaymentError(message) {
     setPaymentState({ loading: "", kind: "error", message, pixCode: "", qrCode: "" });
   }
 
   async function handlePixPayment() {
-    const invoice = invoiceData.current;
+    const invoice = selectedInvoice;
     if (!invoice?.id) {
       showPaymentError("Nenhuma fatura disponível para pagamento.");
       return;
@@ -338,7 +375,7 @@ function HomeScreen({ auth, onLogout }) {
   }
 
   async function handleBoletoPayment() {
-    const invoice = invoiceData.current;
+    const invoice = selectedInvoice;
     if (!invoice?.id) {
       showPaymentError("Nenhuma fatura disponível para pagamento.");
       return;
@@ -418,9 +455,9 @@ function HomeScreen({ auth, onLogout }) {
           <div className="flash-client__section-title"><span>Faturas</span><small>Fatura do financeiro</small></div>
           <div className={"flash-client__bill-warning" + (currentInvoiceIsOverdue ? " is-overdue" : "")}>
             <div>
-              <span>{invoiceDueLabel(invoiceData.current)}</span>
-              <strong>{formatCurrency(invoiceData.current?.amount)}</strong>
-              <small>{invoiceData.current ? `Vencimento em ${formatInvoiceDate(invoiceData.current.date)}` : "Não há faturas pendentes no momento."}</small>
+              <span>{invoiceDueLabel(selectedInvoice)}</span>
+              <strong>{formatCurrency(selectedInvoice?.amount)}</strong>
+              <small>{selectedInvoice ? `Vencimento em ${formatInvoiceDate(selectedInvoice.date)}` : "Não há faturas pendentes no momento."}</small>
             </div>
             <div className="flash-client__bill-actions">
               <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}><PixGlyph /> {paymentState.loading === "pix" ? "Gerando..." : "Pix"}</button>
@@ -443,13 +480,19 @@ function HomeScreen({ auth, onLogout }) {
               <small className={"flash-client__payment-feedback " + (paymentState.kind === "error" ? "is-error" : "")}>{paymentState.message}</small>
             )}
           </div>
-          <div className="flash-client__next-bill">
+          <button
+            className="flash-client__next-bill"
+            type="button"
+            onClick={() => openInvoice(nextInvoice)}
+            disabled={!nextInvoice}
+            aria-label={nextInvoice ? `Abrir fatura de ${formatInvoiceMonth(nextInvoice.date)}` : "Não há próxima fatura"}
+          >
             <div>
-              <strong>{invoiceData.next ? `Fatura de ${formatInvoiceMonth(invoiceData.next.date)}` : "Nenhuma próxima fatura"}</strong>
-              <small>{invoiceData.next ? `Vence em ${formatInvoiceDate(invoiceData.next.date)} · ${invoiceDueLabel(invoiceData.next)}` : "Não há outra fatura em aberto."}</small>
+              <strong>{nextInvoice ? `Fatura de ${formatInvoiceMonth(nextInvoice.date)}` : "Nenhuma próxima fatura"}</strong>
+              <small>{nextInvoice ? `Vence em ${formatInvoiceDate(nextInvoice.date)} · ${invoiceDueLabel(nextInvoice)}` : "Não há outra fatura em aberto."}</small>
             </div>
-            <strong>{formatCurrency(invoiceData.next?.amount)} <ChevronRight size={16} /></strong>
-          </div>
+            <strong>{formatCurrency(nextInvoice?.amount)} <ChevronRight size={16} /></strong>
+          </button>
           <button className="flash-client__link-button" type="button">Ver mais faturas <ChevronRight size={15} /></button>
         </section>
 
