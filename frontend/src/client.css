@@ -1136,3 +1136,22 @@ body::-webkit-scrollbar {
 .flash-client__topbar {
   padding-left: 29px;
 }
+
+.flash-client__statusbar {
+  height: 55px;
+}
+
+.flash-client__dynamic-island {
+  top: 14px;
+}
+
+.flash-client__topbar-row {
+  height: 90px;
+}
+
+.flash-client__profile > span {
+  width: 112px;
+  box-sizing: border-box;
+  text-align: center;
+  padding-inline: 8px;
+}
