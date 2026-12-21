@@ -1088,9 +1088,10 @@
 }
 
 .flash-client__floating-nav {
-  position: fixed;
+  position: absolute;
   left: 50%;
-  bottom: 42px;
+  top: 780px;
+  bottom: auto;
   transform: translateX(-50%);
   width: min(100%, 393px);
   display: flex;
@@ -1121,8 +1122,3 @@
   stroke-width: 2.2;
 }
 
-@media (max-width: 430px) {
-  .flash-client__floating-nav {
-    bottom: 35px;
-  }
-}
