@@ -1453,3 +1453,62 @@ body::-webkit-scrollbar {
   flex: 0 0 auto;
   color: #ffffff;
 }
+
+
+.flash-client__pix-panel {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #dce7de;
+  border-radius: 10px;
+  background: #f7faf7;
+}
+
+.flash-client__pix-panel strong {
+  color: #24422d;
+  font-size: 10px;
+}
+
+.flash-client__pix-panel img {
+  width: 132px;
+  height: 132px;
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 6px;
+  background: white;
+}
+
+.flash-client__pix-panel textarea {
+  width: 100%;
+  min-height: 58px;
+  resize: vertical;
+  padding: 7px;
+  border: 1px solid #cbd8cd;
+  border-radius: 7px;
+  background: white;
+  color: #24422d;
+  font-size: 8px;
+  line-height: 1.35;
+}
+
+.flash-client__pix-panel button {
+  min-height: 28px;
+  border: 0;
+  border-radius: 14px;
+  background: #1f8f49;
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.flash-client__payment-feedback {
+  display: block;
+  margin-top: 8px;
+  color: #557360;
+  font-size: 9px;
+}
+
+.flash-client__payment-feedback.is-error {
+  color: #bd3946;
+}
