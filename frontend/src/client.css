@@ -1287,6 +1287,12 @@ body::-webkit-scrollbar {
   box-shadow: none;
 }
 
+.flash-client__floating-nav button.is-active {
+  border-color: transparent;
+  background: #d4ebd0;
+  box-shadow: 0 2px 8px rgba(17, 51, 27, .04);
+}
+
 .flash-client__floating-nav button:last-child {
   border-color: rgba(255, 255, 255, .8);
   background: rgba(255, 255, 255, .62);
