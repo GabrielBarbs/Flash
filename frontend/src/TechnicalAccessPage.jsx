@@ -214,6 +214,7 @@ export default function TechnicalAccessPage({ onNavigate }) {
     window.localStorage.removeItem(SESSION_KEY);
     window.localStorage.removeItem(TOKEN_KEY);
     setSession(null);
+    onNavigate?.("clientes");
   }
 
   if (!session) return <TechnicalLogin onLogin={(user) => setSession({ user })} />;
