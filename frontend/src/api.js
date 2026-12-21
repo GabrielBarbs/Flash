@@ -68,9 +68,11 @@ export function getOfflineHistory() {
   return request("/api/clientes/offline/historico");
 }
 
-export function getDudeMetrics(limit = 100, latest = false) {
-  const suffix = latest ? "&latest=1" : "";
-  return request(`/api/monitoring/dude/metrics?limit=${encodeURIComponent(limit)}${suffix}`);
+export function getDudeMetrics(limit = 100, latest = false, deviceIp = "") {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (latest) params.set("latest", "1");
+  if (deviceIp) params.set("deviceIp", deviceIp);
+  return request(`/api/monitoring/dude/metrics?${params.toString()}`);
 }
 
 export function getDudeEvents(limit = 200) {
