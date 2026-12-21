@@ -1263,7 +1263,7 @@ body::-webkit-scrollbar {
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, .74);
   border-radius: 38px;
-  background: rgba(255, 255, 255, .72);
+  background: rgba(255, 255, 255, .56);
   box-shadow: 0 12px 28px rgba(17, 51, 27, .14), inset 0 1px 0 rgba(255, 255, 255, .8);
   -webkit-backdrop-filter: blur(18px) saturate(125%);
   backdrop-filter: blur(18px) saturate(125%);
@@ -1275,7 +1275,7 @@ body::-webkit-scrollbar {
   height: 58px;
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, .8);
-  background: rgba(255, 255, 255, .72);
+  background: rgba(255, 255, 255, .56);
   box-shadow: 0 2px 8px rgba(17, 51, 27, .04);
   pointer-events: auto;
 }
@@ -1295,7 +1295,7 @@ body::-webkit-scrollbar {
 
 .flash-client__floating-nav button:last-child {
   border-color: rgba(255, 255, 255, .8);
-  background: rgba(255, 255, 255, .72);
+  background: rgba(255, 255, 255, .56);
 }
 
 
