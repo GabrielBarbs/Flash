@@ -1,0 +1,667 @@
+.flash-client,
+.flash-client__auth-shell,
+.flash-client__tutorial-shell,
+.flash-client__loading {
+  min-height: 100vh;
+  background: #f5f7f2;
+  color: #183522;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.flash-client {
+  width: min(100%, 430px);
+  margin: 0 auto;
+  min-height: 100vh;
+  background: #f5f7f2;
+  box-shadow: 0 0 28px rgba(17, 51, 27, .08);
+  position: relative;
+  padding-bottom: 80px;
+}
+
+.flash-client__topbar {
+  background: #11331b;
+  color: white;
+  padding: 17px 18px 16px;
+  min-height: 96px;
+}
+
+.flash-client__topbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.flash-client__logo {
+  width: 118px;
+  height: 38px;
+  object-fit: contain;
+  object-position: left center;
+  filter: brightness(0) invert(1);
+}
+
+.flash-client__profile {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+
+.flash-client__profile button {
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255,255,255,.12);
+  color: white;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+}
+
+.flash-client__avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f5f7f2;
+  color: #11331b;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  border: 2px solid #f5b431;
+}
+
+.flash-client__content {
+  padding: 18px 14px 24px;
+}
+
+.flash-client__greeting {
+  font-size: 14px;
+  font-weight: 800;
+  color: #163c22;
+  margin: 0 3px 14px;
+}
+
+.flash-client__greeting span {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #718078;
+  margin-top: 3px;
+}
+
+.flash-client__offer {
+  min-height: 102px;
+  border-radius: 10px;
+  padding: 14px 14px;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  background: linear-gradient(113deg, #0e6d2f 0%, #168743 54%, #f0b229 54%, #f0b229 100%);
+  box-shadow: 0 8px 18px rgba(17, 88, 42, .13);
+}
+
+.flash-client__offer-copy {
+  display: grid;
+  gap: 2px;
+  z-index: 1;
+}
+
+.flash-client__offer-copy span {
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+.flash-client__offer-copy strong {
+  font-size: 21px;
+  line-height: .9;
+}
+
+.flash-client__offer-copy small {
+  font-size: 8px;
+  opacity: .9;
+}
+
+.flash-client__offer-price {
+  display: grid;
+  align-content: center;
+  text-align: right;
+  z-index: 1;
+  margin-right: 34px;
+}
+
+.flash-client__offer-price span,
+.flash-client__offer-price small {
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.flash-client__offer-price strong {
+  font-size: 24px;
+  line-height: .9;
+}
+
+.flash-client__offer-art {
+  position: absolute;
+  right: 8px;
+  bottom: 3px;
+  display: flex;
+  gap: 4px;
+  font-size: 23px;
+  transform: rotate(-12deg);
+  opacity: .82;
+}
+
+.flash-client__plan-card,
+.flash-client__bill-card {
+  background: white;
+  border-radius: 13px;
+  margin-top: 14px;
+  padding: 14px;
+  box-shadow: 0 3px 12px rgba(28, 58, 36, .06);
+}
+
+.flash-client__section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #738079;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+
+.flash-client__section-title button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: #355d43;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.flash-client__section-title small {
+  font-size: 8px;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+.flash-client__plan-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.flash-client__plan-icon {
+  width: 33px;
+  height: 33px;
+  border-radius: 9px;
+  background: #e4f0e6;
+  color: #218a45;
+  display: grid;
+  place-items: center;
+}
+
+.flash-client__plan-main div:nth-child(2) {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+
+.flash-client__plan-main strong {
+  font-size: 14px;
+  color: #234c2d;
+}
+
+.flash-client__plan-main small {
+  color: #8a968f;
+  font-size: 8px;
+}
+
+.flash-client__bill-card {
+  background: #edf3eb;
+}
+
+.flash-client__bill-warning {
+  margin-top: 11px;
+  background: white;
+  border: 1px solid #e8a5a8;
+  border-radius: 12px;
+  padding: 11px;
+}
+
+.flash-client__bill-warning > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+
+.flash-client__bill-warning span {
+  color: #e66c75;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.flash-client__bill-warning strong {
+  color: #24422d;
+  font-size: 17px;
+}
+
+.flash-client__bill-warning small,
+.flash-client__next-bill small {
+  color: #88948d;
+  font-size: 8px;
+}
+
+.flash-client__bill-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.flash-client__bill-actions button {
+  border: 1px solid #9ea9a1;
+  border-radius: 15px;
+  background: white;
+  min-height: 27px;
+  color: #42534a;
+  font-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.flash-client__bill-actions button:first-child {
+  border-color: #1f8f49;
+}
+
+.flash-client__next-bill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 4px 4px;
+  gap: 10px;
+}
+
+.flash-client__next-bill div {
+  display: grid;
+  gap: 3px;
+}
+
+.flash-client__next-bill strong {
+  color: #375241;
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.flash-client__link-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #244d2f;
+  font-size: 10px;
+  font-weight: 800;
+  gap: 3px;
+  padding: 5px 0 0;
+}
+
+.flash-client__quick-section h2 {
+  margin: 17px 2px 10px;
+  font-size: 12px;
+  color: #36513e;
+}
+
+.flash-client__quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.flash-client__quick-action {
+  min-height: 65px;
+  background: white;
+  border: 0;
+  border-radius: 11px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  color: #596a60;
+  box-shadow: 0 2px 8px rgba(28, 58, 36, .04);
+}
+
+.flash-client__quick-action small {
+  font-size: 8px;
+  line-height: 1.05;
+  max-width: 70px;
+}
+
+.flash-client__quick-icon {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+
+.flash-client__quick-icon.green { color: #238948; background: #e5f4e8; }
+.flash-client__quick-icon.blue { color: #2672a5; background: #e7f2fb; }
+.flash-client__quick-icon.orange { color: #bd7722; background: #fff0da; }
+.flash-client__quick-icon.purple { color: #7660aa; background: #eee9fb; }
+.flash-client__quick-icon.red { color: #bc5a5a; background: #f9e6e6; }
+.flash-client__quick-icon.gray { color: #68746d; background: #edf0ed; }
+
+.flash-client__bottom-nav {
+  position: fixed;
+  bottom: 0;
+  width: min(100%, 430px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: rgba(255,255,255,.96);
+  border-top: 1px solid #e3e8e3;
+  padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+  z-index: 3;
+  backdrop-filter: blur(10px);
+}
+
+.flash-client__bottom-nav button {
+  border: 0;
+  background: transparent;
+  color: #9ba69f;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 9px;
+}
+
+.flash-client__bottom-nav button.is-active {
+  color: #1c8b48;
+  font-weight: 800;
+}
+
+.flash-client__auth-shell,
+.flash-client__tutorial-shell {
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: radial-gradient(circle at top right, #dcebdd 0, #f5f7f2 42%, #f5f7f2 100%);
+}
+
+.flash-client__auth-card,
+.flash-client__tutorial-card {
+  width: min(100%, 410px);
+  background: white;
+  border-radius: 24px;
+  padding: 30px 24px;
+  box-shadow: 0 16px 40px rgba(25, 62, 36, .1);
+}
+
+.flash-client__brand-lockup {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin-bottom: 40px;
+}
+
+.flash-client__auth-logo {
+  width: 145px;
+  height: 48px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.flash-client__brand-lockup span,
+.flash-client__eyebrow {
+  color: #258949;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.flash-client__auth-heading {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.flash-client__auth-heading h1,
+.flash-client__tutorial-card h1 {
+  color: #163c22;
+  font-size: 28px;
+  line-height: 1;
+  margin: 0;
+}
+
+.flash-client__auth-heading p,
+.flash-client__tutorial-card > p {
+  color: #7c8981;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.flash-client__form {
+  display: grid;
+  gap: 15px;
+}
+
+.flash-client__form label {
+  display: grid;
+  gap: 7px;
+  color: #496052;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.flash-client__form input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #dbe4dc;
+  border-radius: 12px;
+  padding: 13px 14px;
+  color: #24422d;
+  font-size: 15px;
+  outline: 0;
+}
+
+.flash-client__form input:focus {
+  border-color: #258949;
+  box-shadow: 0 0 0 3px rgba(37, 137, 73, .12);
+}
+
+.flash-client__password-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #dbe4dc;
+  border-radius: 12px;
+  padding: 0 12px;
+  color: #6d7d72;
+}
+
+.flash-client__password-field input {
+  border: 0;
+  padding: 13px 0;
+  box-shadow: none;
+}
+
+.flash-client__password-field input:focus {
+  box-shadow: none;
+}
+
+.flash-client__password-field button {
+  border: 0;
+  background: transparent;
+  color: #258949;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.flash-client__password-rules {
+  display: grid;
+  gap: 5px;
+  color: #88948c;
+  font-size: 11px;
+}
+
+.flash-client__password-rules span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.flash-client__password-rules span.is-ready {
+  color: #258949;
+}
+
+.flash-client__primary-button,
+.flash-client__secondary-button,
+.flash-client__back-button {
+  border: 0;
+  border-radius: 12px;
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.flash-client__primary-button {
+  color: white;
+  background: #1e7e3f;
+  box-shadow: 0 7px 16px rgba(30, 126, 63, .2);
+}
+
+.flash-client__primary-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.flash-client__secondary-button {
+  width: 100%;
+  margin-top: 12px;
+  background: #e4f2e7;
+  color: #1d7d3f;
+}
+
+.flash-client__back-button {
+  min-height: auto;
+  color: #5b6d61;
+  background: transparent;
+  padding: 0;
+  margin-bottom: 26px;
+  justify-content: flex-start;
+}
+
+.flash-client__form-error {
+  color: #bd5961;
+  font-size: 12px;
+  margin: -4px 0 0;
+}
+
+.flash-client__auth-note {
+  margin-top: 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #839087;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.flash-client__auth-note svg {
+  flex: 0 0 auto;
+  color: #258949;
+}
+
+.flash-client__tutorial-progress {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 35px;
+}
+
+.flash-client__tutorial-progress span {
+  height: 4px;
+  flex: 1;
+  border-radius: 5px;
+  background: #e3e9e3;
+}
+
+.flash-client__tutorial-progress span.is-active {
+  background: #258949;
+}
+
+.flash-client__tutorial-icon {
+  width: 51px;
+  height: 51px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  color: #258949;
+  background: #e4f2e7;
+  margin-bottom: 18px;
+}
+
+.flash-client__tutorial-card h1 {
+  margin: 8px 0 10px;
+}
+
+.flash-client__tutorial-step {
+  display: grid;
+  gap: 7px;
+  border: 1px solid #e1e9e2;
+  border-radius: 15px;
+  padding: 14px;
+  margin-top: 15px;
+  color: #708077;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.flash-client__tutorial-step strong {
+  color: #264a31;
+  font-size: 13px;
+}
+
+.flash-client__tutorial-step small {
+  color: #ad7676;
+  font-size: 10px;
+}
+
+.flash-client__loading {
+  display: grid;
+  place-items: center;
+  color: #258949;
+  font-weight: 800;
+}
+
+@media (min-width: 700px) {
+  .flash-client__bottom-nav {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 390px) {
+  .flash-client__content { padding-inline: 10px; }
+  .flash-client__offer-price { margin-right: 28px; }
+  .flash-client__offer-copy strong { font-size: 19px; }
+}
