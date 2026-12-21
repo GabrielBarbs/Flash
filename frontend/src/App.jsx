@@ -2341,6 +2341,10 @@ function DudeMonitoringPage({ onNavigate }) {
                 <div className="switch-special">
                   {interfaceLatest.filter((port) => /Bridge|vlan/i.test(port.interface_name)).map((port) => { const totalMbps = Number(port.rx_mbps || 0) + Number(port.tx_mbps || 0); return <div key={port.interface_index} onClick={() => setSelectedPort(String(port.interface_index))} className={`switch-special__port ${Number(port.status) === 1 ? "is-up" : "is-down"}`} data-tooltip={`${port.interface_name} • Fluxo total ${totalMbps.toFixed(3)} Mbps • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span>{port.interface_name}</span><small>Σ {totalMbps.toFixed(2)} Mbps</small></div>; })}
                 </div>
+                <div className="topology-links">
+                  <div className="topology-links__heading"><span className="panel-kicker">Enlaces detectados</span><strong>{state.links.length ? `${state.links.length} vizinho(s) LLDP/CDP` : "Nenhum vizinho informado"}</strong></div>
+                  {state.links.length ? state.links.map((link) => <div className="topology-link-row" key={link.id || `${link.local_interface_index}-${link.remote_device_ip || link.remote_device_name}`}><span>{link.local_interface_name || `Porta ${link.local_interface_index}`}</span><b>↔</b><span>{link.remote_device_name || link.remote_device_ip || "Vizinho desconhecido"}{link.remote_interface_name ? ` • ${link.remote_interface_name}` : ""}</span><small>{String(link.protocol || "lldp").toUpperCase()}</small></div>) : <p className="topology-links__empty">Ative o LLDP/CDP no equipamento e envie o coletor para preencher as conexões.</p>}
+                </div>
                 {renderPortDetail()}
                 <div className="switch-legend"><span><i className="legend-dot is-up" />Ativa</span><span><i className="legend-dot is-down" />Inativa</span><span><i className="legend-dot is-critical" />Alerta</span></div>
               </div>
