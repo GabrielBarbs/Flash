@@ -88,7 +88,7 @@ function ClientAuth({ onAuthenticated }) {
         name: response.cliente?.nome || "Cliente",
         plan: response.plano || "Plano não identificado",
         address: response.cliente?.endereco || "Endereço não cadastrado",
-        customerDataVersion: 3,
+        customerDataVersion: 4,
         clienteId: response.cliente?.id || null,
         contratoId: response.contratoId || null,
         firstAccessCompleted: true,
@@ -322,7 +322,7 @@ export default function ClientApp() {
   useEffect(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) || "null");
-      if (stored?.firstAccessCompleted && stored?.clienteId && stored?.customerDataVersion === 3) {
+      if (stored?.firstAccessCompleted && stored?.clienteId && stored?.customerDataVersion === 4) {
         setAuth(stored);
         setScreen("home");
         return;
