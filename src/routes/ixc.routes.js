@@ -268,6 +268,7 @@ function financeiroResumo(registros) {
     emissao: clean(titulo.data_emissao),
     valor: clean(titulo.valor),
     valorRecebido: clean(titulo.valor_recebido),
+    juros: clean(titulo.valor_juros || titulo.juros),
     pagamento: clean(titulo.data_recebimento),
     documento: clean(titulo.documento)
   }));
