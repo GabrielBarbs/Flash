@@ -1122,3 +1122,17 @@
   stroke-width: 2.2;
 }
 
+
+html, body {
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.flash-client__topbar {
+  padding-left: 29px;
+}
