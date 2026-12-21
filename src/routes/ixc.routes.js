@@ -1,4 +1,4 @@
-const { requestIXC } = require("../services/ixc.service");
+const { requestIXC, requestIXCAction } = require("../services/ixc.service");
 const {
   getPopDirectory,
   resolveConcentradorLabel,
@@ -19,6 +19,103 @@ function send(res, status, body) {
 
 function clean(value) {
   return value == null ? "" : String(value);
+}
+
+function pickStringByKeys(value, keys) {
+  if (!value || typeof value !== "object") return "";
+  for (const key of keys) {
+    if (typeof value[key] === "string" && value[key].trim()) return value[key].trim();
+  }
+  for (const child of Object.values(value)) {
+    if (child && typeof child === "object") {
+      const result = pickStringByKeys(child, keys);
+      if (result) return result;
+    }
+  }
+  return "";
+}
+
+function findBase64(value) {
+  if (typeof value === "string") {
+    const normalized = value.replace(/^data:application\/pdf;base64,/i, "").trim();
+    if (normalized.length > 100 && /^[A-Za-z0-9+/=\r\n]+$/.test(normalized)) return normalized;
+    return "";
+  }
+  if (!value || typeof value !== "object") return "";
+  for (const [key, child] of Object.entries(value)) {
+    if (/base64|pdf|arquivo|file|documento|data/i.test(key)) {
+      const result = findBase64(child);
+      if (result) return result;
+    }
+  }
+  for (const child of Object.values(value)) {
+    const result = findBase64(child);
+    if (result) return result;
+  }
+  return "";
+}
+
+function normalizePixAction(response) {
+  const codigoPix = pickStringByKeys(response, [
+    "pix_copia_cola",
+    "pixCopiaCola",
+    "codigo_pix",
+    "codigoPix",
+    "copia_cola",
+    "copiaCola",
+    "brcode",
+    "payload"
+  ]);
+  const qrCode = pickStringByKeys(response, [
+    "pix_qr_code",
+    "pixQrCode",
+    "qr_code_base64",
+    "qrCodeBase64",
+    "qr_code",
+    "qrCode"
+  ]);
+  return {
+    ok: Boolean(codigoPix || qrCode),
+    codigoPix,
+    qrCode
+  };
+}
+
+function normalizeBoletoAction(response) {
+  const pdfUrl = pickStringByKeys(response, [
+    "pdf_url",
+    "pdfUrl",
+    "link_boleto",
+    "linkBoleto",
+    "link",
+    "url"
+  ]);
+  return {
+    ok: Boolean(pdfUrl || findBase64(response)),
+    pdfUrl,
+    pdfBase64: findBase64(response)
+  };
+}
+
+async function obterFaturaDoCliente(faturaId, clienteId) {
+  const response = await requestIXC("fn_areceber", {
+    qtype: "fn_areceber.id",
+    query: faturaId,
+    oper: "=",
+    page: "1",
+    rp: "1",
+    sortname: "fn_areceber.id",
+    sortorder: "desc"
+  });
+  const fatura = (response.registros || [])[0] || null;
+  if (!fatura) return null;
+
+  const faturaClienteId = clean(fatura.id_cliente || fatura.cliente_id);
+  if (faturaClienteId && faturaClienteId === clienteId) return fatura;
+
+  const contratos = await obterContratos(clienteId);
+  const contratoIds = new Set(contratos.map((contrato) => clean(contrato.id)).filter(Boolean));
+  return contratoIds.has(clean(fatura.id_contrato)) ? fatura : null;
 }
 
 function clienteResumo(cliente) {
@@ -653,6 +750,59 @@ async function obterOrdensServico(clienteId) {
 
 async function handleIXCRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
+
+  const paymentMatch = url.pathname.match(/^\/api\/clientes\/faturas\/(\d+)\/(pix|boleto)$/);
+
+  if (req.method === "POST" && paymentMatch) {
+    const faturaId = paymentMatch[1];
+    const tipoPagamento = paymentMatch[2];
+    const clienteId = clean(url.searchParams.get("clienteId"));
+
+    if (!/^\d+$/.test(clienteId)) {
+      send(res, 400, { error: "clienteId é obrigatório" });
+      return true;
+    }
+
+    try {
+      const fatura = await obterFaturaDoCliente(faturaId, clienteId);
+      if (!fatura) {
+        send(res, 404, { error: "Fatura não encontrada para este cliente" });
+        return true;
+      }
+
+      if (tipoPagamento === "pix") {
+        const response = await requestIXCAction("get_pix", { id_areceber: faturaId });
+        const pix = normalizePixAction(response);
+        if (!pix.ok) {
+          send(res, 422, { error: "O IXC não disponibilizou o Pix para esta fatura" });
+          return true;
+        }
+        send(res, 200, { faturaId, ...pix });
+        return true;
+      }
+
+      const response = await requestIXCAction("get_boleto", {
+        boletos: faturaId,
+        juro: "",
+        multa: "",
+        atualiza_boleto: "",
+        tipo_boleto: "arquivo",
+        base64: "S",
+        layout_impressao: ""
+      });
+      const boleto = normalizeBoletoAction(response);
+      if (!boleto.ok) {
+        send(res, 422, { error: "O IXC não disponibilizou o boleto para esta fatura" });
+        return true;
+      }
+      send(res, 200, { faturaId, ...boleto });
+    } catch (error) {
+      console.error(`IXC pagamento ${tipoPagamento}:`, error.message);
+      send(res, 502, { error: `Não foi possível gerar o pagamento por ${tipoPagamento} agora` });
+    }
+
+    return true;
+  }
 
   if (req.method === "GET" && url.pathname === "/api/ixc/clientes/resumo") {
     try {
