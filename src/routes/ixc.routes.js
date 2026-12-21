@@ -61,8 +61,11 @@ function normalizePixAction(response) {
     "pixCopiaCola",
     "codigo_pix",
     "codigoPix",
+    "codigo",
     "copia_cola",
     "copiaCola",
+    "copiaecola",
+    "pix",
     "brcode",
     "payload"
   ]);
