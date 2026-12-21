@@ -57,7 +57,7 @@ function findBase64(value) {
 
 function looksLikePixCode(value) {
   const text = String(value || "").trim().replace(/^["']|["']$/g, "");
-  return text.length >= 20 && (/^000201/.test(text) || /br\\.gov\\.bcb\\.pix/i.test(text));
+  return text.length >= 20 && (/^000201/.test(text) || /br\.gov\.bcb\.pix/i.test(text));
 }
 
 function findPixCode(value, keys = []) {
