@@ -2335,7 +2335,9 @@ function DudeMonitoringPage({ onNavigate }) {
                     const active = Number(port.status) === 1;
                     const critical = getPortAlerts(port).length > 0;
                     const totalMbps = Number(port.rx_mbps || 0) + Number(port.tx_mbps || 0);
-                    return <div key={port.interface_index} className={`switch-port ${active ? "is-up" : "is-down"} ${critical ? "is-critical" : ""}`} onClick={() => setSelectedPort(String(port.interface_index))} data-tooltip={`${port.interface_name} • Fluxo total ${totalMbps.toFixed(3)} Mbps • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span className="switch-port__index">{port.interface_index}</span><small>Σ {totalMbps.toFixed(2)}</small></div>;
+                    const link = linksByPort.get(String(port.interface_index)) || state.links.find((item) => String(item.local_interface_name || "").toLowerCase() === String(port.interface_name || "").toLowerCase());
+                    const linkLabel = link ? `↔ ${link.remote_device_name || link.remote_device_ip || "vizinho"}` : "";
+                    return <div key={port.interface_index} className={`switch-port ${active ? "is-up" : "is-down"} ${critical ? "is-critical" : ""} ${link ? "has-link" : ""}`} onClick={() => setSelectedPort(String(port.interface_index))} data-tooltip={`${port.interface_name} ${linkLabel} • Fluxo total ${totalMbps.toFixed(3)} Mbps • RX ${Number(port.rx_mbps || 0).toFixed(2)} Mbps • TX ${Number(port.tx_mbps || 0).toFixed(2)} Mbps`}><span className="switch-port__index">{port.interface_index}</span><small>Σ {totalMbps.toFixed(2)}</small></div>;
                   })}
                 </div>
                 <div className="switch-special">
