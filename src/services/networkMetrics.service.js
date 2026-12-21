@@ -9,7 +9,7 @@ const { formatCustomerAddress } = require("../utils/address");
 
 let invalidDurationRepairDone = false;
 let offlineCauseBackfillRunning = false;
-let lastOfflineCauseBackfill = { at: null, pending: 0, queried: 0, updated: 0, failed: 0, lastError: "" };
+let lastOfflineCauseBackfill = { at: null, pending: 0, queried: 0, updated: 0, failed: 0, responsesWithRows: 0, sample: null, lastError: "" };
 
 async function withDb(fn) {
   const client = new Client(db);
@@ -190,6 +190,8 @@ async function backfillOfflineCauses(batchSize = 80) {
       let queried = 0;
       let failed = 0;
       let lastError = "";
+      let responsesWithRows = 0;
+      let sample = null;
       let cursor = 0;
       const workers = Math.min(6, jobs.length);
 
@@ -209,8 +211,10 @@ async function backfillOfflineCauses(batchSize = 80) {
               sortorder: "desc"
             });
             queried += 1;
+            const sessions = response.registros || [];
+            if (sessions.length) responsesWithRows += 1;
             for (const event of events) {
-              const cause = findCauseForOfflineEvent(event, response.registros || []);
+              const cause = findCauseForOfflineEvent(event, sessions);
               if (!cause) continue;
               const result = await client.query(`
                 UPDATE cliente_offline_eventos
@@ -219,6 +223,18 @@ async function backfillOfflineCauses(batchSize = 80) {
                   AND NULLIF(TRIM(causa_radius), '') IS NULL
               `, [event.id, cause]);
               updated += result.rowCount;
+            }
+            if (!sample && sessions.length) {
+              sample = {
+                login,
+                eventStart: events[0]?.inicio_offline || null,
+                rows: sessions.length,
+                first: sessions.slice(0, 3).map((row) => ({
+                  start: row.acctstarttime || null,
+                  stop: row.acctstoptime || null,
+                  cause: extractRadiusCause(row)
+                }))
+              };
             }
           } catch (error) {
             failed += 1;
@@ -229,7 +245,7 @@ async function backfillOfflineCauses(batchSize = 80) {
       }
 
       await Promise.all(Array.from({ length: workers }, () => worker()));
-      return { pending: pending.rows.length, queried, updated, failed, lastError };
+      return { pending: pending.rows.length, queried, updated, failed, responsesWithRows, sample, lastError };
     });
     lastOfflineCauseBackfill = { ...result, at: new Date().toISOString() };
     return result;
