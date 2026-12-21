@@ -1180,3 +1180,46 @@ body::-webkit-scrollbar {
 .flash-client__topbar-row {
   height: 108px;
 }
+
+
+/* Fixed glass navigation dock */
+.flash-client__floating-nav {
+  position: fixed;
+  left: 50%;
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 32px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 27px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 36px;
+  background: rgba(255, 255, 255, .58);
+  box-shadow: 0 12px 28px rgba(17, 51, 27, .14), inset 0 1px 0 rgba(255, 255, 255, .8);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.flash-client__floating-nav button {
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 2px 8px rgba(17, 51, 27, .04);
+}
+
+.flash-client__floating-nav button.is-active {
+  background: #d4ebd0;
+}
+
+.flash-client__content {
+  padding-bottom: 116px;
+}
