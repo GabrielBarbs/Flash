@@ -1186,6 +1186,7 @@ body::-webkit-scrollbar {
   min-height: 87px;
   padding-top: 0;
   padding-bottom: 0;
+}
 
 .flash-client__statusbar,
 .flash-client__dynamic-island,
