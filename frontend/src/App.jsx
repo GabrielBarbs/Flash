@@ -2187,7 +2187,7 @@ function DudeMonitoringPage({ onNavigate }) {
             </div>
             <div className="monitor-detail__columns">
               <div>
-                <span className="detail-label">Latência nas últimas coletas</span>
+                <span className="detail-label">Latência nas últimas coletas • {periodHistory.length} coletas no período</span>
                 <div className="metric-bars">
                   {history.map((metric, index) => (
                     <div className="metric-bar-item" key={metric.id || index} data-tooltip={`${Number(metric.latency_ms || 0).toFixed(3)} ms • ${metric.collected_at ? new Date(metric.collected_at).toLocaleString("pt-BR") : ""}`}>
