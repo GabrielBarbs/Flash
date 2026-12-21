@@ -2370,3 +2370,143 @@ body::-webkit-scrollbar {
   justify-content: center;
   width: 100%;
 }
+
+
+/* Reference layout lock */
+.flash-client__all-invoices-content .flash-client__invoice-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  height: 45px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 24px;
+  background: #ffffff;
+}
+
+.flash-client__all-invoices-content .flash-client__invoice-filters button {
+  height: 37px;
+  min-height: 37px;
+  padding: 0;
+  border-radius: 20px;
+  color: #25452e;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.flash-client__all-invoices-content .flash-client__invoice-filters button.is-active {
+  background: #11331b;
+  color: #ffffff;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice {
+  margin: 24px 0 0;
+  padding: 25px 25px 26px;
+  border: 2px solid #dce7de;
+  border-radius: 19px;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice.is-overdue {
+  border-color: #f19ba0;
+  background: #fffafa;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-heading {
+  display: flex;
+  width: 100%;
+  min-height: 30px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-heading > span {
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: #e7f2e8;
+  color: #557360;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice.is-overdue .flash-client__featured-invoice-heading > span {
+  background: #fff0f0;
+  color: #bd3946;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-heading > small {
+  margin-left: 16px;
+  color: #7a887f;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-amount {
+  display: block;
+  margin: 16px 0 0;
+  color: #11331b;
+  font-size: 31px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: left;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-plan {
+  display: block;
+  margin: 9px 0 0;
+  color: #52645a;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-date {
+  display: block;
+  margin: 3px 0 0;
+  color: #52645a;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.flash-client__all-invoices-content .flash-client__pay-now {
+  display: flex;
+  width: 100%;
+  min-height: 50px;
+  margin: 20px 0 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 26px;
+  background: #18ae93;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoices {
+  margin-top: 31px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoices h3 {
+  margin: 0 4px 11px;
+  color: #7c897f;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoices-list {
+  overflow: hidden;
+  border-radius: 19px;
+  background: #ffffff;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoice-summary {
+  min-height: 72px;
+  padding: 14px 17px;
+}
