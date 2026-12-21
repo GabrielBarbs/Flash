@@ -2134,3 +2134,26 @@ body::-webkit-scrollbar {
   text-align: center;
   font-size: 11px;
 }
+
+
+/* Preservar a proporção antiga do banner e suavizar o movimento. */
+.flash-client__banner-viewport {
+  aspect-ratio: 353 / 136;
+  height: auto;
+}
+
+.flash-client__banner-track {
+  height: 100%;
+  transition: transform .82s cubic-bezier(.22, 1, .36, 1);
+}
+
+.flash-client__banner-slide {
+  height: 100%;
+}
+
+.flash-client__offer-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
