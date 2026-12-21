@@ -306,25 +306,27 @@ function HomeScreen({ auth, onLogout }) {
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
   const invoiceData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
+  const invoiceCards = useMemo(() => {
+    const cards = [invoiceData.current, invoiceData.next].filter(Boolean);
+    return cards.filter((invoice, index) => (
+      cards.findIndex((item) => invoiceKey(item) === invoiceKey(invoice)) === index
+    ));
+  }, [invoiceData]);
+
   const selectedInvoice = useMemo(() => {
     if (!selectedInvoiceId) return invoiceData.current;
-    return invoiceData.openInvoices.find((invoice) => invoiceKey(invoice) === selectedInvoiceId) || invoiceData.current;
-  }, [invoiceData, selectedInvoiceId]);
-  const selectedInvoiceIndex = selectedInvoice
-    ? invoiceData.openInvoices.findIndex((invoice) => invoiceKey(invoice) === invoiceKey(selectedInvoice))
-    : -1;
-  const nextInvoice = selectedInvoiceIndex >= 0 ? invoiceData.openInvoices[selectedInvoiceIndex + 1] || null : null;
-  const currentInvoiceIsOverdue = selectedInvoice?.days < 0;
+    return invoiceCards.find((invoice) => invoiceKey(invoice) === selectedInvoiceId) || invoiceData.current;
+  }, [invoiceCards, invoiceData.current, selectedInvoiceId]);
 
   useEffect(() => {
     const fallbackKey = invoiceKey(invoiceData.current);
     setSelectedInvoiceId((previous) => (
-      previous && invoiceData.openInvoices.some((invoice) => invoiceKey(invoice) === previous)
+      previous && invoiceCards.some((invoice) => invoiceKey(invoice) === previous)
         ? previous
         : fallbackKey
     ));
     setPaymentState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
-  }, [invoiceData]);
+  }, [invoiceCards, invoiceData.current]);
 
   function resetPaymentState() {
     setPaymentState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
@@ -412,6 +414,65 @@ function HomeScreen({ auth, onLogout }) {
     }
   }
 
+  function renderInvoiceCard(invoice) {
+    const isExpanded = invoiceKey(invoice) === invoiceKey(selectedInvoice);
+    const isOverdue = invoice.days < 0;
+
+    return (
+      <article className={"flash-client__invoice-accordion" + (isExpanded ? " is-open" : "")} key={invoiceKey(invoice)}>
+        <button
+          type="button"
+          className="flash-client__invoice-summary"
+          onClick={() => openInvoice(invoice)}
+          aria-expanded={isExpanded}
+        >
+          <span>
+            <strong>Fatura de {formatInvoiceMonth(invoice.date)}</strong>
+            <small>{invoiceDueLabel(invoice)}</small>
+          </span>
+          <strong>
+            {formatCurrency(invoice.amount)}
+            <ChevronDown className="flash-client__invoice-chevron" size={16} strokeWidth={2.4} />
+          </strong>
+        </button>
+
+        <div className="flash-client__invoice-panel" aria-hidden={!isExpanded}>
+          <div className={"flash-client__bill-warning" + (isOverdue ? " is-overdue" : "")}>
+            <div>
+              <span>{invoiceDueLabel(invoice)}</span>
+              <strong>{formatCurrency(invoice.amount)}</strong>
+              <small>Vencimento em {formatInvoiceDate(invoice.date)}</small>
+            </div>
+            <div className="flash-client__bill-actions">
+              <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}>
+                <PixGlyph /> {paymentState.loading === "pix" ? "Gerando..." : "Pix"}
+              </button>
+              <button type="button" onClick={handleBoletoPayment} disabled={Boolean(paymentState.loading)}>
+                <BarcodeGlyph /> {paymentState.loading === "boleto" ? "Gerando..." : "Boleto"}
+              </button>
+            </div>
+            {paymentState.kind === "pix" && (
+              <div className="flash-client__pix-panel">
+                <strong>Pix copia e cola</strong>
+                {paymentState.qrCode && (
+                  <img
+                    src={paymentState.qrCode.startsWith("data:image") || paymentState.qrCode.startsWith("http") ? paymentState.qrCode : `data:image/png;base64,${paymentState.qrCode}`}
+                    alt="QR Code Pix"
+                  />
+                )}
+                {paymentState.pixCode && <textarea readOnly value={paymentState.pixCode} aria-label="Código Pix copia e cola" />}
+                {paymentState.pixCode && <button type="button" onClick={() => navigator.clipboard?.writeText(paymentState.pixCode)}>Copiar código Pix</button>}
+              </div>
+            )}
+            {paymentState.message && paymentState.kind !== "pix" && (
+              <small className={"flash-client__payment-feedback " + (paymentState.kind === "error" ? "is-error" : "")}>{paymentState.message}</small>
+            )}
+          </div>
+        </div>
+      </article>
+    );
+  }
+
   const quickActions = useMemo(() => [
     { label: "Alterar Rede Wi-Fi", icon: Wifi, tone: "green" },
     { label: "Extrato de Consumo", icon: RadioTower, tone: "green" },
@@ -453,46 +514,9 @@ function HomeScreen({ auth, onLogout }) {
 
         <section className="flash-client__bill-card">
           <div className="flash-client__section-title"><span>Faturas</span><small>Fatura do financeiro</small></div>
-          <div className={"flash-client__bill-warning" + (currentInvoiceIsOverdue ? " is-overdue" : "")}>
-            <div>
-              <span>{invoiceDueLabel(selectedInvoice)}</span>
-              <strong>{formatCurrency(selectedInvoice?.amount)}</strong>
-              <small>{selectedInvoice ? `Vencimento em ${formatInvoiceDate(selectedInvoice.date)}` : "Não há faturas pendentes no momento."}</small>
-            </div>
-            <div className="flash-client__bill-actions">
-              <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}><PixGlyph /> {paymentState.loading === "pix" ? "Gerando..." : "Pix"}</button>
-              <button type="button" onClick={handleBoletoPayment} disabled={Boolean(paymentState.loading)}><BarcodeGlyph /> {paymentState.loading === "boleto" ? "Gerando..." : "Boleto"}</button>
-            </div>
-            {paymentState.kind === "pix" && (
-              <div className="flash-client__pix-panel">
-                <strong>Pix copia e cola</strong>
-                {paymentState.qrCode && (
-                  <img
-                    src={paymentState.qrCode.startsWith("data:image") || paymentState.qrCode.startsWith("http") ? paymentState.qrCode : `data:image/png;base64,${paymentState.qrCode}`}
-                    alt="QR Code Pix"
-                  />
-                )}
-                {paymentState.pixCode && <textarea readOnly value={paymentState.pixCode} aria-label="Código Pix copia e cola" />}
-                {paymentState.pixCode && <button type="button" onClick={() => navigator.clipboard?.writeText(paymentState.pixCode)}>Copiar código Pix</button>}
-              </div>
-            )}
-            {paymentState.message && paymentState.kind !== "pix" && (
-              <small className={"flash-client__payment-feedback " + (paymentState.kind === "error" ? "is-error" : "")}>{paymentState.message}</small>
-            )}
+          <div className="flash-client__invoice-list">
+            {invoiceCards.map(renderInvoiceCard)}
           </div>
-          <button
-            className="flash-client__next-bill"
-            type="button"
-            onClick={() => openInvoice(nextInvoice)}
-            disabled={!nextInvoice}
-            aria-label={nextInvoice ? `Abrir fatura de ${formatInvoiceMonth(nextInvoice.date)}` : "Não há próxima fatura"}
-          >
-            <div>
-              <strong>{nextInvoice ? `Fatura de ${formatInvoiceMonth(nextInvoice.date)}` : "Nenhuma próxima fatura"}</strong>
-              <small>{nextInvoice ? `Vence em ${formatInvoiceDate(nextInvoice.date)} · ${invoiceDueLabel(nextInvoice)}` : "Não há outra fatura em aberto."}</small>
-            </div>
-            <strong>{formatCurrency(nextInvoice?.amount)} <ChevronRight size={16} /></strong>
-          </button>
           <button className="flash-client__link-button" type="button">Ver mais faturas <ChevronRight size={15} /></button>
         </section>
 
