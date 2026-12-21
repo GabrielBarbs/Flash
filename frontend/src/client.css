@@ -1275,7 +1275,7 @@ body::-webkit-scrollbar {
   height: 58px;
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, .68);
-  background: rgba(255, 255, 255, .28);
+  background: rgba(255, 255, 255, .62);
   box-shadow: 0 2px 8px rgba(17, 51, 27, .04);
   pointer-events: auto;
 }
