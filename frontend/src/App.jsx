@@ -1975,6 +1975,7 @@ function isTestRecord(value) { return /^teste\b/i.test(String(value || "").trim(
 function DudeMonitoringPage({ onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", metricas: [], latestMetricas: [], incidentes: [], interfaces: [], oltHealth: null });
   const [selectedDevice, setSelectedDevice] = useState(null);
+  const [detailMetricas, setDetailMetricas] = useState([]);
   const [selectedPort, setSelectedPort] = useState(null);
   const [detailPeriod, setDetailPeriod] = useState("24h");
   const [overviewPeriod, setOverviewPeriod] = useState("24h");
@@ -1997,17 +1998,25 @@ function DudeMonitoringPage({ onNavigate }) {
   useEffect(() => {
     const deviceIp = selectedDevice && /^\d{1,3}(?:\.\d{1,3}){3}$/.test(selectedDevice) ? selectedDevice : "";
     if (!deviceIp) {
+      setDetailMetricas([]);
       setState((current) => ({ ...current, interfaces: [] }));
       return undefined;
     }
 
     let active = true;
-    getDudeInterfaces(deviceIp, 500, true)
-      .then((data) => {
-        if (active) setState((current) => ({ ...current, interfaces: data.interfaces || [] }));
+    Promise.all([
+      getDudeMetrics(20000, false, deviceIp),
+      getDudeInterfaces(deviceIp, 500, true),
+    ])
+      .then(([metrics, interfaces]) => {
+        if (!active) return;
+        setDetailMetricas(metrics.metricas || []);
+        setState((current) => ({ ...current, interfaces: interfaces.interfaces || [] }));
       })
       .catch(() => {
-        if (active) setState((current) => ({ ...current, interfaces: [] }));
+        if (!active) return;
+        setDetailMetricas([]);
+        setState((current) => ({ ...current, interfaces: [] }));
       });
 
     return () => { active = false; };
@@ -2156,7 +2165,9 @@ function DudeMonitoringPage({ onNavigate }) {
   function renderDetail(item) {
     const key = item.device_ip || item.device_name;
     const cutoff = detailPeriod === "24h" ? Date.now() - 86400000 : detailPeriod === "7d" ? Date.now() - 7 * 86400000 : detailPeriod === "30d" ? Date.now() - 30 * 86400000 : 0;
-    const history = (metricsByDevice.get(key) || []).filter((metric) => !cutoff || new Date(metric.collected_at).getTime() >= cutoff).slice(0, 48).reverse();
+    const historySource = detailMetricas.length ? detailMetricas : (metricsByDevice.get(key) || []);
+    const periodHistory = historySource.filter((metric) => !cutoff || new Date(metric.collected_at).getTime() >= cutoff);
+    const history = periodHistory.slice(0, detailPeriod === "all" ? 120 : 48).reverse();
     const incidents = (incidentsByDevice.get(key) || []).slice(0, 5);
     const maxLatency = Math.max(...history.map((metric) => Number(metric.latency_ms || 0)), 1);
 
