@@ -7,6 +7,7 @@ const { handleIXCRoutes } = require("./routes/ixc.routes");
 const { handleDudeRoutes } = require("./routes/dude.routes");
 const { handleDudeMetricsRoutes } = require("./routes/dudeMetrics.routes");
 const { handleDudeInterfaceRoutes } = require("./routes/dudeInterface.routes");
+const { handleDudeLinkRoutes } = require("./routes/dudeLink.routes");
 const { handleSmartOLTRoutes } = require("./routes/smartolt.routes");
 const { handleSmartOLTMappingRoutes } = require("./routes/smartoltMapping.routes");
 const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
@@ -103,6 +104,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleDudeRoutes(req, res)) return;
     if (await handleDudeMetricsRoutes(req, res)) return;
     if (await handleDudeInterfaceRoutes(req, res)) return;
+    if (await handleDudeLinkRoutes(req, res)) return;
     if (await handleSmartOLTRoutes(req, res)) return;
     if (await handleSmartOLTMappingRoutes(req, res)) return;
     if (await handleSmartOLTEventRoutes(req, res)) return;
