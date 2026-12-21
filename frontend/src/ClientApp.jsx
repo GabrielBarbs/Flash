@@ -276,11 +276,6 @@ function HomeScreen({ auth, onLogout }) {
   return (
     <main className="flash-client">
       <header className="flash-client__topbar">
-        <div className="flash-client__statusbar" aria-hidden="true">
-          <strong>09:39</strong>
-          <span className="flash-client__dynamic-island" />
-          <span className="flash-client__status-icons"><i /><i /><i /><b>89</b></span>
-        </div>
         <div className="flash-client__topbar-row">
           <FlashLogo className="flash-client__logo" />
           <div className="flash-client__profile">
