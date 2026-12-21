@@ -1538,7 +1538,7 @@ body::-webkit-scrollbar {
 /* Invoice accordion */
 .flash-client__invoice-list {
   display: grid;
-  gap: 8px;
+  gap: 2px;
   margin-top: 11px;
 }
 
@@ -1611,13 +1611,17 @@ body::-webkit-scrollbar {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows .32s ease, opacity .22s ease;
+  transition:
+    grid-template-rows .46s cubic-bezier(.22, 1, .36, 1),
+    opacity .34s ease;
+  will-change: grid-template-rows, opacity;
 }
 
 .flash-client__invoice-panel > .flash-client__bill-warning {
   min-height: 0;
   margin-top: 0;
   overflow: hidden;
+  transition: margin-top .46s cubic-bezier(.22, 1, .36, 1);
 }
 
 .flash-client__invoice-accordion.is-open .flash-client__invoice-panel {
@@ -1626,5 +1630,5 @@ body::-webkit-scrollbar {
 }
 
 .flash-client__invoice-accordion.is-open .flash-client__invoice-panel > .flash-client__bill-warning {
-  margin-top: 8px;
+  margin-top: 4px;
 }
