@@ -1,5 +1,6 @@
 const { Client } = require("pg");
 const { db } = require("../config/env");
+const { requestIXC } = require("./ixc.service");
 const {
   resolveConcentradorForLogin,
   resolveConcentradoresForItems
@@ -7,6 +8,7 @@ const {
 const { formatCustomerAddress } = require("../utils/address");
 
 let invalidDurationRepairDone = false;
+let offlineCauseBackfillRunning = false;
 
 async function withDb(fn) {
   const client = new Client(db);
@@ -97,6 +99,7 @@ async function ensureTables(client) {
 
 function parseDate(value) {
   if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
 
   const raw = String(value).trim();
   const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
@@ -110,7 +113,9 @@ function parseDate(value) {
 function normalizePhysicalCause(value) {
   const raw = String(value || "").trim();
   const key = raw.toLowerCase().replace(/[\s_]+/g, "-");
-  if (!raw) return { code: "UNKNOWN", label: "Não confirmada", raw: "" };
+  if (!raw || /^(nao|não)-confirmad[ao]$|^unknown$|^não-informad[ao]$|^nao-informad[ao]$/.test(key)) {
+    return { code: "UNKNOWN", label: "Não confirmada", raw: "" };
+  }
   if (/lost-?carrier|lost-?service|(^|-)los($|-)|loss|signal|portadora/.test(key)) {
     return { code: "LOS", label: "LOS / perda de sinal", raw };
   }
@@ -118,6 +123,112 @@ function normalizePhysicalCause(value) {
     return { code: "POWER", label: "Power fail / falha de energia", raw };
   }
   return { code: "OTHER", label: raw, raw };
+}
+
+function extractRadiusCause(row) {
+  return String(
+    row?.acctterminatecause ||
+    row?.acct_terminate_cause ||
+    row?.terminate_cause ||
+    row?.terminateCause ||
+    row?.motivo_desconexao ||
+    row?.motivo ||
+    ""
+  ).trim();
+}
+
+function findCauseForOfflineEvent(event, sessions) {
+  const start = parseDate(event.inicio_offline);
+  if (!start || !Array.isArray(sessions)) return "";
+
+  const candidates = sessions
+    .map((session) => ({
+      cause: extractRadiusCause(session),
+      stop: parseDate(session.acctstoptime || session.stop || session.fim),
+    }))
+    .filter((item) => item.cause && item.stop);
+
+  if (!candidates.length) return "";
+
+  const before = candidates
+    .filter((item) => item.stop.getTime() <= start.getTime() + 5 * 60 * 1000)
+    .sort((a, b) => Math.abs(a.stop - start) - Math.abs(b.stop - start));
+
+  return before[0]?.cause || "";
+}
+
+// Polling events predate the radacct monitor and therefore may not have a
+// cause_radius saved. Reconcile them in small batches using the IXC session
+// history, keeping the work bounded so the IXC is not overloaded.
+async function backfillOfflineCauses(batchSize = 80) {
+  if (offlineCauseBackfillRunning) return { skipped: true };
+  offlineCauseBackfillRunning = true;
+
+  try {
+    return await withDb(async (client) => {
+      await ensureTables(client);
+      const pending = await client.query(`
+        SELECT id, login, inicio_offline
+        FROM cliente_offline_eventos
+        WHERE NULLIF(TRIM(causa_radius), '') IS NULL
+          AND NULLIF(TRIM(login), '') IS NOT NULL
+        ORDER BY inicio_offline DESC
+        LIMIT $1
+      `, [Math.max(1, Math.min(200, Number(batchSize) || 80))]);
+
+      const byLogin = new Map();
+      for (const event of pending.rows) {
+        const login = String(event.login || "").trim();
+        if (!login) continue;
+        if (!byLogin.has(login)) byLogin.set(login, []);
+        byLogin.get(login).push(event);
+      }
+
+      const jobs = [...byLogin.entries()];
+      let updated = 0;
+      let queried = 0;
+      let cursor = 0;
+      const workers = Math.min(6, jobs.length);
+
+      async function worker() {
+        while (cursor < jobs.length) {
+          const index = cursor;
+          cursor += 1;
+          const [login, events] = jobs[index];
+          try {
+            const response = await requestIXC("radacct", {
+              qtype: "radacct.username",
+              query: login,
+              oper: "=",
+              page: "1",
+              rp: "100",
+              sortname: "radacct.acctstarttime",
+              sortorder: "desc"
+            });
+            queried += 1;
+            for (const event of events) {
+              const cause = findCauseForOfflineEvent(event, response.registros || []);
+              if (!cause) continue;
+              const result = await client.query(`
+                UPDATE cliente_offline_eventos
+                SET causa_radius = $2
+                WHERE id = $1
+                  AND NULLIF(TRIM(causa_radius), '') IS NULL
+              `, [event.id, cause]);
+              updated += result.rowCount;
+            }
+          } catch (error) {
+            console.warn(`Backfill de causa IXC (${login}):`, error.message);
+          }
+        }
+      }
+
+      await Promise.all(Array.from({ length: workers }, () => worker()));
+      return { pending: pending.rows.length, queried, updated };
+    });
+  } finally {
+    offlineCauseBackfillRunning = false;
+  }
 }
 
 async function recordNetworkSnapshot({ cliente, rede, equipamentos, ordensServico }) {
@@ -301,7 +412,8 @@ module.exports = {
   getOfflineHistory,
   getOpenOfflineEvents,
   getRecentEstimatedRecoveries,
-  correctRecoveredEvent
+  correctRecoveredEvent,
+  backfillOfflineCauses
 };
 
 
