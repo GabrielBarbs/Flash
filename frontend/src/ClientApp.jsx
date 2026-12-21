@@ -146,10 +146,6 @@ function PixGlyph() {
   );
 }
 
-function CardGlyph() {
-  return <CreditCard size={17} strokeWidth={2.4} aria-hidden="true" />;
-}
-
 function BarcodeGlyph() {
   return <Barcode size={18} strokeWidth={2.4} aria-hidden="true" />;
 }
@@ -429,7 +425,6 @@ function HomeScreen({ auth, onLogout }) {
             <div className="flash-client__bill-actions">
               <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}><PixGlyph /> {paymentState.loading === "pix" ? "Gerando..." : "Pix"}</button>
               <button type="button" onClick={handleBoletoPayment} disabled={Boolean(paymentState.loading)}><BarcodeGlyph /> {paymentState.loading === "boleto" ? "Gerando..." : "Boleto"}</button>
-              <button type="button"><CardGlyph /> Cartão</button>
             </div>
             {paymentState.kind === "pix" && (
               <div className="flash-client__pix-panel">
