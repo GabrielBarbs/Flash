@@ -120,6 +120,13 @@ function invoiceDateSummary(invoice) {
   return `${prefix} ${formatInvoiceDate(invoice.date)}${suffix}`;
 }
 
+function invoiceUpcomingSummary(invoice) {
+  if (!invoice?.date) return "Vencimento não informado";
+  if (invoice.days < 0) return `Venceu em ${formatInvoiceDate(invoice.date)}`;
+  if (invoice.days === 0) return `Vence ${formatInvoiceDate(invoice.date)} · hoje`;
+  return `Vence ${formatInvoiceDate(invoice.date)} · em ${invoice.days} ${invoice.days === 1 ? "dia" : "dias"}`;
+}
+
 function invoiceDueLabel(invoice) {
   if (!invoice) return "Nenhuma fatura em aberto";
   if (invoice.days < 0) {
@@ -536,7 +543,7 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
         <button type="button" className="flash-client__upcoming-invoice-summary" onClick={() => toggleInvoice(invoice)} aria-expanded={expanded}>
           <div>
             <strong>Fatura de {formatInvoiceMonth(invoice.date)}</strong>
-            <small>{paid ? "Pagamento confirmado" : `Vence ${formatInvoiceDate(invoice.date)} · ${invoiceDueLabel(invoice)}`}</small>
+            <small>{paid ? "Pagamento confirmado" : invoiceUpcomingSummary(invoice)}</small>
           </div>
           <strong>{formatCurrency(invoice.amount)} <ChevronRight size={16} /></strong>
         </button>
