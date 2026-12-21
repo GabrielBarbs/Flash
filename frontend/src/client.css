@@ -233,7 +233,7 @@
 .flash-client__bill-warning {
   margin-top: 11px;
   background: white;
-  border: 1px solid #e8a5a8;
+  border: 1px solid #dce7de;
   border-radius: 12px;
   padding: 11px;
 }
@@ -244,9 +244,18 @@
 }
 
 .flash-client__bill-warning span {
-  color: #e66c75;
+  color: #557360;
   font-size: 9px;
   font-weight: 800;
+}
+
+.flash-client__bill-warning.is-overdue {
+  background: #fffafa;
+  border-color: #e8a5a8;
+}
+
+.flash-client__bill-warning.is-overdue span {
+  color: #e66c75;
 }
 
 .flash-client__bill-warning strong {
