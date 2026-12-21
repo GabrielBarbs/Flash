@@ -876,8 +876,17 @@ async function handleIXCRoutes(req, res) {
         contratos.find((contrato) => contrato.statusInternet === "A" || contrato.status === "A") ||
         contratos[0] ||
         null;
-      const financeiroAtual = contratoAtual ? await obterFinanceiro([contratoAtual]) : [];
-      const faturas = financeiroAtual[0]?.titulos || [];
+      const financeiroAtual = contratos.length ? await obterFinanceiro(contratos) : [];
+      const faturas = Array.from(
+        new Map(
+          financeiroAtual
+            .flatMap((financeiro) => financeiro.titulos || [])
+            .map((fatura) => [
+              fatura.id || `${fatura.vencimento}:${fatura.valor}:${fatura.documento}`,
+              fatura
+            ])
+        ).values()
+      );
 
       send(res, 200, {
         ok: true,
