@@ -1155,3 +1155,11 @@ body::-webkit-scrollbar {
   text-align: center;
   padding-inline: 8px;
 }
+
+.flash-client__bill-warning {
+  padding: 10px 15px 9px;
+}
+
+.flash-client__next-bill {
+  padding: 10px 12px;
+}
