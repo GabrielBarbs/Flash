@@ -15,6 +15,12 @@ function clean(value) {
 function parseIXCDate(value) {
   if (!value) return null;
   const raw = String(value).trim();
+  const brazilian = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}:\d{2}:\d{2}))?$/);
+  if (brazilian) {
+    const [, day, month, year, time = "00:00:00"] = brazilian;
+    const parsedBrazilian = new Date(`${year}-${month}-${day}T${time}-03:00`);
+    return Number.isNaN(parsedBrazilian.getTime()) ? null : parsedBrazilian;
+  }
   const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw);
   const normalized = raw.replace(" ", "T");
   const d = new Date(hasTimezone ? normalized : `${normalized}-03:00`);
