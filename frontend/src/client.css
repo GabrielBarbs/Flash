@@ -1280,7 +1280,13 @@ body::-webkit-scrollbar {
   pointer-events: auto;
 }
 
-.flash-client__floating-nav button.is-active,
+/* Os dois primeiros compartilham uma única cápsula de vidro. */
+.flash-client__floating-nav button:not(:last-child) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
 .flash-client__floating-nav button:last-child {
   border-color: rgba(255, 255, 255, .8);
   background: rgba(255, 255, 255, .62);
