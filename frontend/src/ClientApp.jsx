@@ -32,6 +32,7 @@ import {
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-home-banner.png";
 import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto } from "./api";
+import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
 const CPF_LENGTH = 11;
@@ -317,6 +318,14 @@ function HomeScreen({ auth, onLogout }) {
     try {
       const response = await getInvoicePix(invoice.id, auth.clienteId);
       const pixCode = response.codigoPix || "";
+      let qrCode = response.qrCode || "";
+      if (!qrCode && pixCode) {
+        qrCode = await QRCode.toDataURL(pixCode, {
+          width: 220,
+          margin: 1,
+          errorCorrectionLevel: "M",
+        });
+      }
       if (pixCode && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(pixCode).catch(() => {});
       }
@@ -325,7 +334,7 @@ function HomeScreen({ auth, onLogout }) {
         kind: "pix",
         message: pixCode ? "Código Pix gerado e copiado." : "Pix gerado pelo IXC.",
         pixCode,
-        qrCode: response.qrCode || "",
+        qrCode,
       });
     } catch (error) {
       showPaymentError(error.message || "Não foi possível gerar o Pix.");
