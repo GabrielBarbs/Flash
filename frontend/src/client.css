@@ -2161,3 +2161,127 @@ body::-webkit-scrollbar {
 
 .flash-client__paid-invoices { padding-top: 18px; }
 .flash-client__paid-invoices h3 { margin: 0 2px 10px; color: #7c897f; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+
+
+/* Exact invoice tab reference layout */
+.flash-client__all-invoices-content {
+  min-height: calc(100vh - 108px);
+  padding: 24px 16px 132px;
+  background: #f4f5f7;
+  box-sizing: border-box;
+}
+
+.flash-client__all-invoices-content .flash-client__invoice-filters {
+  width: 100%;
+  min-height: 45px;
+  padding: 4px;
+  gap: 0;
+  border-radius: 24px;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.flash-client__all-invoices-content .flash-client__invoice-filters button {
+  min-height: 37px;
+  border-radius: 20px;
+  color: #15364b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.flash-client__all-invoices-content .flash-client__invoice-filters button.is-active {
+  background: #063452;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.flash-client__all-invoices-content .flash-client__bill-card {
+  padding: 0;
+  background: transparent;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice {
+  margin-top: 24px;
+  padding: 25px 25px 26px;
+  border-width: 2px;
+  border-radius: 19px;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-heading > span {
+  padding: 7px 14px;
+  border-radius: 12px;
+  font-size: 10px;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-heading > small {
+  font-size: 10px;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-amount {
+  margin-top: 16px;
+  font-size: 31px;
+  color: #0d3554;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-plan {
+  margin-top: 9px;
+  font-size: 14px;
+  color: #52606a;
+}
+
+.flash-client__all-invoices-content .flash-client__featured-invoice-date {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #52606a;
+}
+
+.flash-client__all-invoices-content .flash-client__pay-now {
+  min-height: 50px;
+  margin-top: 20px;
+  border-radius: 26px;
+  background: #18ae93;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoices {
+  margin-top: 31px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoices h3 {
+  margin: 0 4px 11px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoices-list {
+  border-radius: 19px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoice-summary {
+  min-height: 72px;
+  padding: 14px 17px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoice-summary > div {
+  gap: 4px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoice-summary > div strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoice-summary > div small {
+  font-size: 10px;
+}
+
+.flash-client__all-invoices-content .flash-client__upcoming-invoice-summary > strong {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.flash-client__all-invoices-content .flash-client__invoice-payment-panel.is-open > .flash-client__bill-warning {
+  margin-top: 12px;
+}
