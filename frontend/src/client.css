@@ -1928,7 +1928,7 @@ body::-webkit-scrollbar {
 
 
 /* Featured current invoice layout */
-.flash-client__bill-card {
+.flash-client__all-invoices-content .flash-client__bill-card {
   margin-top: 0;
   padding: 18px 14px 16px;
   border-radius: 0;
@@ -2157,3 +2157,7 @@ body::-webkit-scrollbar {
   object-fit: cover;
   object-position: center;
 }
+
+
+.flash-client__paid-invoices { padding-top: 18px; }
+.flash-client__paid-invoices h3 { margin: 0 2px 10px; color: #7c897f; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
