@@ -1040,3 +1040,89 @@
     box-shadow: 0 0 34px rgba(17, 51, 27, .12);
   }
 }
+
+.flash-client__banner {
+  margin-inline: 6px;
+  width: calc(100% - 12px);
+}
+
+.flash-client__plan-card {
+  height: 90px;
+  box-sizing: border-box;
+}
+
+.flash-client__next-bill {
+  background: #ffffff;
+  border-radius: 15px;
+  margin-top: 10px;
+  padding: 12px 12px;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
+.flash-client__quick-icon,
+.flash-client__quick-icon.green,
+.flash-client__quick-icon.blue,
+.flash-client__quick-icon.orange,
+.flash-client__quick-icon.purple,
+.flash-client__quick-icon.red,
+.flash-client__quick-icon.gray {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  color: #11331b;
+}
+
+.flash-client__quick-action {
+  padding-top: 10px;
+}
+
+.flash-client__bill-actions .flash-client__pix-glyph {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  display: grid;
+}
+
+.flash-client__floating-nav {
+  position: fixed;
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  width: min(100%, 393px);
+  display: flex;
+  justify-content: center;
+  gap: 27px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.flash-client__floating-nav button {
+  pointer-events: auto;
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #11331b;
+  background: #d9efd9;
+  box-shadow: 0 2px 8px rgba(17, 51, 27, .04);
+}
+
+.flash-client__floating-nav button.is-active {
+  background: #d2ecd2;
+}
+
+.flash-client__floating-nav svg {
+  stroke-width: 2.2;
+}
+
+@media (max-width: 430px) {
+  .flash-client__floating-nav {
+    bottom: 35px;
+  }
+}
