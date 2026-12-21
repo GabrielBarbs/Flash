@@ -25,7 +25,7 @@ import {
   Boxes,
   X,
 } from "lucide-react";
-import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, getSmartOLTHealth, searchCustomers, getFinancialDiscountReport } from "./api";
+import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getDudeLinks, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, getSmartOLTHealth, searchCustomers, getFinancialDiscountReport } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
 import TechnicalAccessPage from "./TechnicalAccessPage";
 
@@ -1973,7 +1973,7 @@ function Dashboard({ customerId, onBack, onOpenOffline }) {
 function isTestRecord(value) { return /^teste\b/i.test(String(value || "").trim()); }
 
 function DudeMonitoringPage({ onNavigate }) {
-  const [state, setState] = useState({ loading: true, error: "", metricas: [], latestMetricas: [], incidentes: [], interfaces: [], oltHealth: null });
+  const [state, setState] = useState({ loading: true, error: "", metricas: [], latestMetricas: [], incidentes: [], interfaces: [], links: [], oltHealth: null });
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [detailMetricas, setDetailMetricas] = useState([]);
   const [selectedPort, setSelectedPort] = useState(null);
@@ -1987,7 +1987,7 @@ function DudeMonitoringPage({ onNavigate }) {
   const load = useCallback(async () => {
     try {
       const [metrics, latestMetrics, events] = await Promise.all([getDudeMetrics(200), getDudeMetrics(1000, true).catch(() => ({ metricas: [] })), getDudeEvents(200)]);
-      setState({ loading: false, error: "", metricas: metrics.metricas || [], latestMetricas: latestMetrics.metricas || [], incidentes: events.incidentes || [], interfaces: [] });
+      setState({ loading: false, error: "", metricas: metrics.metricas || [], latestMetricas: latestMetrics.metricas || [], incidentes: events.incidentes || [], interfaces: [], links: [] });
     } catch (error) {
       setState((current) => ({ ...current, loading: false, error: error.message }));
     }
@@ -2003,7 +2003,7 @@ function DudeMonitoringPage({ onNavigate }) {
     const deviceIp = selectedDevice && /^\d{1,3}(?:\.\d{1,3}){3}$/.test(selectedDevice) ? selectedDevice : "";
     if (!deviceIp) {
       setDetailMetricas([]);
-      setState((current) => ({ ...current, interfaces: [] }));
+      setState((current) => ({ ...current, interfaces: [], links: [] }));
       return undefined;
     }
 
@@ -2011,16 +2011,17 @@ function DudeMonitoringPage({ onNavigate }) {
     Promise.all([
       getDudeMetrics(20000, false, deviceIp),
       getDudeInterfaces(deviceIp, 500, true),
+      getDudeLinks(deviceIp, 500),
     ])
-      .then(([metrics, interfaces]) => {
+      .then(([metrics, interfaces, links]) => {
         if (!active) return;
         setDetailMetricas(metrics.metricas || []);
-        setState((current) => ({ ...current, interfaces: interfaces.interfaces || [] }));
+        setState((current) => ({ ...current, interfaces: interfaces.interfaces || [], links: links.links || [] }));
       })
       .catch(() => {
         if (!active) return;
         setDetailMetricas([]);
-        setState((current) => ({ ...current, interfaces: [] }));
+        setState((current) => ({ ...current, interfaces: [], links: [] }));
       });
 
     return () => { active = false; };
@@ -2043,6 +2044,12 @@ function DudeMonitoringPage({ onNavigate }) {
     }
     return [...map.values()];
   }, [state.interfaces]);
+
+  const linksByPort = useMemo(() => {
+    const map = new Map();
+    for (const link of state.links) map.set(String(link.local_interface_index), link);
+    return map;
+  }, [state.links]);
 
   const incidentsByDevice = useMemo(() => {
     const map = new Map();
