@@ -21,6 +21,9 @@ import {
   Router,
   ShieldCheck,
   Wifi,
+  Headphones,
+  MapPin,
+  Phone,
   X,
   Zap,
 } from "lucide-react";
@@ -320,6 +323,33 @@ function HomeScreen({ auth, onLogout }) {
                 <small>{label}</small>
               </button>
             ))}
+          </div>
+        </section>
+
+        <div className="flash-client__section-divider" aria-hidden="true">
+          <span />
+          <Headphones size={17} strokeWidth={1.7} />
+          <span />
+        </div>
+
+        <section className="flash-client__support-section">
+          <h2>Atendimento</h2>
+          <div className="flash-client__support-list">
+            <button type="button" className="flash-client__support-item" onClick={() => setActiveTab("atendimento")}>
+              <MessageCircle size={24} strokeWidth={1.8} />
+              <span><strong>Chat no app</strong><small>Assistente virtual e atendentes</small></span>
+              <ChevronRight size={21} strokeWidth={1.7} />
+            </button>
+            <button type="button" className="flash-client__support-item" onClick={() => setActiveTab("telefone")}>
+              <Phone size={24} strokeWidth={1.8} />
+              <span><strong>0800 333 0100</strong><small>Central de atendimento</small></span>
+              <ChevronRight size={21} strokeWidth={1.7} />
+            </button>
+            <button type="button" className="flash-client__support-item" onClick={() => setActiveTab("loja-barretos")}>
+              <MapPin size={24} strokeWidth={1.8} />
+              <span><strong>Barretos</strong><small>Rua 18, 1029 · Barretos</small></span>
+              <ChevronRight size={21} strokeWidth={1.7} />
+            </button>
           </div>
         </section>
       </div>
