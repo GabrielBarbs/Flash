@@ -695,6 +695,8 @@ async function handleIXCRoutes(req, res) {
         contratos.find((contrato) => contrato.statusInternet === "A" || contrato.status === "A") ||
         contratos[0] ||
         null;
+      const financeiroAtual = contratoAtual ? await obterFinanceiro([contratoAtual]) : [];
+      const faturas = financeiroAtual[0]?.titulos || [];
 
       send(res, 200, {
         ok: true,
@@ -705,7 +707,8 @@ async function handleIXCRoutes(req, res) {
           endereco: formatCustomerAddress(cliente)
         },
         plano: clean(contratoAtual?.plano),
-        contratoId: clean(contratoAtual?.id)
+        contratoId: clean(contratoAtual?.id),
+        faturas
       });
     } catch (error) {
       console.error("IXC consulta por CPF:", error.message);
