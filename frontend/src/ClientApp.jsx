@@ -52,6 +52,89 @@ function maskPassword(value) {
   return String(value || "").replace(/\s/g, "").slice(0, 64);
 }
 
+function parseInvoiceDate(value) {
+  const text = String(value || "").trim();
+  if (!text) return null;
+
+  let match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+
+  match = text.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (match) return new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+}
+
+function parseInvoiceAmount(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  const text = String(value || "").trim().replace(/R\$\s?/gi, "");
+  if (!text) return null;
+  const normalized = text.includes(",")
+    ? text.replace(/\./g, "").replace(",", ".")
+    : text;
+  const amount = Number(normalized);
+  return Number.isFinite(amount) ? amount : null;
+}
+
+function formatCurrency(value) {
+  const amount = parseInvoiceAmount(value);
+  return amount == null
+    ? "—"
+    : amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function formatInvoiceDate(date) {
+  return date ? date.toLocaleDateString("pt-BR") : "—";
+}
+
+function formatInvoiceMonth(date) {
+  return date
+    ? date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
+    : "próxima fatura";
+}
+
+function invoiceDaysFromToday(date) {
+  if (!date) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((date - today) / 86400000);
+}
+
+function invoiceDueLabel(invoice) {
+  if (!invoice) return "Nenhuma fatura em aberto";
+  if (invoice.days < 0) {
+    const days = Math.abs(invoice.days);
+    return `Vencida há ${days} ${days === 1 ? "dia" : "dias"}`;
+  }
+  if (invoice.days === 0) return "Vence hoje";
+  return `Vence em ${invoice.days} ${invoice.days === 1 ? "dia" : "dias"}`;
+}
+
+function selectInvoiceData(invoices) {
+  const normalized = (Array.isArray(invoices) ? invoices : [])
+    .map((invoice) => {
+      const date = parseInvoiceDate(invoice?.vencimento);
+      return {
+        ...invoice,
+        date,
+        amount: parseInvoiceAmount(invoice?.valor),
+        days: invoiceDaysFromToday(date),
+      };
+    })
+    .filter((invoice) => invoice.date);
+
+  const openInvoices = normalized
+    .filter((invoice) => !["p", "pago", "paid", "recebido", "recebida", "c", "cancelado", "cancelada", "r", "renegociado", "renegociada"].includes(String(invoice.status || "").trim().toLowerCase()))
+    .sort((a, b) => a.date - b.date);
+
+  const current = openInvoices.find((invoice) => invoice.days < 0) || openInvoices[0] || null;
+  const next = openInvoices.find((invoice) => invoice.id !== current?.id && invoice.days >= 0) || null;
+
+  return { current, next };
+}
+
 
 function PixGlyph() {
   return <span className="flash-client__pix-glyph" aria-hidden="true"><i /><i /><i /><i /></span>;
@@ -88,7 +171,8 @@ function ClientAuth({ onAuthenticated }) {
         name: response.cliente?.nome || "Cliente",
         plan: response.plano || "Plano não identificado",
         address: response.cliente?.endereco || "Endereço não cadastrado",
-        customerDataVersion: 4,
+        faturas: Array.isArray(response.faturas) ? response.faturas : [],
+        customerDataVersion: 5,
         clienteId: response.cliente?.id || null,
         contratoId: response.contratoId || null,
         firstAccessCompleted: true,
@@ -209,6 +293,7 @@ function OfferBanner() {
 function HomeScreen({ auth, onLogout }) {
   const [activeTab, setActiveTab] = useState("inicio");
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
+  const invoiceData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
 
   const quickActions = useMemo(() => [
     { label: "Alterar Rede Wi-Fi", icon: Wifi, tone: "green" },
@@ -252,10 +337,20 @@ function HomeScreen({ auth, onLogout }) {
         <section className="flash-client__bill-card">
           <div className="flash-client__section-title"><span>Faturas</span><small>Fatura do financeiro</small></div>
           <div className="flash-client__bill-warning">
-            <div><span>Vencida há 5 dias</span><strong>R$ 102,07</strong><small>Venceu em 16/12/2026 · inclui R$ 2,17 de juros</small></div>
+            <div>
+              <span>{invoiceDueLabel(invoiceData.current)}</span>
+              <strong>{formatCurrency(invoiceData.current?.amount)}</strong>
+              <small>{invoiceData.current ? `Vencimento em ${formatInvoiceDate(invoiceData.current.date)}` : "Não há faturas pendentes no momento."}</small>
+            </div>
             <div className="flash-client__bill-actions"><button type="button"><PixGlyph /> Pix</button><button type="button"><BarcodeGlyph /> Boleto</button><button type="button"><CardGlyph /> Cartão</button></div>
           </div>
-          <div className="flash-client__next-bill"><div><strong>Fatura de janeiro de 2027</strong><small>Vence 16/01/2027 · em 26 dias</small></div><strong>R$ 99,90 <ChevronRight size={16} /></strong></div>
+          <div className="flash-client__next-bill">
+            <div>
+              <strong>{invoiceData.next ? `Fatura de ${formatInvoiceMonth(invoiceData.next.date)}` : "Nenhuma próxima fatura"}</strong>
+              <small>{invoiceData.next ? `Vence em ${formatInvoiceDate(invoiceData.next.date)} · ${invoiceDueLabel(invoiceData.next)}` : "Não há outra fatura em aberto."}</small>
+            </div>
+            <strong>{formatCurrency(invoiceData.next?.amount)} <ChevronRight size={16} /></strong>
+          </div>
           <button className="flash-client__link-button" type="button">Ver mais faturas <ChevronRight size={15} /></button>
         </section>
 
@@ -322,7 +417,7 @@ export default function ClientApp() {
   useEffect(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) || "null");
-      if (stored?.firstAccessCompleted && stored?.clienteId && stored?.customerDataVersion === 4) {
+      if (stored?.firstAccessCompleted && stored?.clienteId && stored?.customerDataVersion === 5) {
         setAuth(stored);
         setScreen("home");
         return;
