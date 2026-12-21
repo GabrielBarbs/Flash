@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-home-banner.png";
+import { getCustomerByCpf } from "./api";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
 const CPF_LENGTH = 11;
@@ -64,50 +65,43 @@ function BarcodeGlyph() {
 }
 
 function ClientAuth({ onAuthenticated }) {
-  const [step, setStep] = useState("cpf");
   const [cpf, setCpf] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
   const cpfDigits = onlyDigits(cpf);
-  const passwordReady = password.length >= 8 && password === confirmation;
 
-  function continueWithCpf(event) {
+  async function continueWithCpf(event) {
     event.preventDefault();
     setError("");
     if (cpfDigits.length !== CPF_LENGTH) {
       setError("Digite um CPF válido para continuar.");
       return;
     }
-    setStep("password");
-  }
 
-  function createPassword(event) {
-    event.preventDefault();
-    setError("");
-    if (password.length < 8) {
-      setError("A senha precisa ter pelo menos 8 caracteres.");
-      return;
-    }
-    if (password !== confirmation) {
-      setError("As senhas não são iguais.");
-      return;
-    }
-    const nextAuth = {
-      cpf: cpfDigits,
-      name: "Fernando Alves",
-      clienteId: null,
-      firstAccessCompleted: true,
-      createdAt: new Date().toISOString(),
-    };
+    setIsLoading(true);
     try {
-      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextAuth));
-    } catch {
-      // O fluxo continua mesmo quando o armazenamento local estiver indisponível.
+      const response = await getCustomerByCpf(cpfDigits);
+      const nextAuth = {
+        cpf: cpfDigits,
+        name: response.cliente?.nome || "Cliente",
+        plan: response.plano || "Plano não identificado",
+        clienteId: response.cliente?.id || null,
+        contratoId: response.contratoId || null,
+        firstAccessCompleted: true,
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextAuth));
+      } catch {
+        // O fluxo continua mesmo quando o armazenamento local estiver indisponível.
+      }
+      onAuthenticated(nextAuth, false);
+    } catch (requestError) {
+      setError(requestError.message || "Não foi possível consultar o cadastro.");
+    } finally {
+      setIsLoading(false);
     }
-    onAuthenticated(nextAuth, true);
   }
 
   return (
@@ -118,89 +112,34 @@ function ClientAuth({ onAuthenticated }) {
           <span>Mais que internet</span>
         </div>
 
-        {step === "cpf" ? (
-          <>
-            <div className="flash-client__auth-heading">
-              <span className="flash-client__eyebrow">Bem-vindo ao app Flash</span>
-              <h1>Acesse sua conta</h1>
-              <p>Consulte sua internet, faturas e atendimento em um só lugar.</p>
-            </div>
+        <div className="flash-client__auth-heading">
+          <span className="flash-client__eyebrow">Bem-vindo ao app Flash</span>
+          <h1>Acesse sua conta</h1>
+          <p>Digite seu CPF para consultar seu cadastro, plano e atendimento.</p>
+        </div>
 
-            <form onSubmit={continueWithCpf} className="flash-client__form">
-              <label>
-                CPF
-                <input
-                  inputMode="numeric"
-                  autoComplete="username"
-                  placeholder="000.000.000-00"
-                  value={formatCpf(cpf)}
-                  onChange={(event) => setCpf(onlyDigits(event.target.value))}
-                  autoFocus
-                />
-              </label>
-              {error && <p className="flash-client__form-error">{error}</p>}
-              <button className="flash-client__primary-button" type="submit">
-                Continuar <ChevronRight size={18} />
-              </button>
-            </form>
+        <form onSubmit={continueWithCpf} className="flash-client__form">
+          <label>
+            CPF
+            <input
+              inputMode="numeric"
+              autoComplete="username"
+              placeholder="000.000.000-00"
+              value={formatCpf(cpf)}
+              onChange={(event) => setCpf(onlyDigits(event.target.value))}
+              autoFocus
+            />
+          </label>
+          {error && <p className="flash-client__form-error">{error}</p>}
+          <button className="flash-client__primary-button" type="submit" disabled={isLoading}>
+            {isLoading ? "Consultando cadastro..." : "Entrar"} <ChevronRight size={18} />
+          </button>
+        </form>
 
-            <div className="flash-client__auth-note">
-              <ShieldCheck size={16} />
-              <span>Seu acesso é protegido e os dados vêm diretamente dos sistemas da Flash.</span>
-            </div>
-          </>
-        ) : (
-          <>
-            <button className="flash-client__back-button" type="button" onClick={() => setStep("cpf")}>
-              Voltar
-            </button>
-            <div className="flash-client__auth-heading">
-              <span className="flash-client__eyebrow">Primeiro acesso</span>
-              <h1>Crie sua senha</h1>
-              <p>Cadastre uma senha para acessar o app sempre que precisar.</p>
-            </div>
-
-            <form onSubmit={createPassword} className="flash-client__form">
-              <label>
-                Nova senha
-                <div className="flash-client__password-field">
-                  <LockKeyhole size={17} />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    placeholder="Mínimo de 8 caracteres"
-                    value={password}
-                    onChange={(event) => setPassword(maskPassword(event.target.value))}
-                  />
-                  <button type="button" onClick={() => setShowPassword((current) => !current)}>
-                    {showPassword ? "Ocultar" : "Mostrar"}
-                  </button>
-                </div>
-              </label>
-              <label>
-                Confirme sua senha
-                <div className="flash-client__password-field">
-                  <LockKeyhole size={17} />
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    placeholder="Digite novamente"
-                    value={confirmation}
-                    onChange={(event) => setConfirmation(maskPassword(event.target.value))}
-                  />
-                </div>
-              </label>
-              <div className="flash-client__password-rules">
-                <span className={password.length >= 8 ? "is-ready" : ""}><Check size={14} /> 8 caracteres ou mais</span>
-                <span className={passwordReady ? "is-ready" : ""}><Check size={14} /> Senhas iguais</span>
-              </div>
-              {error && <p className="flash-client__form-error">{error}</p>}
-              <button className="flash-client__primary-button" type="submit" disabled={!passwordReady}>
-                Criar senha <ChevronRight size={18} />
-              </button>
-            </form>
-          </>
-        )}
+        <div className="flash-client__auth-note">
+          <ShieldCheck size={16} />
+          <span>Seu acesso é protegido e os dados vêm diretamente dos sistemas da Flash.</span>
+        </div>
       </section>
     </main>
   );
@@ -266,7 +205,7 @@ function OfferBanner() {
 
 function HomeScreen({ auth, onLogout }) {
   const [activeTab, setActiveTab] = useState("inicio");
-  const firstName = (auth.name || "cliente").split(" ")[0];
+  const displayName = (auth.name || "Cliente").trim().toUpperCase();
 
   const quickActions = useMemo(() => [
     { label: "Alterar Rede Wi-Fi", icon: Wifi, tone: "green" },
@@ -283,7 +222,7 @@ function HomeScreen({ auth, onLogout }) {
         <div className="flash-client__topbar-row">
           <FlashLogo className="flash-client__logo" />
           <div className="flash-client__profile">
-            <span>{firstName.toUpperCase()} ALVES⌄</span>
+            <span>{displayName}⌄</span>
             <button type="button" aria-label="Abrir menu" onClick={onLogout}><Menu size={12} /></button>
             <div className="flash-client__avatar">👤<i /></div>
           </div>
@@ -300,7 +239,7 @@ function HomeScreen({ auth, onLogout }) {
           </div>
           <div className="flash-client__plan-main">
             <div className="flash-client__plan-icon"><Router size={20} strokeWidth={2.2} /></div>
-            <div><strong>800 Mega</strong><small>R Vn 72 · Hennio de Paula Barbosa, 1411 · Rua Projetada I</small></div>
+            <div><strong>{auth.plan || "Plano não identificado"}</strong><small>R Vn 72 · Hennio de Paula Barbosa, 1411 · Rua Projetada I</small></div>
             <ChevronRight size={18} />
           </div>
         </section>
