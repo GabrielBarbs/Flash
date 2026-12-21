@@ -21,6 +21,7 @@ const { ensureAuthSchema } = require("./services/auth.service");
 const { ensureWorkOrderSchema } = require("./services/workOrder.service");
 const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 const { processRadacctIncremental } = require("./services/radacctMonitor.service");
+const { backfillOfflineCauses } = require("./services/networkMetrics.service");
 const { startSmartOLTEventStream } = require("./services/smartoltEventStream.service");
 
 validateEnv();
@@ -149,6 +150,24 @@ server.listen(port, "0.0.0.0", async () => {
   runRadacct();
   const radacctTimer = setInterval(runRadacct, 30000);
   radacctTimer.unref?.();
+
+  // Eventos antigos foram coletados pelo polling e podem não ter a causa do
+  // IXC salva. Fazemos uma reconciliação pequena em segundo plano, sem travar
+  // o servidor nem sobrecarregar o IXC.
+  const runOfflineCauseBackfill = async () => {
+    try {
+      const result = await backfillOfflineCauses(80);
+      if (!result?.skipped) {
+        console.log(`Backfill de causas IXC: ${result?.updated || 0} atualizado(s)`);
+      }
+    } catch (error) {
+      console.error("Backfill de causas IXC:", error.message);
+    }
+  };
+
+  runOfflineCauseBackfill();
+  const offlineCauseTimer = setInterval(runOfflineCauseBackfill, 5 * 60 * 1000);
+  offlineCauseTimer.unref?.();
 
   const runSmartOLTSync = async () => {
     const token = String(process.env.DUDE_WEBHOOK_TOKEN || "").trim();
