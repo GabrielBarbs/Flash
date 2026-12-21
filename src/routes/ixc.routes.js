@@ -149,13 +149,15 @@ function financeiroResumo(registros) {
 }
 
 function normalizeCpf(value) {
-  return clean(value).replace(/\\D/g, "");
+  return clean(value).replace(/[^0-9]/g, "");
 }
 
 async function buscarClientePorCpf(cpf) {
   const queries = [cpf];
   if (cpf.length === 11) {
-    queries.push(cpf.replace(/^(\\d{3})(\\d{3})(\\d{3})(\\d{2})$/, "$1.$2.$3-$4"));
+    queries.push(
+      cpf.slice(0, 3) + "." + cpf.slice(3, 6) + "." + cpf.slice(6, 9) + "-" + cpf.slice(9)
+    );
   }
 
   for (const query of queries) {
