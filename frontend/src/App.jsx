@@ -1979,6 +1979,10 @@ function DudeMonitoringPage({ onNavigate }) {
   const [selectedPort, setSelectedPort] = useState(null);
   const [detailPeriod, setDetailPeriod] = useState("24h");
   const [overviewPeriod, setOverviewPeriod] = useState("24h");
+  const [deviceSearch, setDeviceSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [healthFilter, setHealthFilter] = useState("all");
+  const [freshnessFilter, setFreshnessFilter] = useState("all");
 
   const load = useCallback(async () => {
     try {
@@ -2064,6 +2068,28 @@ function DudeMonitoringPage({ onNavigate }) {
     }
     return map;
   }, [state.metricas]);
+
+  const filteredLatest = useMemo(() => {
+    const query = deviceSearch.trim().toLocaleLowerCase("pt-BR");
+    const now = Date.now();
+
+    return latest.filter((item) => {
+      const name = String(item.device_name || "").toLocaleLowerCase("pt-BR");
+      const ip = String(item.device_ip || "").toLocaleLowerCase("pt-BR");
+      const alerta = Number(item.packet_loss_percent) > 0 || Number(item.latency_ms) >= 50;
+      const collectedAt = new Date(item.collected_at).getTime();
+      const ageMinutes = Number.isFinite(collectedAt) ? (now - collectedAt) / 60000 : Infinity;
+
+      if (query && !name.includes(query) && !ip.includes(query)) return false;
+      if (statusFilter === "up" && item.status !== "up") return false;
+      if (statusFilter === "down" && item.status === "up") return false;
+      if (healthFilter === "alert" && !alerta) return false;
+      if (healthFilter === "normal" && alerta) return false;
+      if (freshnessFilter === "recent" && ageMinutes > 60) return false;
+      if (freshnessFilter === "stale" && ageMinutes <= 60) return false;
+      return true;
+    });
+  }, [latest, deviceSearch, statusFilter, healthFilter, freshnessFilter]);
 
   const summary = useMemo(() => ({
     total: latest.length,
@@ -2245,16 +2271,42 @@ function DudeMonitoringPage({ onNavigate }) {
           <OperationalKpi icon={Gauge} label="Latência média" value={`${summary.media.toFixed(2)} ms`} />
         </section>
         <article className="panel table-panel">
-          <div className="panel-heading"><div><span className="panel-kicker">Telemetria</span><h2>Equipamentos monitorados</h2></div><span className="counter">{latest.length}</span></div>
+          <div className="panel-heading"><div><span className="panel-kicker">Telemetria</span><h2>Equipamentos monitorados</h2></div><span className="counter">{filteredLatest.length}{filteredLatest.length !== latest.length ? ` / ${latest.length}` : ""}</span></div>
+          <div className="monitor-filters">
+            <label className="monitor-search">
+              <Search size={16} />
+              <input value={deviceSearch} onChange={(event) => setDeviceSearch(event.target.value)} placeholder="Pesquisar por equipamento ou IP" aria-label="Pesquisar por equipamento ou IP" />
+              {deviceSearch && <button type="button" onClick={() => setDeviceSearch("")} aria-label="Limpar pesquisa"><X size={15} /></button>}
+            </label>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filtrar por status">
+              <option value="all">Status: todos</option>
+              <option value="up">Somente online</option>
+              <option value="down">Somente offline</option>
+            </select>
+            <select value={healthFilter} onChange={(event) => setHealthFilter(event.target.value)} aria-label="Filtrar por condição">
+              <option value="all">Condição: todas</option>
+              <option value="alert">Somente em alerta</option>
+              <option value="normal">Somente normal</option>
+            </select>
+            <select value={freshnessFilter} onChange={(event) => setFreshnessFilter(event.target.value)} aria-label="Filtrar por atualização">
+              <option value="all">Coleta: todas</option>
+              <option value="recent">Atualizada até 1h</option>
+              <option value="stale">Atrasada há mais de 1h</option>
+            </select>
+            {(deviceSearch || statusFilter !== "all" || healthFilter !== "all" || freshnessFilter !== "all") && (
+              <button type="button" className="monitor-filter-reset" onClick={() => { setDeviceSearch(""); setStatusFilter("all"); setHealthFilter("all"); setFreshnessFilter("all"); }}>Limpar filtros</button>
+            )}
+          </div>
           {state.loading ? <div className="center-state"><div className="loader" /><strong>Carregando métricas...</strong></div> : (
             <div className="table-scroll"><table><thead><tr><th>Equipamento</th><th>IP</th><th>Status</th><th>Latência</th><th>Perda</th><th>Jitter</th><th>Última queda</th><th>Duração</th><th>Última coleta</th></tr></thead><tbody>
-              {latest.map((item) => {
+              {filteredLatest.map((item) => {
                 const alerta = Number(item.packet_loss_percent) > 0 || Number(item.latency_ms) >= 50;
                 const incident = (incidentsByDevice.get(item.device_ip || item.device_name) || [])[0];
                 const key = item.device_ip || item.device_name;
                 return <Fragment key={key}><tr className="monitor-device-row" onClick={() => setSelectedDevice(selectedDevice === key ? null : key)}><td><strong>{item.device_name || "—"}</strong></td><td>{item.device_ip || "—"}</td><td><StatusBadge active={item.status === "up"}>{item.status === "up" ? "Online" : "Offline"}</StatusBadge></td><td className={alerta ? "table-alert" : ""}>{Number(item.latency_ms || 0).toFixed(3)} ms</td><td className={Number(item.packet_loss_percent) > 0 ? "table-alert" : ""}>{item.packet_loss_percent ?? "—"}%</td><td>{Number(item.jitter_ms || 0).toFixed(3)} ms</td><td>{incident ? new Date(incident.started_at).toLocaleString("pt-BR") : "Nenhuma registrada"}</td><td>{incidentDuration(incident)}</td><td>{item.collected_at ? new Date(item.collected_at).toLocaleString("pt-BR") : "—"}</td></tr></Fragment>;
               })}
               {!latest.length && <tr><td colSpan="9">Nenhuma métrica recebida ainda.</td></tr>}
+              {latest.length > 0 && !filteredLatest.length && <tr><td colSpan="9">Nenhum equipamento corresponde aos filtros.</td></tr>}
             </tbody></table></div>
           )}
         </article>
