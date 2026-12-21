@@ -362,14 +362,21 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
   const [filter, setFilter] = useState("open");
   const [expandedInvoiceId, setExpandedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
+  const financeData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
   const allInvoices = useMemo(
-    () => selectInvoiceData(auth.faturas).allInvoices.slice().sort((a, b) => a.date - b.date),
-    [auth.faturas]
+    () => financeData.allInvoices.slice().sort((a, b) => a.date - b.date),
+    [financeData]
   );
   const openInvoices = allInvoices.filter((invoice) => !invoiceIsPaid(invoice));
   const paidInvoices = allInvoices.filter((invoice) => invoiceIsPaid(invoice));
-  const visibleInvoices = filter === "paid" ? paidInvoices : openInvoices;
-  const expandedInvoice = visibleInvoices.find((invoice) => invoiceKey(invoice) === expandedInvoiceId) || null;
+  const currentInvoice = financeData.current;
+  const currentIndex = currentInvoice
+    ? openInvoices.findIndex((invoice) => invoiceKey(invoice) === invoiceKey(currentInvoice))
+    : -1;
+  const upcomingInvoices = currentIndex >= 0
+    ? openInvoices.slice(currentIndex + 1, currentIndex + 3)
+    : openInvoices.slice(0, 2);
+  const expandedInvoice = allInvoices.find((invoice) => invoiceKey(invoice) === expandedInvoiceId) || null;
 
   function resetPaymentState() {
     setPaymentState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
@@ -382,6 +389,7 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
   }
 
   function toggleInvoice(invoice) {
+    if (!invoice) return;
     const key = invoiceKey(invoice);
     setExpandedInvoiceId((previous) => previous === key ? "" : key);
     resetPaymentState();
@@ -392,26 +400,19 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
   }
 
   async function handlePixPayment() {
-    if (!expandedInvoice?.id) {
-      showPaymentError("Nenhuma fatura disponível para pagamento.");
+    if (!expandedInvoice?.id || invoiceIsPaid(expandedInvoice)) {
+      showPaymentError("Esta fatura já foi paga ou não está disponível para pagamento.");
       return;
     }
-
     setPaymentState({ loading: "pix", kind: "", message: "", pixCode: "", qrCode: "" });
     try {
       const response = await getInvoicePix(expandedInvoice.id, auth.clienteId);
       const pixCode = response.codigoPix || "";
       let qrCode = response.qrCode || "";
       if (!qrCode && pixCode) {
-        qrCode = await QRCode.toDataURL(pixCode, {
-          width: 220,
-          margin: 1,
-          errorCorrectionLevel: "M",
-        });
+        qrCode = await QRCode.toDataURL(pixCode, { width: 220, margin: 1, errorCorrectionLevel: "M" });
       }
-      if (pixCode && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(pixCode).catch(() => {});
-      }
+      if (pixCode && navigator.clipboard?.writeText) await navigator.clipboard.writeText(pixCode).catch(() => {});
       setPaymentState({
         loading: "",
         kind: "pix",
@@ -425,11 +426,10 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
   }
 
   async function handleBoletoPayment() {
-    if (!expandedInvoice?.id) {
-      showPaymentError("Nenhuma fatura disponível para pagamento.");
+    if (!expandedInvoice?.id || invoiceIsPaid(expandedInvoice)) {
+      showPaymentError("Esta fatura já foi paga ou não está disponível para pagamento.");
       return;
     }
-
     const popup = window.open("about:blank", "_blank");
     setPaymentState({ loading: "boleto", kind: "", message: "", pixCode: "", qrCode: "" });
     try {
@@ -461,6 +461,90 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
     }
   }
 
+  function renderPaymentDropdown(invoice) {
+    const expanded = invoiceKey(invoice) === expandedInvoiceId;
+    const paid = invoiceIsPaid(invoice);
+    const overdue = !paid && invoice.days < 0;
+    return (
+      <div className={"flash-client__invoice-payment-panel" + (expanded ? " is-open" : "")} aria-hidden={!expanded}>
+        <div className={"flash-client__bill-warning" + (overdue ? " is-overdue" : "")}>
+          <div>
+            <span>{paid ? "Paga" : invoiceDueLabel(invoice)}</span>
+            <strong>{formatCurrency(invoice.amount)}</strong>
+            <small>{paid ? (invoice.pagamento ? `Pagamento em ${formatInvoiceDate(parseInvoiceDate(invoice.pagamento))}` : "Pagamento confirmado") : invoiceDateSummary(invoice)}</small>
+          </div>
+          {paid ? (
+            <small className="flash-client__payment-feedback">Esta fatura já foi paga.</small>
+          ) : (
+            <div className="flash-client__bill-actions">
+              <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}>
+                <PixGlyph /> {paymentState.loading === "pix" ? "Gerando..." : "Pix"}
+              </button>
+              <button type="button" onClick={handleBoletoPayment} disabled={Boolean(paymentState.loading)}>
+                <BarcodeGlyph /> {paymentState.loading === "boleto" ? "Gerando..." : "Boleto"}
+              </button>
+            </div>
+          )}
+          {paymentState.kind === "pix" && expanded && (
+            <div className="flash-client__pix-panel">
+              <strong>Pix copia e cola</strong>
+              {paymentState.qrCode && (
+                <img
+                  src={paymentState.qrCode.startsWith("data:image") || paymentState.qrCode.startsWith("http") ? paymentState.qrCode : `data:image/png;base64,${paymentState.qrCode}`}
+                  alt="QR Code Pix"
+                />
+              )}
+              {paymentState.pixCode && <textarea readOnly value={paymentState.pixCode} aria-label="Código Pix copia e cola" />}
+              {paymentState.pixCode && <button type="button" onClick={() => navigator.clipboard?.writeText(paymentState.pixCode)}>Copiar código Pix</button>}
+            </div>
+          )}
+          {paymentState.message && paymentState.kind !== "pix" && expanded && (
+            <small className={"flash-client__payment-feedback " + (paymentState.kind === "error" ? "is-error" : "")}>{paymentState.message}</small>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  function renderFeaturedInvoice(invoice) {
+    if (!invoice) return <div className="flash-client__invoice-empty">Nenhuma fatura em aberto.</div>;
+    const overdue = !invoiceIsPaid(invoice) && invoice.days < 0;
+    const expanded = invoiceKey(invoice) === expandedInvoiceId;
+    return (
+      <article className={"flash-client__featured-invoice" + (overdue ? " is-overdue" : "") + (expanded ? " is-expanded" : "")}>
+        <div className="flash-client__featured-invoice-heading">
+          <span>{invoiceDueLabel(invoice)}</span>
+          <small>Fatura de {formatInvoiceShortMonth(invoice.date)}</small>
+        </div>
+        <strong className="flash-client__featured-invoice-amount">{formatCurrency(invoice.amount)}</strong>
+        <small className="flash-client__featured-invoice-plan">{auth.plan || "Plano não identificado"}</small>
+        <small className="flash-client__featured-invoice-date">{invoiceDateSummary(invoice)}</small>
+        <button type="button" className="flash-client__pay-now" onClick={() => toggleInvoice(invoice)}>
+          {expanded ? "Fechar pagamento" : "Pagar agora"}
+        </button>
+        {renderPaymentDropdown(invoice)}
+      </article>
+    );
+  }
+
+  function renderCompactInvoice(invoice) {
+    const expanded = invoiceKey(invoice) === expandedInvoiceId;
+    const paid = invoiceIsPaid(invoice);
+    const overdue = !paid && invoice.days < 0;
+    return (
+      <article className={"flash-client__upcoming-invoice" + (overdue ? " is-overdue" : "") + (expanded ? " is-expanded" : "")}>
+        <button type="button" className="flash-client__upcoming-invoice-summary" onClick={() => toggleInvoice(invoice)} aria-expanded={expanded}>
+          <div>
+            <strong>Fatura de {formatInvoiceMonth(invoice.date)}</strong>
+            <small>{paid ? "Pagamento confirmado" : `Vence ${formatInvoiceDate(invoice.date)} · ${invoiceDueLabel(invoice)}`}</small>
+          </div>
+          <strong>{formatCurrency(invoice.amount)} <ChevronRight size={16} /></strong>
+        </button>
+        {renderPaymentDropdown(invoice)}
+      </article>
+    );
+  }
+
   return (
     <main className="flash-client">
       <header className="flash-client__topbar">
@@ -477,113 +561,41 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
       </header>
 
       <div className="flash-client__all-invoices-content">
-        <button type="button" className="flash-client__all-invoices-back" onClick={onBack}>
-          <ChevronLeft size={18} /> Voltar
-        </button>
-
-        <div className="flash-client__all-invoices-heading">
-          <div>
-            <span>FINANCEIRO</span>
-            <h1>Faturas</h1>
-          </div>
-          <small>{allInvoices.length} {allInvoices.length === 1 ? "fatura" : "faturas"}</small>
-        </div>
-
         <div className="flash-client__invoice-filters" role="tablist" aria-label="Filtrar faturas">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === "open"}
-            className={filter === "open" ? "is-active" : ""}
-            onClick={() => changeFilter("open")}
-          >
-            Em aberto <span>{openInvoices.length}</span>
+          <button type="button" role="tab" aria-selected={filter === "open"} className={filter === "open" ? "is-active" : ""} onClick={() => changeFilter("open")}>
+            Em aberto ({openInvoices.length})
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={filter === "paid"}
-            className={filter === "paid" ? "is-active" : ""}
-            onClick={() => changeFilter("paid")}
-          >
-            Pagas <span>{paidInvoices.length}</span>
+          <button type="button" role="tab" aria-selected={filter === "paid"} className={filter === "paid" ? "is-active" : ""} onClick={() => changeFilter("paid")}>
+            Pagas
           </button>
         </div>
 
-        <div className="flash-client__all-invoices-list">
-          {visibleInvoices.length ? visibleInvoices.map((invoice) => {
-            const paid = invoiceIsPaid(invoice);
-            const overdue = !paid && invoice.days < 0;
-            const expanded = invoiceKey(invoice) === expandedInvoiceId;
-            return (
-              <article className={"flash-client__all-invoice-card" + (overdue ? " is-overdue" : "") + (expanded ? " is-expanded" : "")} key={invoiceKey(invoice)}>
-                <button
-                  type="button"
-                  className="flash-client__all-invoice-summary"
-                  onClick={() => toggleInvoice(invoice)}
-                  aria-expanded={expanded}
-                >
-                  <div className="flash-client__all-invoice-card-top">
-                    <div>
-                      <strong>Fatura de {formatInvoiceMonth(invoice.date)}</strong>
-                      <small>Vencimento em {formatInvoiceDate(invoice.date)}</small>
-                    </div>
-                    <span>{invoiceStatusLabel(invoice)}</span>
-                  </div>
-                  <div className="flash-client__all-invoice-card-bottom">
-                    <strong>{formatCurrency(invoice.amount)}</strong>
-                    <small>{paid ? "Pagamento confirmado" : invoiceDueLabel(invoice)}</small>
-                    <ChevronDown className="flash-client__all-invoice-chevron" size={17} strokeWidth={2.4} />
-                  </div>
-                </button>
-
-                <div className="flash-client__all-invoice-panel" aria-hidden={!expanded}>
-                  <div className={"flash-client__bill-warning" + (overdue ? " is-overdue" : "")}>
-                    <div>
-                      <span>{invoiceDueLabel(invoice)}</span>
-                      <strong>{formatCurrency(invoice.amount)}</strong>
-                      <small>Vencimento em {formatInvoiceDate(invoice.date)}</small>
-                    </div>
-                    {paid ? (
-                      <small className="flash-client__payment-feedback">Esta fatura já foi paga.</small>
-                    ) : (
-                      <div className="flash-client__bill-actions">
-                        <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}>
-                          <PixGlyph /> {paymentState.loading === "pix" ? "Gerando..." : "Pix"}
-                        </button>
-                        <button type="button" onClick={handleBoletoPayment} disabled={Boolean(paymentState.loading)}>
-                          <BarcodeGlyph /> {paymentState.loading === "boleto" ? "Gerando..." : "Boleto"}
-                        </button>
-                      </div>
-                    )}
-                    {paymentState.kind === "pix" && expanded && (
-                      <div className="flash-client__pix-panel">
-                        <strong>Pix copia e cola</strong>
-                        {paymentState.qrCode && (
-                          <img
-                            src={paymentState.qrCode.startsWith("data:image") || paymentState.qrCode.startsWith("http") ? paymentState.qrCode : `data:image/png;base64,${paymentState.qrCode}`}
-                            alt="QR Code Pix"
-                          />
-                        )}
-                        {paymentState.pixCode && <textarea readOnly value={paymentState.pixCode} aria-label="Código Pix copia e cola" />}
-                        {paymentState.pixCode && <button type="button" onClick={() => navigator.clipboard?.writeText(paymentState.pixCode)}>Copiar código Pix</button>}
-                      </div>
-                    )}
-                    {paymentState.message && paymentState.kind !== "pix" && expanded && (
-                      <small className={"flash-client__payment-feedback " + (paymentState.kind === "error" ? "is-error" : "")}>{paymentState.message}</small>
-                    )}
-                  </div>
+        {filter === "open" ? (
+          <section className="flash-client__bill-card flash-client__all-invoices-bill-card">
+            {renderFeaturedInvoice(currentInvoice)}
+            {upcomingInvoices.length > 0 && (
+              <div className="flash-client__upcoming-invoices">
+                <h3>PRÓXIMAS FATURAS</h3>
+                <div className="flash-client__upcoming-invoices-list">
+                  {upcomingInvoices.map(renderCompactInvoice)}
                 </div>
-              </article>
-            );
-          }) : (
-            <div className="flash-client__all-invoices-empty">
-              <Receipt size={25} />
-              <strong>{filter === "paid" ? "Nenhuma fatura paga" : "Nenhuma fatura em aberto"}</strong>
-              <small>Não há faturas para exibir nesta categoria.</small>
+              </div>
+            )}
+          </section>
+        ) : (
+          <section className="flash-client__paid-invoices">
+            <h3>FATURAS PAGAS</h3>
+            <div className="flash-client__upcoming-invoices-list">
+              {paidInvoices.length ? paidInvoices.map(renderCompactInvoice) : (
+                <div className="flash-client__all-invoices-empty">
+                  <Receipt size={25} />
+                  <strong>Nenhuma fatura paga</strong>
+                  <small>O IXC não retornou faturas pagas para este cliente.</small>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </section>
+        )}
       </div>
 
       <div className="flash-client__floating-nav" aria-label="Navegação principal">
@@ -599,21 +611,16 @@ function HomeScreen({ auth, onLogout }) {
   const [activeTab, setActiveTab] = useState("inicio");
   const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
-  const [expandedInvoiceId, setExpandedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
   const invoiceData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
   const invoiceCards = useMemo(() => {
-    const current = invoiceData.current;
-    if (!current) return [];
-    const currentIndex = invoiceData.openInvoices.findIndex((invoice) => invoiceKey(invoice) === invoiceKey(current));
-    return [
-      current,
-      ...(currentIndex >= 0 ? invoiceData.openInvoices.slice(currentIndex + 1, currentIndex + 3) : [])
-    ];
+    const cards = [invoiceData.current, invoiceData.next].filter(Boolean);
+    return cards.filter((invoice, index) => (
+      cards.findIndex((item) => invoiceKey(item) === invoiceKey(invoice)) === index
+    ));
   }, [invoiceData]);
 
-  const upcomingInvoices = invoiceCards.slice(1);
   const selectedInvoice = useMemo(() => {
     if (!selectedInvoiceId) return invoiceData.current;
     return invoiceCards.find((invoice) => invoiceKey(invoice) === selectedInvoiceId) || invoiceData.current;
@@ -626,11 +633,6 @@ function HomeScreen({ auth, onLogout }) {
         ? previous
         : fallbackKey
     ));
-    setExpandedInvoiceId((previous) => (
-      previous && invoiceCards.some((invoice) => invoiceKey(invoice) === previous)
-        ? previous
-        : ""
-    ));
     setPaymentState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   }, [invoiceCards, invoiceData.current]);
 
@@ -638,11 +640,9 @@ function HomeScreen({ auth, onLogout }) {
     setPaymentState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   }
 
-  function toggleInvoice(invoice) {
+  function openInvoice(invoice) {
     if (!invoice) return;
-    const key = invoiceKey(invoice);
-    setSelectedInvoiceId(key);
-    setExpandedInvoiceId((previous) => previous === key ? "" : key);
+    setSelectedInvoiceId(invoiceKey(invoice));
     resetPaymentState();
   }
 
@@ -722,83 +722,61 @@ function HomeScreen({ auth, onLogout }) {
     }
   }
 
-  function renderPaymentDropdown(invoice) {
-    const isExpanded = invoiceKey(invoice) === expandedInvoiceId;
+  function renderInvoiceCard(invoice) {
+    const isExpanded = invoiceKey(invoice) === invoiceKey(selectedInvoice);
     const isOverdue = invoice.days < 0;
 
     return (
-      <div className={"flash-client__invoice-payment-panel" + (isExpanded ? " is-open" : "")} aria-hidden={!isExpanded}>
-        <div className={"flash-client__bill-warning" + (isOverdue ? " is-overdue" : "")}>
-          <div>
-            <span>{invoiceDueLabel(invoice)}</span>
-            <strong>{formatCurrency(invoice.amount)}</strong>
-            <small>{invoiceDateSummary(invoice)}</small>
-          </div>
-          <div className="flash-client__bill-actions">
-            <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}>
-              <PixGlyph /> {paymentState.loading === "pix" ? "Gerando..." : "Pix"}
-            </button>
-            <button type="button" onClick={handleBoletoPayment} disabled={Boolean(paymentState.loading)}>
-              <BarcodeGlyph /> {paymentState.loading === "boleto" ? "Gerando..." : "Boleto"}
-            </button>
-          </div>
-          {paymentState.kind === "pix" && isExpanded && (
-            <div className="flash-client__pix-panel">
-              <strong>Pix copia e cola</strong>
-              {paymentState.qrCode && (
-                <img
-                  src={paymentState.qrCode.startsWith("data:image") || paymentState.qrCode.startsWith("http") ? paymentState.qrCode : `data:image/png;base64,${paymentState.qrCode}`}
-                  alt="QR Code Pix"
-                />
-              )}
-              {paymentState.pixCode && <textarea readOnly value={paymentState.pixCode} aria-label="Código Pix copia e cola" />}
-              {paymentState.pixCode && <button type="button" onClick={() => navigator.clipboard?.writeText(paymentState.pixCode)}>Copiar código Pix</button>}
-            </div>
-          )}
-          {paymentState.message && paymentState.kind !== "pix" && isExpanded && (
-            <small className={"flash-client__payment-feedback " + (paymentState.kind === "error" ? "is-error" : "")}>{paymentState.message}</small>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  function renderFeaturedInvoice(invoice) {
-    if (!invoice) {
-      return <div className="flash-client__invoice-empty">Nenhuma fatura em aberto.</div>;
-    }
-
-    const isOverdue = invoice.days < 0;
-    const isExpanded = invoiceKey(invoice) === expandedInvoiceId;
-    return (
-      <article className={"flash-client__featured-invoice" + (isOverdue ? " is-overdue" : "") + (isExpanded ? " is-expanded" : "")}>
-        <div className="flash-client__featured-invoice-heading">
-          <span>{invoiceDueLabel(invoice)}</span>
-          <small>Fatura de {formatInvoiceShortMonth(invoice.date)}</small>
-        </div>
-        <strong className="flash-client__featured-invoice-amount">{formatCurrency(invoice.amount)}</strong>
-        <small className="flash-client__featured-invoice-plan">{auth.plan || "Plano não identificado"}</small>
-        <small className="flash-client__featured-invoice-date">{invoiceDateSummary(invoice)}</small>
-        <button type="button" className="flash-client__pay-now" onClick={() => toggleInvoice(invoice)}>
-          {isExpanded ? "Fechar pagamento" : "Pagar agora"}
-        </button>
-        {renderPaymentDropdown(invoice)}
-      </article>
-    );
-  }
-
-  function renderUpcomingInvoice(invoice) {
-    const isExpanded = invoiceKey(invoice) === expandedInvoiceId;
-    return (
-      <article className={"flash-client__upcoming-invoice" + (isExpanded ? " is-expanded" : "")}>
-        <button type="button" className="flash-client__upcoming-invoice-summary" onClick={() => toggleInvoice(invoice)} aria-expanded={isExpanded}>
-          <div>
+      <article className={"flash-client__invoice-accordion" + (isExpanded ? " is-open" : "")} key={invoiceKey(invoice)}>
+        <button
+          type="button"
+          className="flash-client__invoice-summary"
+          onClick={() => openInvoice(invoice)}
+          aria-expanded={isExpanded}
+        >
+          <span>
             <strong>Fatura de {formatInvoiceMonth(invoice.date)}</strong>
-            <small>Vence {formatInvoiceDate(invoice.date)} · {invoiceDueLabel(invoice)}</small>
-          </div>
-          <strong>{formatCurrency(invoice.amount)} <ChevronRight size={16} /></strong>
+            <small>{invoiceDueLabel(invoice)}</small>
+          </span>
+          <strong>
+            {formatCurrency(invoice.amount)}
+            <ChevronDown className="flash-client__invoice-chevron" size={16} strokeWidth={2.4} />
+          </strong>
         </button>
-        {renderPaymentDropdown(invoice)}
+
+        <div className="flash-client__invoice-panel" aria-hidden={!isExpanded}>
+          <div className={"flash-client__bill-warning" + (isOverdue ? " is-overdue" : "")}>
+            <div>
+              <span>{invoiceDueLabel(invoice)}</span>
+              <strong>{formatCurrency(invoice.amount)}</strong>
+              <small>Vencimento em {formatInvoiceDate(invoice.date)}</small>
+            </div>
+            <div className="flash-client__bill-actions">
+              <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}>
+                <PixGlyph /> {paymentState.loading === "pix" ? "Gerando..." : "Pix"}
+              </button>
+              <button type="button" onClick={handleBoletoPayment} disabled={Boolean(paymentState.loading)}>
+                <BarcodeGlyph /> {paymentState.loading === "boleto" ? "Gerando..." : "Boleto"}
+              </button>
+            </div>
+            {paymentState.kind === "pix" && (
+              <div className="flash-client__pix-panel">
+                <strong>Pix copia e cola</strong>
+                {paymentState.qrCode && (
+                  <img
+                    src={paymentState.qrCode.startsWith("data:image") || paymentState.qrCode.startsWith("http") ? paymentState.qrCode : `data:image/png;base64,${paymentState.qrCode}`}
+                    alt="QR Code Pix"
+                  />
+                )}
+                {paymentState.pixCode && <textarea readOnly value={paymentState.pixCode} aria-label="Código Pix copia e cola" />}
+                {paymentState.pixCode && <button type="button" onClick={() => navigator.clipboard?.writeText(paymentState.pixCode)}>Copiar código Pix</button>}
+              </div>
+            )}
+            {paymentState.message && paymentState.kind !== "pix" && (
+              <small className={"flash-client__payment-feedback " + (paymentState.kind === "error" ? "is-error" : "")}>{paymentState.message}</small>
+            )}
+          </div>
+        </div>
       </article>
     );
   }
@@ -848,15 +826,9 @@ function HomeScreen({ auth, onLogout }) {
 
         <section className="flash-client__bill-card">
           <div className="flash-client__section-title"><span>Faturas</span><small>Fatura do financeiro</small></div>
-          {renderFeaturedInvoice(invoiceData.current)}
-          {upcomingInvoices.length > 0 && (
-            <div className="flash-client__upcoming-invoices">
-              <h3>PRÓXIMAS FATURAS</h3>
-              <div className="flash-client__upcoming-invoices-list">
-                {upcomingInvoices.map(renderUpcomingInvoice)}
-              </div>
-            </div>
-          )}
+          <div className="flash-client__invoice-list">
+            {invoiceCards.map(renderInvoiceCard)}
+          </div>
           <button className="flash-client__link-button" type="button" onClick={() => setShowAllInvoices(true)}>
             Ver mais faturas <ChevronRight size={15} />
           </button>
