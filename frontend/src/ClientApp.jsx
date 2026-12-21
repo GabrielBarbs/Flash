@@ -925,9 +925,35 @@ export default function ClientApp() {
   useEffect(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) || "null");
-      if (stored?.firstAccessCompleted && stored?.clienteId && stored?.customerDataVersion === 6) {
+      const supportedCustomerVersions = [5, 6];
+      if (
+        stored?.firstAccessCompleted &&
+        stored?.clienteId &&
+        supportedCustomerVersions.includes(Number(stored.customerDataVersion))
+      ) {
         setAuth(stored);
         setScreen("home");
+
+        if (stored.cpf) {
+          getCustomerByCpf(stored.cpf)
+            .then((response) => {
+              const refreshedAuth = {
+                ...stored,
+                name: response.cliente?.nome || stored.name || "Cliente",
+                plan: response.plano || stored.plan || "Plano não identificado",
+                address: response.cliente?.endereco || stored.address || "Endereço não cadastrado",
+                faturas: Array.isArray(response.faturas) ? response.faturas : stored.faturas || [],
+                customerDataVersion: 6,
+                clienteId: response.cliente?.id || stored.clienteId,
+                contratoId: response.contratoId || stored.contratoId
+              };
+              setAuth(refreshedAuth);
+              window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(refreshedAuth));
+            })
+            .catch(() => {
+              // Mantém a sessão local quando a atualização do IXC estiver temporariamente indisponível.
+            });
+        }
         return;
       }
       if (stored?.firstAccessCompleted) {
