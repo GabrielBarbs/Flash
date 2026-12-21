@@ -1385,3 +1385,45 @@ body::-webkit-scrollbar {
 .flash-client__support-item small {
   font-size: 10px;
 }
+
+
+/* Customer profile pill */
+.flash-client__profile {
+  gap: 6px;
+  min-width: 0;
+}
+
+.flash-client__profile .flash-client__profile-name {
+  width: 112px;
+  min-width: 0;
+  height: 32px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 18px;
+  background: #244a2d;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font: inherit;
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.flash-client__profile-name span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flash-client__profile-name svg {
+  flex: 0 0 auto;
+  color: #ffffff;
+}
