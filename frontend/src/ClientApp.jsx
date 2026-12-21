@@ -3,8 +3,10 @@ import {
   Bell,
   Check,
   ChevronRight,
+  Barcode,
   CreditCard,
   Download,
+  FileText,
   Home,
   LockKeyhole,
   Menu,
@@ -12,12 +14,15 @@ import {
   MoreHorizontal,
   PlayCircle,
   Receipt,
+  RefreshCw,
+  Router,
   ShieldCheck,
   Wifi,
   X,
   Zap,
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
+import flashHomeBanner from "./assets/flash-home-banner.png";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
 const CPF_LENGTH = 11;
@@ -36,6 +41,19 @@ function formatCpf(value) {
 
 function maskPassword(value) {
   return String(value || "").replace(/\s/g, "").slice(0, 64);
+}
+
+
+function PixGlyph() {
+  return <span className="flash-client__pix-glyph" aria-hidden="true"><i /><i /><i /><i /></span>;
+}
+
+function CardGlyph() {
+  return <CreditCard size={17} strokeWidth={2.4} aria-hidden="true" />;
+}
+
+function BarcodeGlyph() {
+  return <Barcode size={18} strokeWidth={2.4} aria-hidden="true" />;
 }
 
 function ClientAuth({ onAuthenticated }) {
@@ -232,19 +250,10 @@ function OnboardingTutorial({ onFinish }) {
 
 function OfferBanner() {
   return (
-    <article className="flash-client__offer">
-      <div className="flash-client__offer-copy">
-        <span>PLANO OFICIAL</span>
-        <strong>800 MB<br />MEGA</strong>
-        <small>Mais velocidade para a sua casa</small>
-      </div>
-      <div className="flash-client__offer-price">
-        <span>R$</span>
-        <strong>59,90</strong>
-        <small>/mês</small>
-      </div>
-      <div className="flash-client__offer-art" aria-hidden="true"><span>⚡</span><span>☀</span></div>
-    </article>
+    <div className="flash-client__banner">
+      <img className="flash-client__offer-image" src={flashHomeBanner} alt="Oferta Flash de 800 Mega" />
+      <div className="flash-client__banner-dots" aria-hidden="true"><span className="is-active" /><span /><span /><span /></div>
+    </div>
   );
 }
 
@@ -253,39 +262,43 @@ function HomeScreen({ auth, onLogout }) {
   const firstName = (auth.name || "cliente").split(" ")[0];
 
   const quickActions = useMemo(() => [
-    { label: "Alterar rede Wi-Fi", icon: Wifi, tone: "green" },
-    { label: "Segunda via", icon: Receipt, tone: "blue" },
-    { label: "Trocar plano", icon: Zap, tone: "orange" },
-    { label: "Falar com a Flash", icon: MessageCircle, tone: "purple" },
-    { label: "Meus chamados", icon: PlayCircle, tone: "red" },
-    { label: "Mais opções", icon: MoreHorizontal, tone: "gray" },
+    { label: "Alterar Rede Wi-Fi", icon: Wifi, tone: "green" },
+    { label: "Extrato de Consumo", icon: FileText, tone: "green" },
+    { label: "Trocar Plano", icon: RefreshCw, tone: "green" },
+    { label: "Falar com a Flash", icon: MessageCircle, tone: "green" },
+    { label: "Meus Chamados", icon: ClipboardList, tone: "green" },
+    { label: "Mais Opções", icon: MoreHorizontal, tone: "green" },
   ], []);
 
   return (
     <main className="flash-client">
       <header className="flash-client__topbar">
+        <div className="flash-client__statusbar" aria-hidden="true">
+          <strong>09:39</strong>
+          <span className="flash-client__dynamic-island" />
+          <span className="flash-client__status-icons"><i /><i /><i /><b>89</b></span>
+        </div>
         <div className="flash-client__topbar-row">
           <FlashLogo className="flash-client__logo" />
           <div className="flash-client__profile">
-            <span>{firstName.toUpperCase()} ALVES</span>
-            <button type="button" aria-label="Abrir menu" onClick={onLogout}><Menu size={14} /></button>
-            <div className="flash-client__avatar">👤</div>
+            <span>{firstName.toUpperCase()} ALVES⌄</span>
+            <button type="button" aria-label="Abrir menu" onClick={onLogout}><Menu size={12} /></button>
+            <div className="flash-client__avatar">👤<i /></div>
           </div>
         </div>
       </header>
 
       <div className="flash-client__content">
-        <div className="flash-client__greeting">Olá, {firstName}! <span>Que bom ter você aqui.</span></div>
         <OfferBanner />
 
         <section className="flash-client__plan-card">
           <div className="flash-client__section-title">
             <span>SEU PLANO</span>
-            <button type="button"><Zap size={14} /> Trocar</button>
+            <button type="button"><RefreshCw size={14} strokeWidth={2.4} /> Trocar</button>
           </div>
           <div className="flash-client__plan-main">
-            <div className="flash-client__plan-icon"><Wifi size={20} /></div>
-            <div><strong>800 Mega</strong><small>Rua 72 · Nº 140 · Paulo Barbosa</small></div>
+            <div className="flash-client__plan-icon"><Router size={20} strokeWidth={2.2} /></div>
+            <div><strong>800 Mega</strong><small>R Vn 72 · Hennio de Paula Barbosa, 1411 · Rua Projetada I</small></div>
             <ChevronRight size={18} />
           </div>
         </section>
@@ -293,10 +306,10 @@ function HomeScreen({ auth, onLogout }) {
         <section className="flash-client__bill-card">
           <div className="flash-client__section-title"><span>FATURA</span><small>Fatura do financeiro</small></div>
           <div className="flash-client__bill-warning">
-            <div><span>Vencida há 8 dias</span><strong>R$ 102,07</strong><small>Venceu em 18/12/2026 · Inclui R$ 2,17 de juros</small></div>
-            <div className="flash-client__bill-actions"><button type="button"><span>✣</span> Pix</button><button type="button"><span>▥</span> Boleto</button><button type="button"><span>▰</span> Cartão</button></div>
+            <div><span>Vencida há 5 dias</span><strong>R$ 102,07</strong><small>Venceu em 16/12/2026 · inclui R$ 2,17 de juros</small></div>
+            <div className="flash-client__bill-actions"><button type="button"><PixGlyph /> Pix</button><button type="button"><BarcodeGlyph /> Boleto</button><button type="button"><CardGlyph /> Cartão</button></div>
           </div>
-          <div className="flash-client__next-bill"><div><strong>Fatura de janeiro de 2027</strong><small>Vence em 16/01/2027 · R$ 99,90</small></div><strong>R$ 99,90 <ChevronRight size={16} /></strong></div>
+          <div className="flash-client__next-bill"><div><strong>Fatura de janeiro de 2027</strong><small>Vence 16/01/2027 · em 26 dias</small></div><strong>R$ 99,90 <ChevronRight size={16} /></strong></div>
           <button className="flash-client__link-button" type="button">Ver mais faturas <ChevronRight size={15} /></button>
         </section>
 
@@ -313,7 +326,7 @@ function HomeScreen({ auth, onLogout }) {
         </section>
       </div>
 
-      <nav className="flash-client__bottom-nav" aria-label="Navegação principal">
+      <nav className="flash-client__bottom-nav flash-client__bottom-nav--hidden" aria-label="Navegação principal">
         <button type="button" className={activeTab === "inicio" ? "is-active" : ""} onClick={() => setActiveTab("inicio")}><Home size={19} /><span>Início</span></button>
         <button type="button" className={activeTab === "faturas" ? "is-active" : ""} onClick={() => setActiveTab("faturas")}><CreditCard size={19} /><span>Faturas</span></button>
         <button type="button" className={activeTab === "atendimento" ? "is-active" : ""} onClick={() => setActiveTab("atendimento")}><MessageCircle size={19} /><span>Atendimento</span></button>
