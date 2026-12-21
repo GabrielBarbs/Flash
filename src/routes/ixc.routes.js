@@ -6,6 +6,7 @@ const {
   resolveConcentradoresForItems
 } = require("../services/popDirectory.service");
 const { formatCustomerAddress } = require("../utils/address");
+const { normalizePlanName } = require("../utils/plan");
 const {
   recordNetworkSnapshot,
   getOfflineMetrics
@@ -51,7 +52,8 @@ function contratoResumo(contrato) {
     status: clean(contrato.status),
     statusInternet: clean(contrato.status_internet),
     planoId: clean(contrato.id_vd_contrato),
-    plano: clean(contrato.contrato || contrato.descricao_aux_plano_venda),
+    planoOriginal: clean(contrato.contrato || contrato.descricao_aux_plano_venda),
+    plano: normalizePlanName(contrato.contrato || contrato.descricao_aux_plano),
     data: clean(contrato.data),
     dataAtivacao: clean(contrato.data_ativacao),
     dataRenovacao: clean(contrato.data_renovacao),
