@@ -1822,3 +1822,13 @@ body::-webkit-scrollbar {
 .flash-client__all-invoices-empty small {
   font-size: 10px;
 }
+
+
+/* Aproximar e arredondar o banner principal. */
+.flash-client__content {
+  padding-top: 8px;
+}
+
+.flash-client__offer-image {
+  border-radius: 10px;
+}
