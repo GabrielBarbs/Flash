@@ -31,7 +31,7 @@ import {
   Zap,
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
-import flashHomeBanner from "./assets/flash-home-banner.png";
+import flashHomeBanner from "./assets/flash-banner-800mb.webp";
 import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto } from "./api";
 import QRCode from "qrcode";
 
@@ -294,11 +294,38 @@ function OnboardingTutorial({ onFinish }) {
   );
 }
 
+const bannerSlides = [flashHomeBanner, flashHomeBanner, flashHomeBanner, flashHomeBanner];
+
 function OfferBanner() {
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setActiveSlide((currentSlide) => (currentSlide + 1) % bannerSlides.length);
+    }, 4200);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
+
   return (
     <div className="flash-client__banner">
-      <img className="flash-client__offer-image" src={flashHomeBanner} alt="Oferta Flash de 800 Mega" />
-      <div className="flash-client__banner-dots" aria-hidden="true"><span className="is-active" /><span /><span /><span /></div>
+      <div className="flash-client__banner-viewport">
+        <div
+          className="flash-client__banner-track"
+          style={{ transform: `translate3d(-${activeSlide * 100}%, 0, 0)` }}
+        >
+          {bannerSlides.map((banner, index) => (
+            <div className="flash-client__banner-slide" key={`banner-${index}`}>
+              <img className="flash-client__offer-image" src={banner} alt="Oferta Flash de 800 Mega" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flash-client__banner-dots" aria-hidden="true">
+        {bannerSlides.map((_, index) => (
+          <span className={index === activeSlide ? "is-active" : ""} key={`dot-${index}`} />
+        ))}
+      </div>
     </div>
   );
 }
