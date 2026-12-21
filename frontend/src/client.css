@@ -1182,11 +1182,10 @@ body::-webkit-scrollbar {
 }
 
 .flash-client__topbar {
-  height: 108px;
-  min-height: 108px;
+  height: 97px;
+  min-height: 97px;
   padding-top: 0;
   padding-bottom: 0;
-}
 
 .flash-client__statusbar,
 .flash-client__dynamic-island,
@@ -1195,7 +1194,7 @@ body::-webkit-scrollbar {
 }
 
 .flash-client__topbar-row {
-  height: 108px;
+  height: 97px;
 }
 
 
