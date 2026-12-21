@@ -1832,3 +1832,72 @@ body::-webkit-scrollbar {
 .flash-client__offer-image {
   border-radius: 10px;
 }
+
+
+/* Expandable invoice history cards */
+.flash-client__all-invoice-card {
+  padding: 0;
+  overflow: hidden;
+  transition: border-color .22s ease, box-shadow .22s ease;
+}
+
+.flash-client__all-invoice-card.is-overdue {
+  border-color: #ee969c;
+  background: #fffafa;
+}
+
+.flash-client__all-invoice-summary {
+  width: 100%;
+  padding: 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.flash-client__all-invoice-summary:focus-visible {
+  outline: 2px solid #1f8f49;
+  outline-offset: -2px;
+}
+
+.flash-client__all-invoice-card.is-overdue .flash-client__all-invoice-summary {
+  background: #fffafa;
+}
+
+.flash-client__all-invoice-card.is-overdue .flash-client__all-invoice-card-top > span {
+  background: #fff0f0;
+  color: #bd3946;
+}
+
+.flash-client__all-invoice-chevron {
+  flex: 0 0 auto;
+  color: #557360;
+  transition: transform .42s cubic-bezier(.22, 1, .36, 1);
+}
+
+.flash-client__all-invoice-card.is-expanded .flash-client__all-invoice-chevron {
+  transform: rotate(180deg);
+}
+
+.flash-client__all-invoice-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows .46s cubic-bezier(.22, 1, .36, 1),
+    opacity .3s ease;
+}
+
+.flash-client__all-invoice-panel > .flash-client__bill-warning {
+  min-height: 0;
+  margin: 0 12px 12px;
+  overflow: hidden;
+}
+
+.flash-client__all-invoice-card.is-expanded .flash-client__all-invoice-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
