@@ -3,6 +3,7 @@ import {
   Bell,
   Check,
   ChevronRight,
+  ChevronDown,
   Barcode,
   ClipboardList,
   Clock3,
@@ -222,8 +223,10 @@ function HomeScreen({ auth, onLogout }) {
         <div className="flash-client__topbar-row">
           <FlashLogo className="flash-client__logo" />
           <div className="flash-client__profile">
-            <span>{displayName}⌄</span>
-            <button type="button" aria-label="Abrir menu" onClick={onLogout}><Menu size={12} /></button>
+            <button type="button" className="flash-client__profile-name" aria-label="Abrir menu" onClick={onLogout}>
+              <span>{displayName}</span>
+              <ChevronDown size={18} strokeWidth={2.8} />
+            </button>
             <div className="flash-client__avatar">👤<i /></div>
           </div>
         </div>
