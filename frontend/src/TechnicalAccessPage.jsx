@@ -67,7 +67,7 @@ function TechnicalSessionBar({ user, view, setView, isDeveloper, isManager, logo
       {open && (
         <div className="technical-profile-menu" role="menu">
           <button type="button" onClick={() => { setOpen(false); onNavigate?.("clientes"); }}>Dashboard</button>
-          {isManager && <button type="button" className={view === "ordens" ? "is-active" : ""} onClick={() => navigate("ordens")}>O.S. abertas</button>
+          {isManager && <button type="button" className={view === "ordens" ? "is-active" : ""} onClick={() => navigate("ordens")}>O.S. abertas</button>}
           <button type="button" className={view === "consultas" ? "is-active" : ""} onClick={() => navigate("consultas")}>Consultas SmartOLT</button>
           {isDeveloper && <button type="button" className={view === "perfis" ? "is-active" : ""} onClick={() => navigate("perfis")}>Gerenciar perfis</button>}
           <button type="button" className="is-danger" onClick={logout}><LogOut size={15} /> Sair</button>
