@@ -920,7 +920,7 @@
 .flash-client__bill-warning {
   margin-top: 11px;
   padding: 14px 15px 13px;
-  border: 2px solid #ff9a9f;
+  border: 2px solid #dce7de;
   border-radius: 13px;
 }
 
@@ -928,9 +928,19 @@
   display: inline-block;
   padding: 5px 12px;
   border-radius: 13px;
+  background: #eef5ef;
+  color: #557360;
+  font-size: 9px;
+}
+
+.flash-client__bill-warning.is-overdue {
+  border-color: #ff9a9f;
+  background: #fffafa;
+}
+
+.flash-client__bill-warning.is-overdue span {
   background: #fff0f0;
   color: #bd3946;
-  font-size: 9px;
 }
 
 .flash-client__bill-warning strong {
