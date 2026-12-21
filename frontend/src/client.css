@@ -1182,8 +1182,8 @@ body::-webkit-scrollbar {
 }
 
 .flash-client__topbar {
-  height: 97px;
-  min-height: 97px;
+  height: 87px;
+  min-height: 87px;
   padding-top: 0;
   padding-bottom: 0;
 
@@ -1194,7 +1194,7 @@ body::-webkit-scrollbar {
 }
 
 .flash-client__topbar-row {
-  height: 97px;
+  height: 87px;
 }
 
 
