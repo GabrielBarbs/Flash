@@ -199,7 +199,7 @@ async function backfillOfflineCauses(batchSize = 80) {
       let responsesWithRows = 0;
       let sample = null;
       let cursor = 0;
-      const workers = Math.min(6, jobs.length);
+      const workers = Math.min(8, jobs.length);
 
       async function worker() {
         while (cursor < jobs.length) {
