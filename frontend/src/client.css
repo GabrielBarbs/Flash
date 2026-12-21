@@ -975,16 +975,12 @@
 .flash-client__pix-glyph {
   width: 16px;
   height: 16px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
-  transform: rotate(45deg);
-}
-
-.flash-client__pix-glyph i {
+  flex: 0 0 16px;
   display: block;
-  background: #11331b;
-  border-radius: 3px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  transform: none;
 }
 
 .flash-client__next-bill {
@@ -1100,10 +1096,12 @@
 .flash-client__bill-actions .flash-client__pix-glyph {
   width: 16px;
   height: 16px;
+  flex: 0 0 16px;
   padding: 0;
   border-radius: 0;
   background: transparent;
-  display: grid;
+  display: block;
+  transform: none;
 }
 
 .flash-client__floating-nav {
