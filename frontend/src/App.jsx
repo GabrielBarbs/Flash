@@ -311,7 +311,7 @@ function translateRadiusCause(value) {
 function normalizePhysicalCause(value) {
   const raw = String(value || "").trim();
   const key = raw.toLowerCase().replace(/[\s_]+/g, "-");
-  if (!raw) return { code: "UNKNOWN", label: "Não confirmada", raw: "" };
+  if (!raw || /^(nao|não)-confirmad[ao]$|^unknown$|^não-informad[ao]$|^nao-informad[ao]$/.test(key)) return { code: "UNKNOWN", label: "Não confirmada", raw: "" };
   if (/lost-?carrier|lost-?service|(^|-)los($|-)|loss|signal|portadora/.test(key)) {
     return { code: "LOS", label: "LOS / perda de sinal", raw };
   }
@@ -775,10 +775,11 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
         const enriched = (data.clientes || []).map((item) => {
           const mapping = byId.get(String(item.clienteId || ""));
           const problem = problems.find((onu) => normalizePersonName(onu.name) === normalizePersonName(item.clienteNome));
-          const smartCause = problem || (mapping?.smartolt_status && String(mapping.smartolt_status).toLowerCase() !== "online"
+          const ixcPhysical = normalizePhysicalCause(item.causaRadius);
+          const smartCause = ixcPhysical.code === "UNKNOWN" && (problem || (mapping?.smartolt_status && String(mapping.smartolt_status).toLowerCase() !== "online"
             ? { status: mapping.smartolt_status, oltId: mapping.olt_id, board: mapping.board, port: mapping.pon_port, onu: mapping.onu_number }
-            : null);
-          const physical = normalizePhysicalCause(smartCause?.status || item.causaRadius);
+            : null));
+          const physical = ixcPhysical.code !== "UNKNOWN" ? ixcPhysical : normalizePhysicalCause(smartCause?.status);
           return {
             ...item,
             causaFisica: physical.code === "UNKNOWN" ? "" : physical.label,
@@ -1024,12 +1025,18 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
         }
         const enrichedEvents = (data.eventos || []).map((evento) => {
           const mapping = byId.get(String(evento.cliente_id || ""));
-          const cause = causesByName.get(normalizePersonName(evento.cliente_nome))
+          // O motivo salvo no IXC é a fonte histórica mais confiável. O
+          // SmartOLT representa apenas o estado atual da ONU e pode já estar
+          // online quando uma queda antiga é consultada.
+          const ixcPhysical = normalizePhysicalCause(evento.causa_radius || evento.motivo || evento.causa_fisica);
+          const cause = ixcPhysical.code !== "UNKNOWN" ? null : (causesByName.get(normalizePersonName(evento.cliente_nome))
             || (mapping && String(mapping.smartolt_status || "").toLowerCase() !== "online" ? {
               status: mapping.smartolt_status,
               detail: `OLT ${mapping.olt_id || "?"} • PON ${mapping.board || "?"}/${mapping.pon_port || "?"}/${mapping.onu_number || "?"}`,
-            } : null);
-          const physical = normalizePhysicalCause(cause?.status || evento.causa_fisica || evento.causa_radius || evento.motivo);
+            } : null));
+          const physical = ixcPhysical.code !== "UNKNOWN"
+            ? ixcPhysical
+            : normalizePhysicalCause(cause?.status || evento.causa_fisica);
           return {
             ...evento,
             causa_fisica: physical.code === "UNKNOWN" ? "" : physical.label,
