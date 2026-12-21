@@ -4,6 +4,7 @@ import {
   Check,
   ChevronRight,
   Barcode,
+  ClipboardList,
   CreditCard,
   Download,
   FileText,
