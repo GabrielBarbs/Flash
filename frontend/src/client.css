@@ -1958,56 +1958,6 @@ body::-webkit-scrollbar {
   font-size: 9px;
 }
 
-/* Figma financial dock: joined home/finance group plus separate chat */
-.flash-client--invoices .flash-client__floating-nav {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
-  gap: 12px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.flash-client--invoices .flash-client__floating-nav-group {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  padding: 4px;
-  border: 1px solid rgba(255, 255, 255, .78);
-  border-radius: 30px;
-  background: rgba(255, 255, 255, .7);
-  box-shadow: 0 8px 20px rgba(17, 51, 27, .11);
-  -webkit-backdrop-filter: blur(16px) saturate(125%);
-  backdrop-filter: blur(16px) saturate(125%);
-}
-
-.flash-client--invoices .flash-client__floating-nav-group button,
-.flash-client--invoices .flash-client__floating-nav > button {
-  flex: 0 0 48px;
-  width: 48px;
-  height: 48px;
-  border: 0;
-  box-shadow: none;
-}
-
-.flash-client--invoices .flash-client__floating-nav-group button {
-  background: transparent;
-}
-
-.flash-client--invoices .flash-client__floating-nav-group button.is-active {
-  background: #d2ecd2;
-}
-
-.flash-client--invoices .flash-client__floating-nav > button {
-  border: 1px solid rgba(255, 255, 255, .78);
-  background: rgba(255, 255, 255, .7);
-  box-shadow: 0 8px 20px rgba(17, 51, 27, .11);
-  -webkit-backdrop-filter: blur(16px) saturate(125%);
-  backdrop-filter: blur(16px) saturate(125%);
-}
-
 .flash-client__nicnet-lockup {
   display: grid;
   align-content: center;
