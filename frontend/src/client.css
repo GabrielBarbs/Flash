@@ -3149,3 +3149,17 @@ body::-webkit-scrollbar {
   min-width: 0 !important;
   flex: 1 !important;
 }
+
+
+/* Profile header matches the home header exactly */
+.flash-client.flash-client--profile .flash-client__profile-topbar {
+  height: 87px !important;
+  min-height: 87px !important;
+  padding: 0 18px !important;
+  box-sizing: border-box !important;
+}
+
+.flash-client.flash-client--profile .flash-client__profile-topbar-row {
+  height: 87px !important;
+  min-height: 87px !important;
+}
