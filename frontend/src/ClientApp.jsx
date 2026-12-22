@@ -11,6 +11,11 @@ import {
   Gauge,
   CreditCard,
   Download,
+  Upload,
+  ArrowLeft,
+  CalendarDays,
+  LoaderCircle,
+  AlertCircle,
   FileText,
   Home,
   LockKeyhole,
@@ -32,7 +37,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-banner-800mb.webp";
-import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto } from "./api";
+import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport } from "./api";
 import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
@@ -108,6 +113,26 @@ function formatInvoiceShortMonth(date) {
   return date
     ? date.toLocaleDateString("pt-BR", { month: "long" })
     : "próximo mês";
+}
+
+function formatDataVolume(value) {
+  const gb = Number(value);
+  if (!Number.isFinite(gb) || gb <= 0) return "0 GB";
+  if (gb >= 1024) return `${(gb / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} TB`;
+  if (gb < 1) return `${(gb * 1024).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} MB`;
+  return `${gb.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} GB`;
+}
+
+function toConsumptionDateValue(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function formatConsumptionDate(value) {
+  const date = parseInvoiceDate(value);
+  return date ? date.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "") : "—";
 }
 
 function invoiceDateSummary(invoice) {
@@ -619,9 +644,216 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
   );
 }
 
+function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
+  const [periodDays, setPeriodDays] = useState(30);
+  const [report, setReport] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const displayName = (auth.name || "Cliente").trim().toUpperCase();
+  const periodOptions = [7, 30, 90];
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadConsumption() {
+      if (!auth.clienteId) {
+        setError("Não foi possível identificar o cadastro do cliente.");
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      setError("");
+      const fim = new Date();
+      const inicio = new Date(fim);
+      inicio.setDate(fim.getDate() - periodDays + 1);
+
+      try {
+        const response = await getConsumptionReport({
+          clienteId: auth.clienteId,
+          inicio: toConsumptionDateValue(inicio),
+          fim: toConsumptionDateValue(fim),
+          diasCiclo: 30,
+        });
+        if (!cancelled) setReport(response);
+      } catch (requestError) {
+        if (!cancelled) {
+          setReport(null);
+          setError(requestError.message || "Não foi possível carregar o extrato de consumo.");
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+
+    loadConsumption();
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.clienteId, periodDays]);
+
+  const rows = useMemo(
+    () => (Array.isArray(report?.dias) ? report.dias : []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    [report]
+  );
+  const totalDownload = rows.reduce((sum, row) => sum + (Number(row.downloadGb) || 0), 0);
+  const totalUpload = rows.reduce((sum, row) => sum + (Number(row.uploadGb) || 0), 0);
+  const totalConsumption = totalDownload + totalUpload;
+  const maxDailyConsumption = Math.max(0, ...rows.map((row) => (Number(row.downloadGb) || 0) + (Number(row.uploadGb) || 0)));
+  const sessionCount = rows.reduce((sum, row) => sum + (Number(row.sessions) || 0), 0);
+
+  return (
+    <main className="flash-client flash-client--consumption">
+      <header className="flash-client__topbar">
+        <div className="flash-client__topbar-row">
+          <FlashLogo className="flash-client__logo" />
+          <div className="flash-client__profile">
+            <button type="button" className="flash-client__profile-name" aria-label="Abrir menu" onClick={onLogout}>
+              <span>{displayName}</span>
+              <ChevronDown size={18} strokeWidth={2.8} />
+            </button>
+            <div className="flash-client__avatar">👤<i /></div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flash-client__consumption-content">
+        <button type="button" className="flash-client__consumption-back" onClick={onBack}>
+          <ArrowLeft size={17} strokeWidth={2.2} />
+          Voltar
+        </button>
+
+        <section className="flash-client__consumption-heading">
+          <span className="flash-client__eyebrow">CONSUMO DA CONEXÃO</span>
+          <h1>Extrato de consumo</h1>
+          <p>Acompanhe de forma simples quanto você baixou e enviou pela sua conexão.</p>
+        </section>
+
+        <div className="flash-client__consumption-period" role="tablist" aria-label="Período do extrato">
+          {periodOptions.map((days) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={periodDays === days}
+              className={periodDays === days ? "is-active" : ""}
+              key={days}
+              onClick={() => setPeriodDays(days)}
+            >
+              {days === 7 ? "7 dias" : days === 30 ? "30 dias" : "90 dias"}
+            </button>
+          ))}
+        </div>
+
+        {isLoading && (
+          <div className="flash-client__consumption-state">
+            <LoaderCircle className="is-spinning" size={23} />
+            <strong>Consultando seu consumo...</strong>
+            <small>Buscando os registros mais recentes da sua conexão.</small>
+          </div>
+        )}
+
+        {!isLoading && error && (
+          <div className="flash-client__consumption-state is-error">
+            <AlertCircle size={23} />
+            <strong>Não foi possível carregar o extrato</strong>
+            <small>{error}</small>
+            <button type="button" onClick={() => setPeriodDays((days) => days)}>
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
+        {!isLoading && !error && (
+          <>
+            <section className="flash-client__consumption-summary" aria-label="Resumo do consumo">
+              <article className="flash-client__consumption-card is-download">
+                <span className="flash-client__consumption-card-icon"><Download size={18} /></span>
+                <small>Download</small>
+                <strong>{formatDataVolume(totalDownload)}</strong>
+                <em>Dados recebidos</em>
+              </article>
+              <article className="flash-client__consumption-card is-upload">
+                <span className="flash-client__consumption-card-icon"><Upload size={18} /></span>
+                <small>Upload</small>
+                <strong>{formatDataVolume(totalUpload)}</strong>
+                <em>Dados enviados</em>
+              </article>
+            </section>
+
+            <section className="flash-client__consumption-total">
+              <div>
+                <span>Total no período</span>
+                <strong>{formatDataVolume(totalConsumption)}</strong>
+              </div>
+              <small>{sessionCount} {sessionCount === 1 ? "sessão registrada" : "sessões registradas"}</small>
+            </section>
+
+            <section className="flash-client__consumption-history">
+              <div className="flash-client__consumption-section-title">
+                <div>
+                  <h2>Uso por dia</h2>
+                  <p>Download e upload registrados na sua conexão.</p>
+                </div>
+                <CalendarDays size={19} />
+              </div>
+
+              {rows.length === 0 ? (
+                <div className="flash-client__consumption-empty">
+                  <Wifi size={24} />
+                  <strong>Nenhum consumo registrado</strong>
+                  <small>Não encontramos sessões no período selecionado.</small>
+                </div>
+              ) : (
+                <div className="flash-client__consumption-days">
+                  {rows.slice(0, 14).map((row) => {
+                    const download = Number(row.downloadGb) || 0;
+                    const upload = Number(row.uploadGb) || 0;
+                    const total = download + upload;
+                    const width = maxDailyConsumption > 0
+                      ? Math.max(8, Math.round((total / maxDailyConsumption) * 100))
+                      : 8;
+                    return (
+                      <div className="flash-client__consumption-day" key={row.date}>
+                        <div className="flash-client__consumption-day-heading">
+                          <strong>{formatConsumptionDate(row.date)}</strong>
+                          <span>{formatDataVolume(total)}</span>
+                        </div>
+                        <div className="flash-client__consumption-bar" aria-hidden="true">
+                          <span style={{ width: `${width}%` }} />
+                        </div>
+                        <div className="flash-client__consumption-day-values">
+                          <span><i className="is-download" />Download {formatDataVolume(download)}</span>
+                          <span><i className="is-upload" />Upload {formatDataVolume(upload)}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <div className="flash-client__consumption-note">
+              <ShieldCheck size={16} />
+              <span>Os dados são consultados diretamente dos registros da sua conexão. O período mostra até os últimos 14 dias detalhados.</span>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="flash-client__floating-nav" aria-label="Navegação principal">
+        <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
+        <button type="button" onClick={onOpenInvoices} aria-label="Faturas"><Receipt size={22} /></button>
+        <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
+      </div>
+    </main>
+  );
+}
+
 function HomeScreen({ auth, onLogout }) {
   const [activeTab, setActiveTab] = useState("inicio");
   const [showAllInvoices, setShowAllInvoices] = useState(false);
+  const [showConsumption, setShowConsumption] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -804,11 +1036,29 @@ function HomeScreen({ auth, onLogout }) {
 
   function openAllInvoices() {
     setActiveTab("faturas");
+    setShowConsumption(false);
     setShowAllInvoices(true);
+  }
+
+  function openConsumption() {
+    setShowAllInvoices(false);
+    setShowConsumption(true);
+    setActiveTab("Extrato de Consumo");
   }
 
   if (showAllInvoices) {
     return <AllInvoicesScreen auth={auth} onLogout={onLogout} onBack={() => { setShowAllInvoices(false); setActiveTab("inicio"); }} />;
+  }
+
+  if (showConsumption) {
+    return (
+      <ConsumptionScreen
+        auth={auth}
+        onLogout={onLogout}
+        onBack={() => { setShowConsumption(false); setActiveTab("inicio"); }}
+        onOpenInvoices={openAllInvoices}
+      />
+    );
   }
 
   return (
@@ -855,7 +1105,7 @@ function HomeScreen({ auth, onLogout }) {
           <h2>Ações rápidas</h2>
           <div className="flash-client__quick-grid">
             {quickActions.map(({ label, icon: Icon, tone }) => (
-              <button className="flash-client__quick-action" type="button" key={label} onClick={() => setActiveTab(label)}>
+              <button className="flash-client__quick-action" type="button" key={label} onClick={() => label === "Extrato de Consumo" ? openConsumption() : setActiveTab(label)}>
                 <span className={"flash-client__quick-icon " + tone}><Icon size={18} /></span>
                 <small>{label}</small>
               </button>
