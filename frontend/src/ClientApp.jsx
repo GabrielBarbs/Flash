@@ -556,7 +556,10 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
     <main className="flash-client">
       <header className="flash-client__topbar">
         <div className="flash-client__topbar-row">
-          <FlashLogo className="flash-client__logo" />
+          <div className="flash-client__nicnet-lockup" aria-label="NICNET">
+            <strong>NICNET</strong>
+            <small>viva essa experiência!</small>
+          </div>
           <div className="flash-client__profile">
             <button type="button" className="flash-client__profile-name" aria-label="Sair" onClick={onLogout}>
               <span>{(auth.name || "Cliente").trim().toUpperCase()}</span>
