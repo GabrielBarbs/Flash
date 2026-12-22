@@ -17,6 +17,28 @@ function appPasswordIsValid(value) {
   return /^[\x21-\x7E]{8,64}$/.test(String(value || ""));
 }
 
+const PLAN_CHANGE_OPTIONS = {
+  fibra: ["300 MB", "500 MB", "700 MB", "600 MB", "800 MB", "900 MB", "1 Giga"],
+  fibra_mista: ["30 MB", "200 MB", "500 MB", "50 MB", "100 MB"],
+  radio: ["20 MB", "30 MB", "50 MB"],
+};
+
+function normalizePlanService(value) {
+  return clean(value).toLowerCase().replace(/\s+/g, "_");
+}
+
+function validatePlanChangePayload(input = {}) {
+  const modeloServico = normalizePlanService(input.modeloServico);
+  const banda = clean(input.banda);
+  const availableBands = PLAN_CHANGE_OPTIONS[modeloServico];
+
+  if (!availableBands || !availableBands.includes(banda)) {
+    throw new Error("plano_solicitado_invalido");
+  }
+
+  return { modeloServico, banda };
+}
+
 function encryptionKey() {
   return crypto.createHash("sha256")
     .update(String(process.env.AUTH_SECRET || process.env.IXC_PASSWORD || "flash-request-key"))
@@ -65,6 +87,8 @@ function requestSummary(row, includeCredentials = false) {
     tecnicoId: clean(row.tecnico_id),
     tecnicoNome: clean(row.tecnico_nome),
     novoNome: clean(dados.novoNome),
+    modeloServico: clean(dados.modeloServico),
+    banda: clean(dados.banda),
     solicitadoEm: row.solicitado_em,
     osVinculadaEm: row.os_vinculada_em,
     concluidaEm: row.concluida_em,
@@ -267,10 +291,46 @@ async function createWifiRequest(input = {}) {
   return requestSummary(result.rows[0]);
 }
 
+async function createPlanChangeRequest(input = {}) {
+  const clienteId = clean(input.clienteId);
+  const clienteNome = clean(input.clienteNome);
+  const cpfCnpj = clean(input.cpfCnpj);
+  const endereco = clean(input.endereco);
+  const { modeloServico, banda } = validatePlanChangePayload(input);
+
+  if (!clienteId || !cpfCnpj) throw new Error("cliente_nao_identificado");
+
+  const active = await pool.query(
+    `SELECT id FROM public.cliente_solicitacoes
+      WHERE cliente_id = $1
+        AND tipo = 'troca_plano'
+        AND status IN ('solicitada', 'os_vinculada', 'em_execucao')
+      LIMIT 1`,
+    [clienteId]
+  );
+  if (active.rows[0]) throw new Error("solicitacao_plano_em_andamento");
+
+  const result = await pool.query(
+    `INSERT INTO public.cliente_solicitacoes
+      (tipo, cliente_id, cliente_nome, cpf_cnpj, endereco, dados)
+     VALUES ('troca_plano', $1, $2, $3, $4, $5::jsonb)
+     RETURNING *`,
+    [
+      clienteId,
+      clienteNome,
+      cpfCnpj,
+      endereco,
+      JSON.stringify({ modeloServico, banda }),
+    ]
+  );
+
+  return requestSummary(result.rows[0]);
+}
+
 async function listCustomerRequests(status = "") {
   const filter = clean(status).toLowerCase();
   const params = [];
-  let where = "WHERE tipo = 'alteracao_rede_wifi'";
+  let where = "WHERE tipo IN ('alteracao_rede_wifi', 'troca_plano')";
   if (filter && filter !== "todos") {
     params.push(filter);
     where += ` AND status = $${params.length}`;
@@ -305,6 +365,23 @@ async function getCustomerRequest(clienteId, cpfCnpj, senhaApp) {
   return result.rows[0] ? requestSummary(result.rows[0], true) : null;
 }
 
+async function getCustomerPlanRequest(clienteId, cpfCnpj) {
+  const result = await pool.query(
+    `SELECT * FROM public.cliente_solicitacoes
+      WHERE cliente_id = $1
+        AND tipo = 'troca_plano'
+      ORDER BY atualizado_em DESC
+      LIMIT 1`,
+    [clean(clienteId)]
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  if (normalizeDocument(row.cpf_cnpj) !== normalizeDocument(cpfCnpj)) {
+    throw new Error("credenciais_invalidas");
+  }
+  return requestSummary(row);
+}
+
 async function linkCustomerRequest(id, ixcOsId, user) {
   const osId = clean(ixcOsId);
   if (!osId) throw new Error("id_os_obrigatorio");
@@ -318,7 +395,7 @@ async function linkCustomerRequest(id, ixcOsId, user) {
             os_vinculada_em = NOW(),
             atualizado_em = NOW()
       WHERE id = $1
-        AND tipo = 'alteracao_rede_wifi'
+        AND tipo IN ('alteracao_rede_wifi', 'troca_plano')
         AND status IN ('solicitada', 'os_vinculada')
       RETURNING *`,
     [String(id), osId, clean(user?.pontoId), clean(user?.nome)]
@@ -328,7 +405,7 @@ async function linkCustomerRequest(id, ixcOsId, user) {
 
 async function syncCustomerRequestStatuses(clienteId = "") {
   const params = [];
-  let where = `WHERE tipo = 'alteracao_rede_wifi'
+  let where = `WHERE tipo IN ('alteracao_rede_wifi', 'troca_plano')
         AND ixc_os_id IS NOT NULL
         AND status IN ('os_vinculada', 'em_execucao')`;
   if (clean(clienteId)) {
@@ -392,11 +469,13 @@ async function syncCustomerRequestStatuses(clienteId = "") {
 module.exports = {
   ensureCustomerRequestSchema,
   createWifiRequest,
+  createPlanChangeRequest,
   verifyCustomerAppPassword,
   customerAppAccountConfigured,
   setCustomerAppPassword,
   listCustomerRequests,
   getCustomerRequest,
+  getCustomerPlanRequest,
   linkCustomerRequest,
   syncCustomerRequestStatuses,
 };
