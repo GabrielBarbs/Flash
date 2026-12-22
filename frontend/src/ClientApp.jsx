@@ -1513,6 +1513,11 @@ function WifiChangeScreen({ auth, onBack }) {
   const [network, setNetwork] = useState({ novoNome: "", confirmaNome: "", novaSenha: "", confirmaSenha: "" });
   const [request, setRequest] = useState(null);
   const [state, setState] = useState({ loading: false, error: "", message: "" });
+  const cooldownActive = Boolean(
+    request?.status === "concluida" &&
+    request?.bloqueioAte &&
+    new Date(request.bloqueioAte) > new Date()
+  );
 
   async function validateAccount(event) {
     event.preventDefault();
@@ -1596,7 +1601,7 @@ function WifiChangeScreen({ auth, onBack }) {
         <div className="flash-client__topbar-row">
           <FlashLogo className="flash-client__logo" />
           <div className="flash-client__profile">
-            <div className="flash-client__avatar">👤<i /></div>
+            <div className="flash-client__avatar"><ProfileAvatar /></div>
           </div>
         </div>
       </header>
@@ -1656,6 +1661,21 @@ function WifiChangeScreen({ auth, onBack }) {
               </div>
             )}
             {request.bloqueioAte && request.status === "concluida" && <small className="flash-client__wifi-cooldown">Nova alteração disponível após {new Date(request.bloqueioAte).toLocaleDateString("pt-BR")}.</small>}
+            {request.status === "concluida" && (
+              <button
+                type="button"
+                className="flash-client__primary-button flash-client__wifi-repeat"
+                disabled={cooldownActive}
+                onClick={() => {
+                  setRequest(null);
+                  setStep(2);
+                  setNetwork({ novoNome: "", confirmaNome: "", novaSenha: "", confirmaSenha: "" });
+                  setState({ loading: false, error: "", message: "" });
+                }}
+              >
+                {cooldownActive ? "Aguardando prazo de 30 dias" : "Alterar rede novamente"} <RefreshCw size={16} />
+              </button>
+            )}
           </section>
         )}
       </div>
