@@ -3163,3 +3163,19 @@ body::-webkit-scrollbar {
   height: 87px !important;
   min-height: 87px !important;
 }
+
+
+/* Shared profile avatar without presence dot */
+.flash-client .flash-client__avatar {
+  border-color: #dbe8df !important;
+}
+
+.flash-client .flash-client__avatar i,
+.flash-client .flash-client__profile-large-avatar i {
+  display: none !important;
+}
+
+.flash-client .flash-client__profile-large-avatar {
+  background: #e7f2e8;
+  border-color: #ffffff;
+}
