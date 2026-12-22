@@ -224,6 +224,22 @@ export function createWifiChangeRequest(clienteId, payload) {
   );
 }
 
+export function createPlanChangeRequest(clienteId, payload) {
+  return requestWithBody(
+    `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/troca-plano`,
+    "POST",
+    payload
+  );
+}
+
+export function getPlanChangeRequest(clienteId, payload) {
+  return requestWithBody(
+    `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/troca-plano/status`,
+    "POST",
+    payload
+  );
+}
+
 export function getWifiChangeRequest(clienteId, payload) {
   return requestWithBody(
     `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/rede-wifi/status`,
