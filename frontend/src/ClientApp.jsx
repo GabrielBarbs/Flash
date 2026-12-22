@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-banner-800mb.webp";
-import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, getCustomerFiscalNotes, runSpeedTestDownload, runSpeedTestUpload, createWifiChangeRequest, getWifiChangeRequest } from "./api";
+import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, getCustomerFiscalNotes, runSpeedTestDownload, runSpeedTestUpload, createWifiChangeRequest, getWifiChangeRequest, getCustomerAppAccountStatus, setCustomerAppPassword, verifyCustomerAppPassword } from "./api";
 import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
@@ -223,13 +223,40 @@ function ProfileAvatar() {
 }
 
 function ClientAuth({ onAuthenticated }) {
+  const [step, setStep] = useState("cpf");
   const [cpf, setCpf] = useState("");
+  const [customerResponse, setCustomerResponse] = useState(null);
+  const [senhaApp, setSenhaApp] = useState("");
+  const [confirmaSenha, setConfirmaSenha] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
   const cpfDigits = onlyDigits(cpf);
 
-  async function continueWithCpf(event) {
+  function finishAuthentication(response) {
+    const nextAuth = {
+      cpf: onlyDigits(response.cliente?.cpfCnpj || cpfDigits),
+      name: response.cliente?.nome || "Cliente",
+      email: response.cliente?.email || "",
+      telefone: response.cliente?.telefone || response.cliente?.whatsapp || "",
+      plan: response.plano || "Plano não identificado",
+      address: response.cliente?.endereco || "Endereço não cadastrado",
+      faturas: Array.isArray(response.faturas) ? response.faturas : [],
+      customerDataVersion: 7,
+      clienteId: response.cliente?.id || null,
+      contratoId: response.contratoId || null,
+      firstAccessCompleted: true,
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextAuth));
+    } catch {
+      // O fluxo continua mesmo quando o armazenamento local estiver indisponível.
+    }
+    onAuthenticated(nextAuth, false);
+  }
+
+  async function lookupCustomer(event) {
     event.preventDefault();
     setError("");
     if (cpfDigits.length !== CPF_LENGTH) {
@@ -240,26 +267,14 @@ function ClientAuth({ onAuthenticated }) {
     setIsLoading(true);
     try {
       const response = await getCustomerByCpf(cpfDigits);
-      const nextAuth = {
-        cpf: cpfDigits,
-        name: response.cliente?.nome || "Cliente",
-        email: response.cliente?.email || "",
-        telefone: response.cliente?.telefone || response.cliente?.whatsapp || "",
-        plan: response.plano || "Plano não identificado",
-        address: response.cliente?.endereco || "Endereço não cadastrado",
-        faturas: Array.isArray(response.faturas) ? response.faturas : [],
-        customerDataVersion: 6,
-        clienteId: response.cliente?.id || null,
-        contratoId: response.contratoId || null,
-        firstAccessCompleted: true,
-        createdAt: new Date().toISOString(),
-      };
-      try {
-        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextAuth));
-      } catch {
-        // O fluxo continua mesmo quando o armazenamento local estiver indisponível.
-      }
-      onAuthenticated(nextAuth, false);
+      const account = await getCustomerAppAccountStatus(
+        response.cliente?.id,
+        onlyDigits(response.cliente?.cpfCnpj || cpfDigits)
+      );
+      setCustomerResponse(response);
+      setSenhaApp("");
+      setConfirmaSenha("");
+      setStep(account.configurada ? "password" : "setup");
     } catch (requestError) {
       setError(requestError.message || "Não foi possível consultar o cadastro.");
     } finally {
@@ -267,44 +282,137 @@ function ClientAuth({ onAuthenticated }) {
     }
   }
 
-  return (
-    <main className="flash-client__auth-shell">
-      <section className="flash-client__auth-card">
-        <div className="flash-client__brand-lockup">
-          <FlashLogo className="flash-client__auth-logo" />
-          <span>Mais que internet</span>
-        </div>
+  async function submitExistingPassword(event) {
+    event.preventDefault();
+    setError("");
+    if (!senhaApp) {
+      setError("Digite a senha da sua conta do app.");
+      return;
+    }
 
-        <div className="flash-client__auth-heading">
-          <span className="flash-client__eyebrow">Bem-vindo ao app Flash</span>
-          <h1>Acesse sua conta</h1>
-          <p>Digite seu CPF para consultar seu cadastro, plano e atendimento.</p>
-        </div>
+    setIsLoading(true);
+    try {
+      await verifyCustomerAppPassword(customerResponse.cliente.id, {
+        cpfCnpj: onlyDigits(customerResponse.cliente.cpfCnpj || cpfDigits),
+        senhaApp,
+      });
+      finishAuthentication(customerResponse);
+    } catch (requestError) {
+      setError(requestError.message || "Senha inválida.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
-        <form onSubmit={continueWithCpf} className="flash-client__form">
-          <label>
-            CPF
-            <input
-              inputMode="numeric"
-              autoComplete="username"
-              placeholder="000.000.000-00"
-              value={formatCpf(cpf)}
-              onChange={(event) => setCpf(onlyDigits(event.target.value))}
-              autoFocus
-            />
-          </label>
-          {error && <p className="flash-client__form-error">{error}</p>}
-          <button className="flash-client__primary-button" type="submit" disabled={isLoading}>
-            {isLoading ? "Consultando cadastro..." : "Entrar"} <ChevronRight size={18} />
-          </button>
-        </form>
+  async function setupPassword(event) {
+    event.preventDefault();
+    setError("");
+    if (!/^[\x21-\x7E]{8,64}$/.test(senhaApp)) {
+      setError("A senha deve ter entre 8 e 64 caracteres, sem espaços.");
+      return;
+    }
+    if (senhaApp !== confirmaSenha) {
+      setError("As duas senhas precisam ser idênticas.");
+      return;
+    }
 
-        <div className="flash-client__auth-note">
-          <ShieldCheck size={16} />
-          <span>Seu acesso é protegido e os dados vêm diretamente dos sistemas da Flash.</span>
-        </div>
-      </section>
-    </main>
+    setIsLoading(true);
+    try {
+      await setCustomerAppPassword(customerResponse.cliente.id, {
+        cpfCnpj: onlyDigits(customerResponse.cliente.cpfCnpj || cpfDigits),
+        senhaApp,
+        confirmaSenha,
+      });
+      finishAuthentication(customerResponse);
+    } catch (requestError) {
+      setError(requestError.message || "Não foi possível configurar sua senha.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  function renderShell(title, description, children) {
+    return (
+      <main className="flash-client__auth-shell">
+        <section className="flash-client__auth-card">
+          <div className="flash-client__brand-lockup">
+            <FlashLogo className="flash-client__auth-logo" />
+            <span>Mais que internet</span>
+          </div>
+          <div className="flash-client__auth-heading">
+            <span className="flash-client__eyebrow">Bem-vindo ao app Flash</span>
+            <h1>{title}</h1>
+            <p>{description}</p>
+          </div>
+          {children}
+          <div className="flash-client__auth-note">
+            <ShieldCheck size={16} />
+            <span>Seu acesso é protegido e os dados vêm diretamente dos sistemas da Flash.</span>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (step === "cpf") {
+    return renderShell(
+      "Acesse sua conta",
+      "Digite seu CPF para consultar seu cadastro, plano e atendimento.",
+      <form onSubmit={lookupCustomer} className="flash-client__form">
+        <label>
+          CPF
+          <input
+            inputMode="numeric"
+            autoComplete="username"
+            placeholder="000.000.000-00"
+            value={formatCpf(cpf)}
+            onChange={(event) => setCpf(onlyDigits(event.target.value))}
+            autoFocus
+          />
+        </label>
+        {error && <p className="flash-client__form-error">{error}</p>}
+        <button className="flash-client__primary-button" type="submit" disabled={isLoading}>
+          {isLoading ? "Consultando cadastro..." : "Continuar"} <ChevronRight size={18} />
+        </button>
+      </form>
+    );
+  }
+
+  if (step === "setup") {
+    return renderShell(
+      "Crie sua senha",
+      "Cadastre uma senha para proteger alterações importantes na sua conexão.",
+      <form onSubmit={setupPassword} className="flash-client__form">
+        <label>
+          Senha do app
+          <input type="password" autoComplete="new-password" value={senhaApp} onChange={(event) => setSenhaApp(event.target.value)} />
+        </label>
+        <label>
+          Confirme a senha
+          <input type="password" autoComplete="new-password" value={confirmaSenha} onChange={(event) => setConfirmaSenha(event.target.value)} />
+        </label>
+        <small>Use entre 8 e 64 caracteres, sem espaços.</small>
+        {error && <p className="flash-client__form-error">{error}</p>}
+        <button className="flash-client__primary-button" type="submit" disabled={isLoading}>
+          {isLoading ? "Salvando..." : "Criar senha"} <ChevronRight size={18} />
+        </button>
+      </form>
+    );
+  }
+
+  return renderShell(
+    "Digite sua senha",
+    "Confirme sua senha para acessar sua conta Flash.",
+    <form onSubmit={submitExistingPassword} className="flash-client__form">
+      <label>
+        Senha do app
+        <input type="password" autoComplete="current-password" value={senhaApp} onChange={(event) => setSenhaApp(event.target.value)} autoFocus />
+      </label>
+      {error && <p className="flash-client__form-error">{error}</p>}
+      <button className="flash-client__primary-button" type="submit" disabled={isLoading}>
+        {isLoading ? "Validando..." : "Entrar"} <ChevronRight size={18} />
+      </button>
+    </form>
   );
 }
 
@@ -1986,7 +2094,7 @@ export default function ClientApp() {
   useEffect(() => {
     try {
       const stored = JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) || "null");
-      const supportedCustomerVersions = [5, 6];
+      const supportedCustomerVersions = [7];
       if (
         stored?.firstAccessCompleted &&
         stored?.clienteId &&
