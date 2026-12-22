@@ -1365,7 +1365,6 @@ function HomeScreen({ auth, onLogout }) {
     { label: "Alterar Rede Wi-Fi", icon: Wifi, tone: "green" },
     { label: "Extrato de Consumo", icon: RadioTower, tone: "green" },
     { label: "Trocar Plano", icon: RefreshCw, tone: "green" },
-    { label: "Meus Cartões", icon: CreditCard, tone: "green" },
     { label: "Protocolos de Atendimento", icon: ClipboardList, tone: "green" },
     { label: "Teste de Velocidade", icon: Gauge, tone: "green" },
   ], []);
