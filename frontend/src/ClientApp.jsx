@@ -45,17 +45,27 @@ import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
 const CPF_LENGTH = 11;
+const CNPJ_LENGTH = 14;
 
 function onlyDigits(value) {
   return String(value || "").replace(/\D/g, "");
 }
 
-function formatCpf(value) {
-  const digits = onlyDigits(value).slice(0, CPF_LENGTH);
-  if (digits.length <= 3) return digits;
-  if (digits.length <= 6) return digits.slice(0, 3) + "." + digits.slice(3);
-  if (digits.length <= 9) return digits.slice(0, 3) + "." + digits.slice(3, 6) + "." + digits.slice(6);
-  return digits.slice(0, 3) + "." + digits.slice(3, 6) + "." + digits.slice(6, 9) + "-" + digits.slice(9);
+function formatDocument(value) {
+  const digits = onlyDigits(value).slice(0, CNPJ_LENGTH);
+
+  if (digits.length <= CPF_LENGTH) {
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return digits.slice(0, 3) + "." + digits.slice(3);
+    if (digits.length <= 9) return digits.slice(0, 3) + "." + digits.slice(3, 6) + "." + digits.slice(6);
+    return digits.slice(0, 3) + "." + digits.slice(3, 6) + "." + digits.slice(6, 9) + "-" + digits.slice(9);
+  }
+
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 5) return digits.slice(0, 2) + "." + digits.slice(2);
+  if (digits.length <= 8) return digits.slice(0, 2) + "." + digits.slice(2, 5) + "." + digits.slice(5);
+  if (digits.length <= 12) return digits.slice(0, 2) + "." + digits.slice(2, 5) + "." + digits.slice(5, 8) + "/" + digits.slice(8);
+  return digits.slice(0, 2) + "." + digits.slice(2, 5) + "." + digits.slice(5, 8) + "/" + digits.slice(8, 12) + "-" + digits.slice(12);
 }
 
 function maskPassword(value) {
@@ -259,8 +269,8 @@ function ClientAuth({ onAuthenticated }) {
   async function lookupCustomer(event) {
     event.preventDefault();
     setError("");
-    if (cpfDigits.length !== CPF_LENGTH) {
-      setError("Digite um CPF válido para continuar.");
+    if (![CPF_LENGTH, CNPJ_LENGTH].includes(cpfDigits.length)) {
+      setError("Digite um CPF ou CNPJ válido para continuar.");
       return;
     }
 
@@ -360,12 +370,13 @@ function ClientAuth({ onAuthenticated }) {
       "Digite seu CPF para consultar seu cadastro, plano e atendimento.",
       <form onSubmit={lookupCustomer} className="flash-client__form">
         <label>
-          CPF
+          CPF ou CNPJ
           <input
             inputMode="numeric"
             autoComplete="username"
-            placeholder="000.000.000-00"
-            value={formatCpf(cpf)}
+            maxLength={18}
+            placeholder="000.000.000-00 ou 00.000.000/0000-00"
+            value={formatDocument(cpf)}
             onChange={(event) => setCpf(onlyDigits(event.target.value))}
             autoFocus
           />
