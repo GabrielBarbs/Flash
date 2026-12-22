@@ -652,7 +652,7 @@ function formatProtocolDate(value) {
 }
 
 function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
-  const [filter, setFilter] = useState("todos");
+  const [filter, setFilter] = useState("andamento");
   const [protocols, setProtocols] = useState([]);
   const [counts, setCounts] = useState({ todos: 0, andamento: 0, finalizados: 0, cancelados: 0 });
   const [expandedId, setExpandedId] = useState("");
@@ -745,7 +745,6 @@ function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
 
         <div className="flash-client__protocol-filters" role="tablist" aria-label="Filtrar protocolos">
           {[
-            { value: "todos", label: "Todos", count: counts.todos },
             { value: "andamento", label: "Em andamento", count: counts.andamento },
             { value: "finalizado", label: "Finalizados", count: counts.finalizados },
           ].map((option) => (
@@ -813,6 +812,12 @@ function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
                   {isExpanded && (
                     <div className="flash-client__protocol-detail">
                       <p>{protocol.resumo}</p>
+                      <div className="flash-client__protocol-facts">
+                        <span><strong>Solicitado por</strong>{protocol.solicitante || "Cliente"}</span>
+                        <span><strong>Origem</strong>{protocol.origem || "Atendimento Flash"}</span>
+                        <span><strong>Abertura</strong>{formatProtocolDate(protocol.dataAbertura)}</span>
+                        <span><strong>Atualização</strong>{formatProtocolDate(protocol.dataAtualizacao)}</span>
+                      </div>
                       <div className="flash-client__protocol-timeline">
                         <span className="is-done"><i />Solicitação aberta</span>
                         <span className={protocol.statusCodigo === "andamento" ? "is-current" : "is-done"}><i />Em acompanhamento</span>
