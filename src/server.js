@@ -13,6 +13,7 @@ const { handleSmartOLTMappingRoutes } = require("./routes/smartoltMapping.routes
 const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { handleFinanceRoutes } = require("./routes/finance.routes");
+const { handleSpeedTestRoutes } = require("./routes/speedTest.routes");
 const { handleAuthRoutes } = require("./routes/auth.routes");
 const { handleTechnicalOrderRoutes } = require("./routes/technicalOrder.routes");
 const { handleInstallationRoutes } = require("./routes/installation.routes");
@@ -112,6 +113,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleIXCRoutes(req, res)) return;
     if (await handleOfflineHistoryRoutes(req, res)) return;
     if (await handleFinanceRoutes(req, res)) return;
+    if (await handleSpeedTestRoutes(req, res)) return;
     if (await handleInstallationRoutes(req, res)) return;
 
     res.writeHead(404);
