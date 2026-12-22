@@ -231,6 +231,15 @@ export function getCustomerByCpf(cpf) {
   return request(`/api/clientes/consulta-cpf?cpf=${encodeURIComponent(cpf)}`);
 }
 
+export function getCustomerProtocols(clienteId, status = "todos", page = 1, limit = 50) {
+  const params = new URLSearchParams({
+    status,
+    page: String(page),
+    limit: String(limit),
+  });
+  return request(`/api/clientes/${encodeURIComponent(clienteId)}/protocolos?${params.toString()}`);
+}
+
 export function getInvoicePix(invoiceId, clienteId) {
   return requestWithBody(
     `/api/clientes/faturas/${encodeURIComponent(invoiceId)}/pix?clienteId=${encodeURIComponent(clienteId)}`,
