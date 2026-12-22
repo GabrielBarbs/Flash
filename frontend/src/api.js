@@ -182,6 +182,32 @@ export function finishTechnicalOrder(ixcOsId) {
   return requestWithBody(`/api/tecnico/ordens/${encodeURIComponent(ixcOsId)}/finalizar`, "POST", {});
 }
 
+export function getCustomerRequests(status = "todos") {
+  return request(`/api/tecnico/solicitacoes?status=${encodeURIComponent(status)}`);
+}
+
+export function linkCustomerRequest(requestId, ixcOsId) {
+  return requestWithBody(
+    `/api/tecnico/solicitacoes/${encodeURIComponent(requestId)}/vincular-os`,
+    "POST",
+    { ixcOsId }
+  );
+}
+
+export function createWifiChangeRequest(clienteId, payload) {
+  return requestWithBody(
+    `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/rede-wifi`,
+    "POST",
+    payload
+  );
+}
+
+export function getWifiChangeRequest(clienteId) {
+  return request(
+    `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/rede-wifi`
+  );
+}
+
 export function getInstallationOrders(limit = 50) {
   return request(`/api/tecnico/ordens?limit=${encodeURIComponent(limit)}`);
 }
