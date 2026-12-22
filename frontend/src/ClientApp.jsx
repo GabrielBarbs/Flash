@@ -883,13 +883,13 @@ function HomeScreen({ auth, onLogout }) {
 
       <div className="flash-client__floating-nav" aria-label="Navegação principal">
         <button type="button" className={activeTab === "inicio" ? "is-active" : ""} onClick={() => setActiveTab("inicio")} aria-label="Início"><Home size={22} /></button>
-        <button type="button" className={activeTab === "faturas" ? "is-active" : ""} onClick={() => setActiveTab("faturas")} aria-label="Faturas"><Receipt size={22} /></button>
+        <button type="button" className={activeTab === "faturas" ? "is-active" : ""} onClick={openAllInvoices} aria-label="Faturas"><Receipt size={22} /></button>
         <button type="button" className={activeTab === "atendimento" ? "is-active" : ""} onClick={() => setActiveTab("atendimento")} aria-label="Atendimento"><MessageCircle size={22} /></button>
       </div>
 
       <nav className="flash-client__bottom-nav flash-client__bottom-nav--hidden" aria-label="Navegação principal">
         <button type="button" className={activeTab === "inicio" ? "is-active" : ""} onClick={() => setActiveTab("inicio")}><Home size={19} /><span>Início</span></button>
-        <button type="button" className={activeTab === "faturas" ? "is-active" : ""} onClick={() => setActiveTab("faturas")}><CreditCard size={19} /><span>Faturas</span></button>
+        <button type="button" className={activeTab === "faturas" ? "is-active" : ""} onClick={openAllInvoices}><CreditCard size={19} /><span>Faturas</span></button>
         <button type="button" className={activeTab === "atendimento" ? "is-active" : ""} onClick={() => setActiveTab("atendimento")}><MessageCircle size={19} /><span>Atendimento</span></button>
         <button type="button" className={activeTab === "mais" ? "is-active" : ""} onClick={() => setActiveTab("mais")}><MoreHorizontal size={19} /><span>Mais</span></button>
       </nav>
@@ -947,6 +947,11 @@ export default function ClientApp() {
   function authenticated(nextAuth, firstAccess) {
     setAuth(nextAuth);
     setScreen(firstAccess ? "tutorial" : "home");
+  }
+
+  function openAllInvoices() {
+    setActiveTab("faturas");
+    setShowAllInvoices(true);
   }
 
   function logout() {
