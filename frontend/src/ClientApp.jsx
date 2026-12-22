@@ -558,8 +558,8 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
     const paid = invoiceIsPaid(invoice);
     const overdue = !paid && invoice.days < 0;
     const paymentMethod = paymentMethodLabel(invoice);
-    const paymentDelay = paymentDelayLabel(invoice);
     const paymentInterest = parseInvoiceAmount(invoice.juros);
+    const paymentDelay = paymentDelayLabel(invoice) || (paid && paymentInterest != null && paymentInterest > 0 ? "Pagamento com acréscimos" : "");
     return (
       <div className={"flash-client__invoice-payment-panel" + (expanded ? " is-open" : "")} aria-hidden={!expanded}>
         <div className={"flash-client__bill-warning" + (overdue ? " is-overdue" : "")}>
