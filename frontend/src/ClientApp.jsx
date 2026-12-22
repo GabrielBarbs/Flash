@@ -553,7 +553,7 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
   }
 
   return (
-    <main className="flash-client">
+    <main className="flash-client flash-client--invoices">
       <header className="flash-client__topbar">
         <div className="flash-client__topbar-row">
           <div className="flash-client__nicnet-lockup" aria-label="NICNET">
@@ -609,8 +609,10 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
       </div>
 
       <div className="flash-client__floating-nav" aria-label="Navegação principal">
-        <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
-        <button type="button" className="is-active" aria-label="Faturas"><Receipt size={22} /></button>
+        <div className="flash-client__floating-nav-group">
+          <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
+          <button type="button" className="is-active" aria-label="Faturas"><Receipt size={22} /></button>
+        </div>
         <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
       </div>
     </main>
