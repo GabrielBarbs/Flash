@@ -194,6 +194,28 @@ export function linkCustomerRequest(requestId, ixcOsId) {
   );
 }
 
+export function getCustomerAppAccountStatus(clienteId, cpfCnpj) {
+  return request(
+    `/api/clientes/${encodeURIComponent(clienteId)}/conta/status?cpfCnpj=${encodeURIComponent(cpfCnpj)}`
+  );
+}
+
+export function setCustomerAppPassword(clienteId, payload) {
+  return requestWithBody(
+    `/api/clientes/${encodeURIComponent(clienteId)}/conta/senha`,
+    "POST",
+    payload
+  );
+}
+
+export function verifyCustomerAppPassword(clienteId, payload) {
+  return requestWithBody(
+    `/api/clientes/${encodeURIComponent(clienteId)}/conta/validar`,
+    "POST",
+    payload
+  );
+}
+
 export function createWifiChangeRequest(clienteId, payload) {
   return requestWithBody(
     `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/rede-wifi`,
