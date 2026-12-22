@@ -1901,12 +1901,6 @@ function ContractSelectorScreen({ auth, onBack, onSelectContract }) {
       </header>
 
       <div className="flash-client__contracts-content">
-        <section className="flash-client__contracts-heading">
-          <span className="flash-client__eyebrow">SEUS CONTRATOS</span>
-          <h1>Meus contratos</h1>
-          <p>Escolha qual contrato você deseja acompanhar no app.</p>
-        </section>
-
         <section className="flash-client__contracts-list">
           {contracts.length ? contracts.map((contract) => {
             const selected = String(contract.id) === String(auth.contratoId);
