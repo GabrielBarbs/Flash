@@ -1025,7 +1025,7 @@ async function obterNotasFiscais(clienteId) {
       });
       const notas = (response.registros || [])
         .map((registro) => notaFiscalResumo(registro, recurso.nome))
-        .filter((nota) => nota.id || nota.numero || nota.dataEmissao);
+        .filter((nota) => recurso.nome !== "vd_saida" || nota.numero || nota.modelo || nota.pdfUrl || nota.xmlUrl);
       if (notas.length) {
         return { disponivel: true, total: notas.length, notas, fonte: recurso.nome };
       }
