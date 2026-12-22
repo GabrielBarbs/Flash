@@ -16,7 +16,7 @@ function normalizePlanName(value) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
-  const match = normalized.match(/(\d+(?:[.,]\d+)?)\s*(gbps|gbit|gb|giga|g(?![a-z])|mbps|mb|mega|m(?![a-z]))/i);
+  const match = normalized.match(/(\d+(?:[.,]\d+)?)[\s_-]*(gbps|gbit|gb|giga|g(?![a-z])|mbps|mb|mega|m(?![a-z]))/i);
   if (!match) return original;
 
   const speed = normalizeNumber(match[1]);
