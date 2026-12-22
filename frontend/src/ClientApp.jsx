@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-banner-800mb.webp";
-import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport } from "./api";
+import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, runSpeedTestDownload, runSpeedTestUpload } from "./api";
 import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
@@ -644,6 +644,143 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
   );
 }
 
+function formatSpeed(value) {
+  const speed = Number(value);
+  return Number.isFinite(speed)
+    ? `${speed.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} Mbps`
+    : "—";
+}
+
+function makeSpeedTestPayload(size) {
+  const payload = new Uint8Array(size);
+  if (window.crypto?.getRandomValues) {
+    for (let offset = 0; offset < payload.length; offset += 65536) {
+      window.crypto.getRandomValues(payload.subarray(offset, Math.min(offset + 65536, payload.length)));
+    }
+  } else {
+    payload.fill(97);
+  }
+  return payload;
+}
+
+function SpeedTestScreen({ auth, onLogout, onBack, onOpenInvoices }) {
+  const [status, setStatus] = useState("idle");
+  const [stage, setStage] = useState("");
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+
+  const displayName = (auth.name || "Cliente").trim().toUpperCase();
+  const isRunning = status === "running";
+
+  async function startTest() {
+    setStatus("running");
+    setStage("download");
+    setResult(null);
+    setError("");
+
+    try {
+      const downloadStartedAt = performance.now();
+      const download = await runSpeedTestDownload(8 * 1024 * 1024);
+      const downloadSeconds = Math.max((performance.now() - downloadStartedAt) / 1000, 0.001);
+      const downloadMbps = (download.bytes * 8) / downloadSeconds / 1e6;
+
+      setStage("upload");
+      const payload = makeSpeedTestPayload(8 * 1024 * 1024);
+      const uploadStartedAt = performance.now();
+      const upload = await runSpeedTestUpload(payload);
+      const uploadSeconds = Math.max((performance.now() - uploadStartedAt) / 1000, 0.001);
+      const uploadMbps = ((upload.bytes || payload.byteLength) * 8) / uploadSeconds / 1e6;
+
+      setResult({ downloadMbps, uploadMbps });
+      setStatus("done");
+      setStage("");
+    } catch (requestError) {
+      setStatus("error");
+      setStage("");
+      setError(requestError.message || "Não foi possível concluir o teste.");
+    }
+  }
+
+  return (
+    <main className="flash-client flash-client--speed-test">
+      <header className="flash-client__topbar">
+        <div className="flash-client__topbar-row">
+          <FlashLogo className="flash-client__logo" />
+          <div className="flash-client__profile">
+            <button type="button" className="flash-client__profile-name" aria-label="Abrir menu" onClick={onLogout}>
+              <span>{displayName}</span>
+              <ChevronDown size={18} strokeWidth={2.8} />
+            </button>
+            <div className="flash-client__avatar">👤<i /></div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flash-client__speed-content">
+        <button type="button" className="flash-client__consumption-back" onClick={onBack}>
+          <ArrowLeft size={17} strokeWidth={2.2} />
+          Voltar
+        </button>
+
+        <section className="flash-client__consumption-heading">
+          <span className="flash-client__eyebrow">QUALIDADE DA CONEXÃO</span>
+          <h1>Teste de velocidade</h1>
+          <p>Verifique a velocidade da sua internet diretamente nos servidores da Flash.</p>
+        </section>
+
+        <section className="flash-client__speed-card">
+          <div className={"flash-client__speed-icon" + (isRunning ? " is-running" : "")}>
+            <Gauge size={31} strokeWidth={1.8} />
+          </div>
+          <strong>
+            {isRunning
+              ? stage === "download" ? "Medindo download..." : "Medindo upload..."
+              : status === "done" ? "Teste concluído" : status === "error" ? "Não foi possível concluir" : "Pronto para testar"}
+          </strong>
+          <small>
+            {isRunning
+              ? "Mantenha esta tela aberta durante a medição."
+              : status === "done" ? "Resultado medido dentro do app Flash." : "A medição usa a sua conexão atual, sem abrir outro site."}
+          </small>
+          <button type="button" className="flash-client__speed-start" onClick={startTest} disabled={isRunning}>
+            <PlayCircle size={18} />
+            {isRunning ? "Testando..." : status === "done" ? "Testar novamente" : "Iniciar teste"}
+          </button>
+          {status === "error" && <p className="flash-client__speed-error">{error}</p>}
+        </section>
+
+        {result && (
+          <section className="flash-client__speed-results" aria-label="Resultado do teste">
+            <article>
+              <span className="flash-client__speed-result-icon is-download"><Download size={18} /></span>
+              <small>Download</small>
+              <strong>{formatSpeed(result.downloadMbps)}</strong>
+              <em>Velocidade de recebimento</em>
+            </article>
+            <article>
+              <span className="flash-client__speed-result-icon is-upload"><Upload size={18} /></span>
+              <small>Upload</small>
+              <strong>{formatSpeed(result.uploadMbps)}</strong>
+              <em>Velocidade de envio</em>
+            </article>
+          </section>
+        )}
+
+        <div className="flash-client__speed-note">
+          <ShieldCheck size={16} />
+          <span>Para um resultado mais preciso, pause downloads, vídeos e outros dispositivos durante o teste.</span>
+        </div>
+      </div>
+
+      <div className="flash-client__floating-nav" aria-label="Navegação principal">
+        <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
+        <button type="button" onClick={onOpenInvoices} aria-label="Faturas"><Receipt size={22} /></button>
+        <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
+      </div>
+    </main>
+  );
+}
+
 function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
   const [periodDays, setPeriodDays] = useState(30);
   const [report, setReport] = useState(null);
@@ -855,6 +992,7 @@ function HomeScreen({ auth, onLogout }) {
   const [activeTab, setActiveTab] = useState("inicio");
   const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [showConsumption, setShowConsumption] = useState(false);
+  const [showSpeedTest, setShowSpeedTest] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -1038,13 +1176,22 @@ function HomeScreen({ auth, onLogout }) {
   function openAllInvoices() {
     setActiveTab("faturas");
     setShowConsumption(false);
+    setShowSpeedTest(false);
     setShowAllInvoices(true);
   }
 
   function openConsumption() {
     setShowAllInvoices(false);
+    setShowSpeedTest(false);
     setShowConsumption(true);
     setActiveTab("Extrato de Consumo");
+  }
+
+  function openSpeedTest() {
+    setShowAllInvoices(false);
+    setShowConsumption(false);
+    setShowSpeedTest(true);
+    setActiveTab("Teste de Velocidade");
   }
 
   if (showAllInvoices) {
@@ -1057,6 +1204,17 @@ function HomeScreen({ auth, onLogout }) {
         auth={auth}
         onLogout={onLogout}
         onBack={() => { setShowConsumption(false); setActiveTab("inicio"); }}
+        onOpenInvoices={openAllInvoices}
+      />
+    );
+  }
+
+  if (showSpeedTest) {
+    return (
+      <SpeedTestScreen
+        auth={auth}
+        onLogout={onLogout}
+        onBack={() => { setShowSpeedTest(false); setActiveTab("inicio"); }}
         onOpenInvoices={openAllInvoices}
       />
     );
@@ -1106,7 +1264,7 @@ function HomeScreen({ auth, onLogout }) {
           <h2>Ações rápidas</h2>
           <div className="flash-client__quick-grid">
             {quickActions.map(({ label, icon: Icon, tone }) => (
-              <button className="flash-client__quick-action" type="button" key={label} onClick={() => label === "Extrato de Consumo" ? openConsumption() : setActiveTab(label)}>
+              <button className="flash-client__quick-action" type="button" key={label} onClick={() => label === "Extrato de Consumo" ? openConsumption() : label === "Teste de Velocidade" ? openSpeedTest() : setActiveTab(label)}>
                 <span className={"flash-client__quick-icon " + tone}><Icon size={18} /></span>
                 <small>{label}</small>
               </button>
