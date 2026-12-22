@@ -468,7 +468,7 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
       setPaymentState({
         loading: "",
         kind: "pix",
-        message: pixCode ? "Código Pix gerado e copiado." : "Pix gerado pelo IXC.",
+        message: pixCode ? "Código Pix gerado e copiado." : "Pix gerado.",
         pixCode,
         qrCode,
       });
@@ -504,7 +504,7 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
         }
         window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
       } else {
-        throw new Error("O IXC não retornou o arquivo do boleto.");
+        throw new Error("Não foi possível abrir o boleto.");
       }
       resetPaymentState();
     } catch (error) {
@@ -642,7 +642,6 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
                 <div className="flash-client__all-invoices-empty">
                   <Receipt size={25} />
                   <strong>Nenhuma fatura paga</strong>
-                  <small>O IXC não retornou faturas pagas para este cliente.</small>
                 </div>
               )}
             </div>
@@ -1465,7 +1464,7 @@ function HomeScreen({ auth, onLogout }) {
       setPaymentState({
         loading: "",
         kind: "pix",
-        message: pixCode ? "Código Pix gerado e copiado." : "Pix gerado pelo IXC.",
+        message: pixCode ? "Código Pix gerado e copiado." : "Pix gerado.",
         pixCode,
         qrCode,
       });
@@ -1503,7 +1502,7 @@ function HomeScreen({ auth, onLogout }) {
         }
         window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
       } else {
-        throw new Error("O IXC não retornou o arquivo do boleto.");
+        throw new Error("Não foi possível abrir o boleto.");
       }
       setPaymentState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
     } catch (error) {
