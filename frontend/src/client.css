@@ -3220,3 +3220,16 @@ body::-webkit-scrollbar {
   height: 87px !important;
   min-height: 87px !important;
 }
+
+
+/* One shared, larger header height across the whole client app */
+.flash-client .flash-client__topbar {
+  height: 96px !important;
+  min-height: 96px !important;
+  box-sizing: border-box !important;
+}
+
+.flash-client .flash-client__topbar-row {
+  height: 96px !important;
+  min-height: 96px !important;
+}
