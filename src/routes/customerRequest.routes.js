@@ -6,6 +6,9 @@ const {
   getCustomerRequest,
   linkCustomerRequest,
   syncCustomerRequestStatuses,
+  customerAppAccountConfigured,
+  setCustomerAppPassword,
+  verifyCustomerAppPassword,
 } = require("../services/customerRequest.service");
 
 function send(res, status, body) {
@@ -80,6 +83,50 @@ async function handleCustomerRequestRoutes(req, res) {
       send(res, 200, { ok: true, solicitacao: request });
     } catch (error) {
       send(res, 400, { error: error.message || "falha_ao_vincular_os" });
+    }
+    return true;
+  }
+
+  const accountStatusMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/conta\/status$/);
+  if (req.method === "GET" && accountStatusMatch) {
+    try {
+      const cpfCnpj = url.searchParams.get("cpfCnpj") || "";
+      send(res, 200, {
+        ok: true,
+        configurada: await customerAppAccountConfigured(accountStatusMatch[1], cpfCnpj),
+      });
+    } catch (error) {
+      send(res, 500, { error: "falha_ao_consultar_conta" });
+    }
+    return true;
+  }
+
+  const accountPasswordMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/conta\/senha$/);
+  if (req.method === "POST" && accountPasswordMatch) {
+    try {
+      const payload = await readJsonBody(req);
+      if (String(payload.senhaApp || "") !== String(payload.confirmaSenha || "")) {
+        send(res, 400, { error: "senhas_nao_coincidem" });
+        return true;
+      }
+      await setCustomerAppPassword(accountPasswordMatch[1], payload.cpfCnpj, payload.senhaApp);
+      send(res, 201, { ok: true });
+    } catch (error) {
+      const status = ["credenciais_obrigatorias", "credenciais_invalidas"].includes(error.message) ? 401 : 400;
+      send(res, status, { error: error.message || "falha_ao_configurar_senha" });
+    }
+    return true;
+  }
+
+  const accountVerifyMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/conta\/validar$/);
+  if (req.method === "POST" && accountVerifyMatch) {
+    try {
+      const payload = await readJsonBody(req);
+      await verifyCustomerAppPassword(accountVerifyMatch[1], payload.cpfCnpj, payload.senhaApp);
+      send(res, 200, { ok: true });
+    } catch (error) {
+      const status = ["credenciais_obrigatorias", "credenciais_invalidas"].includes(error.message) ? 401 : 400;
+      send(res, status, { error: error.message || "falha_ao_validar_conta" });
     }
     return true;
   }
