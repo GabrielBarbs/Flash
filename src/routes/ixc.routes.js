@@ -743,6 +743,117 @@ function osResumo(os) {
   };
 }
 
+function protocolStatus(value) {
+  const status = clean(value).trim().toLowerCase();
+  if (["f", "finalizado", "finalizada", "encerrado", "encerrada", "e"].includes(status)) {
+    return { code: "finalizado", label: "Finalizado" };
+  }
+  if (["c", "cancelado", "cancelada"].includes(status)) {
+    return { code: "cancelado", label: "Cancelado" };
+  }
+  if (["a", "aberto", "aberta", "p", "pendente", "agendado", "agendada"].includes(status)) {
+    return { code: "andamento", label: "Em andamento" };
+  }
+  return { code: "andamento", label: "Em andamento" };
+}
+
+function protocolText(value) {
+  const text = clean(value).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  if (!text || /^\d+$/.test(text) || text.length > 100) return "";
+  return text;
+}
+
+function protocolTitle(os) {
+  const candidate = [
+    os.assunto,
+    os.assunto_nome,
+    os.descricao_assunto,
+    os.tipo_descricao,
+    os.tipo
+  ].map(protocolText).find(Boolean);
+  return candidate || "Atendimento Flash";
+}
+
+function protocoloClienteResumo(os) {
+  const status = protocolStatus(os.status);
+  const titulo = protocolTitle(os);
+  const protocolo = protocolText(os.protocolo) || clean(os.id);
+  const resumo = status.code === "finalizado"
+    ? "Atendimento finalizado pela equipe Flash."
+    : status.code === "cancelado"
+      ? "Este atendimento foi encerrado."
+      : "Nossa equipe está acompanhando este atendimento.";
+
+  return {
+    id: clean(os.id),
+    protocolo,
+    titulo,
+    status: status.label,
+    statusCodigo: status.code,
+    dataAbertura: clean(os.data_abertura),
+    dataFechamento: clean(os.data_fechamento || os.data_final),
+    dataAtualizacao: clean(os.data_fechamento || os.data_final || os.data_agenda || os.data_abertura),
+    resumo
+  };
+}
+
+async function obterProtocolosCliente(clienteId, options = {}) {
+  const requestedPage = Math.max(1, Number(options.page) || 1);
+  const requestedLimit = Math.min(100, Math.max(1, Number(options.limit) || 50));
+  const statusFilter = clean(options.status || "todos").toLowerCase();
+  const pageSize = 100;
+  const maxRecords = 5000;
+  const first = await requestIXC("su_oss_chamado", {
+    page: "1",
+    rp: String(pageSize),
+    sortname: "su_oss_chamado.id",
+    sortorder: "desc",
+    grid_param: JSON.stringify([
+      { TB: "su_oss_chamado.id_cliente", OP: "=", P: clienteId }
+    ])
+  });
+
+  const totalIXC = Math.min(Number(first.total || (first.registros || []).length), maxRecords);
+  const pages = Math.min(Math.ceil(totalIXC / pageSize), Math.ceil(maxRecords / pageSize));
+  const registros = [...(first.registros || [])];
+
+  for (let page = 2; page <= pages; page += 1) {
+    const response = await requestIXC("su_oss_chamado", {
+      page: String(page),
+      rp: String(pageSize),
+      sortname: "su_oss_chamado.id",
+      sortorder: "desc",
+      grid_param: JSON.stringify([
+        { TB: "su_oss_chamado.id_cliente", OP: "=", P: clienteId }
+      ])
+    });
+    registros.push(...(response.registros || []));
+    if (!(response.registros || []).length) break;
+  }
+
+  const todos = registros.map(protocoloClienteResumo);
+  const filtrados = statusFilter === "todos"
+    ? todos
+    : todos.filter((item) => item.statusCodigo === statusFilter);
+  const inicio = (requestedPage - 1) * requestedLimit;
+  const protocolos = filtrados.slice(inicio, inicio + requestedLimit);
+
+  return {
+    disponivel: true,
+    total: filtrados.length,
+    page: requestedPage,
+    limit: requestedLimit,
+    hasMore: inicio + protocolos.length < filtrados.length,
+    resumo: {
+      todos: todos.length,
+      andamento: todos.filter((item) => item.statusCodigo === "andamento").length,
+      finalizados: todos.filter((item) => item.statusCodigo === "finalizado").length,
+      cancelados: todos.filter((item) => item.statusCodigo === "cancelado").length
+    },
+    protocolos
+  };
+}
+
 async function obterOrdensServico(clienteId) {
   try {
     const response = await requestIXC("su_oss_chamado", {
@@ -1184,6 +1295,23 @@ async function handleIXCRoutes(req, res) {
       send(res, 500, { error: "Falha ao consultar métricas locais de indisponibilidade" });
     }
 
+    return true;
+  }
+
+  const protocolMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/protocolos$/);
+
+  if (req.method === "GET" && protocolMatch) {
+    const clienteId = protocolMatch[1];
+    const status = clean(url.searchParams.get("status") || "todos");
+    const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 50));
+
+    try {
+      send(res, 200, await obterProtocolosCliente(clienteId, { status, page, limit }));
+    } catch (error) {
+      console.error("IXC protocolos cliente:", error.message);
+      send(res, 502, { error: "Falha ao consultar protocolos de atendimento" });
+    }
     return true;
   }
 
