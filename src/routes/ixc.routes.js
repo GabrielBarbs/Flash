@@ -759,35 +759,110 @@ function protocolStatus(value) {
 
 function protocolText(value) {
   const text = clean(value).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  if (!text || /^\d+$/.test(text) || text.length > 100) return "";
+  if (!text || /^\d+$/.test(text) || /^[A-Za-z]$/.test(text) || text.length > 120) return "";
   return text;
 }
 
-function protocolTitle(os) {
+function protocolTypeLabel(value) {
+  const type = clean(value).trim().toLowerCase();
+  const labels = {
+    c: "Solicitação de suporte",
+    i: "Instalação",
+    m: "Manutenção",
+    s: "Suporte técnico",
+    t: "Suporte técnico",
+    r: "Reclamação"
+  };
+  return labels[type] || "Atendimento Flash";
+}
+
+function protocolOrigin(value) {
+  const origin = clean(value).trim().toLowerCase();
+  if (!origin) return "Cliente";
+  if (["cliente", "portal", "app", "site", "whatsapp", "p"].includes(origin)) return "Cliente";
+  if (["central", "telefone", "call center", "c"].includes(origin)) return "Central de atendimento";
+  if (["tecnico", "técnico", "equipe técnica", "t"].includes(origin)) return "Equipe técnica";
+  if (["sistema", "automático", "automatico", "s"].includes(origin)) return "Sistema";
+  return "Atendimento Flash";
+}
+
+function protocolActor(os) {
+  const actor = [
+    os.nome_usuario,
+    os.usuario_nome,
+    os.usuario_abertura,
+    os.aberto_por,
+    os.solicitante,
+    os.nome_funcionario,
+    os.funcionario_nome
+  ].map(protocolText).find(Boolean);
+  return actor || protocolOrigin(os.origem_os_aberta);
+}
+
+function protocolTitle(os, subjects = new Map()) {
+  const subject = protocolText(subjects.get(clean(os.id_assunto)));
+  if (subject) return subject;
+
   const candidate = [
     os.assunto,
     os.assunto_nome,
     os.descricao_assunto,
-    os.tipo_descricao,
-    os.tipo
+    os.tipo_descricao
   ].map(protocolText).find(Boolean);
-  return candidate || "Atendimento Flash";
+  return candidate || protocolTypeLabel(os.tipo);
 }
 
-function protocoloClienteResumo(os) {
+async function resolveProtocolSubjects(registros) {
+  const ids = [...new Set(registros.map((item) => clean(item.id_assunto)).filter(Boolean))];
+  if (!ids.length) return new Map();
+
+  for (const table of ["su_oss_assunto", "su_oss_assuntos"]) {
+    try {
+      const response = await requestIXC(table, {
+        qtype: `${table}.id`,
+        query: ids.join(","),
+        oper: "IN",
+        page: "1",
+        rp: String(ids.length),
+        sortname: `${table}.id`,
+        sortorder: "asc"
+      });
+      const subjects = new Map();
+      for (const item of response.registros || []) {
+        const name = [
+          item.nome,
+          item.assunto,
+          item.descricao,
+          item.descricao_assunto
+        ].map(protocolText).find(Boolean);
+        if (name) subjects.set(clean(item.id), name);
+      }
+      if (subjects.size) return subjects;
+    } catch {
+      // Algumas instalações usam outro nome para a tabela de assuntos.
+    }
+  }
+  return new Map();
+}
+
+function protocoloClienteResumo(os, subjects = new Map()) {
   const status = protocolStatus(os.status);
-  const titulo = protocolTitle(os);
+  const titulo = protocolTitle(os, subjects);
   const protocolo = protocolText(os.protocolo) || clean(os.id);
+  const solicitante = protocolActor(os);
   const resumo = status.code === "finalizado"
-    ? "Atendimento finalizado pela equipe Flash."
+    ? `Atendimento de ${titulo.toLowerCase()} finalizado pela equipe Flash.`
     : status.code === "cancelado"
-      ? "Este atendimento foi encerrado."
-      : "Nossa equipe está acompanhando este atendimento.";
+      ? `Solicitação de ${titulo.toLowerCase()} encerrada.`
+      : `Solicitação de ${titulo.toLowerCase()} aberta por ${solicitante.toLowerCase()}.`;
 
   return {
     id: clean(os.id),
     protocolo,
     titulo,
+    assunto: titulo,
+    solicitante,
+    origem: protocolOrigin(os.origem_os_aberta),
     status: status.label,
     statusCodigo: status.code,
     dataAbertura: clean(os.data_abertura),
@@ -831,7 +906,8 @@ async function obterProtocolosCliente(clienteId, options = {}) {
     if (!(response.registros || []).length) break;
   }
 
-  const todos = registros.map(protocoloClienteResumo);
+  const subjects = await resolveProtocolSubjects(registros);
+  const todos = registros.map((item) => protocoloClienteResumo(item, subjects));
   const filtrados = statusFilter === "todos"
     ? todos
     : todos.filter((item) => item.statusCodigo === statusFilter);
