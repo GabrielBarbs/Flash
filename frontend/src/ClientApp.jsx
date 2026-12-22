@@ -1852,6 +1852,21 @@ function PlanChangeScreen({ auth, onBack }) {
                 <span>A conclusão depende da viabilidade técnica. Se houver qualquer impedimento, a equipe entrará em contato.</span>
               </div>
             </div>
+            {["concluida", "cancelada"].includes(request.status) && (
+              <button
+                type="button"
+                className="flash-client__plan-edit"
+                onClick={() => {
+                  setRequest(null);
+                  setSelectedModel("");
+                  setSelectedBand("");
+                  setState({ loading: false, error: "", message: "" });
+                  setStep("select");
+                }}
+              >
+                Solicitar outra troca de plano
+              </button>
+            )}
           </section>
         )}
       </div>
