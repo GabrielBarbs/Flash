@@ -2581,3 +2581,270 @@ body::-webkit-scrollbar {
   border-color: transparent;
   box-shadow: 0 2px 8px rgba(17, 51, 27, .04);
 }
+
+
+/* Customer-facing support protocols */
+.flash-client--protocols {
+  padding-bottom: 0;
+}
+
+.flash-client__protocols-content {
+  min-height: calc(100vh - 87px);
+  padding: 14px 16px 112px;
+  box-sizing: border-box;
+  background: #f5f7f2;
+}
+
+.flash-client__protocol-filters {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  overflow-x: auto;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 2px 9px rgba(17, 51, 27, .05);
+}
+
+.flash-client__protocol-filters button {
+  display: inline-flex;
+  min-height: 31px;
+  flex: 1 0 auto;
+  padding: 0 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: #718078;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.flash-client__protocol-filters button span {
+  display: grid;
+  min-width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 8px;
+  background: #edf3eb;
+  color: #557360;
+  font-size: 8px;
+}
+
+.flash-client__protocol-filters button.is-active {
+  background: #11331b;
+  color: #ffffff;
+}
+
+.flash-client__protocol-filters button.is-active span {
+  background: rgba(255, 255, 255, .16);
+  color: #ffffff;
+}
+
+.flash-client__protocol-list {
+  display: grid;
+  gap: 8px;
+}
+
+.flash-client__protocol-card {
+  overflow: hidden;
+  border: 1px solid #e1e9e2;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(17, 51, 27, .04);
+}
+
+.flash-client__protocol-card.is-open {
+  border-color: #b7d7bc;
+}
+
+.flash-client__protocol-summary {
+  display: grid;
+  width: 100%;
+  min-height: 71px;
+  grid-template-columns: 34px minmax(0, 1fr) auto 16px;
+  padding: 11px 11px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: #25452e;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.flash-client__protocol-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 10px;
+  background: #e5f4e8;
+  color: #1e7e3f;
+}
+
+.flash-client__protocol-main {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.flash-client__protocol-main strong {
+  overflow: hidden;
+  color: #25452e;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flash-client__protocol-main small {
+  overflow: hidden;
+  color: #88948f;
+  font-size: 8px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flash-client__protocol-status {
+  padding: 5px 6px;
+  border-radius: 9px;
+  background: #e7f2e8;
+  color: #267242;
+  font-size: 7px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.flash-client__protocol-status.is-cancelado {
+  background: #f2f3f2;
+  color: #7d8982;
+}
+
+.flash-client__protocol-status.is-finalizado {
+  background: #e5f4e8;
+  color: #267242;
+}
+
+.flash-client__protocol-chevron {
+  color: #9ba69f;
+  transition: transform .2s ease;
+}
+
+.flash-client__protocol-card.is-open .flash-client__protocol-chevron {
+  transform: rotate(180deg);
+}
+
+.flash-client__protocol-detail {
+  padding: 0 13px 13px 53px;
+  border-top: 1px solid #edf1ed;
+}
+
+.flash-client__protocol-detail p {
+  margin: 11px 0;
+  color: #52645a;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.flash-client__protocol-detail > small {
+  display: block;
+  margin-top: 11px;
+  color: #88948f;
+  font-size: 8px;
+}
+
+.flash-client__protocol-timeline {
+  display: grid;
+  gap: 7px;
+  padding-left: 3px;
+}
+
+.flash-client__protocol-timeline span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #a0aaa2;
+  font-size: 9px;
+}
+
+.flash-client__protocol-timeline span.is-done,
+.flash-client__protocol-timeline span.is-current {
+  color: #355d43;
+  font-weight: 700;
+}
+
+.flash-client__protocol-timeline i {
+  width: 7px;
+  height: 7px;
+  border: 1px solid #b7c7b8;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.flash-client__protocol-timeline span.is-done i {
+  border-color: #2fa34b;
+  background: #2fa34b;
+}
+
+.flash-client__protocol-timeline span.is-current i {
+  border-color: #1e7e3f;
+  background: #e5f4e8;
+  box-shadow: 0 0 0 3px #e5f4e8;
+}
+
+.flash-client__protocol-more {
+  display: inline-flex;
+  min-height: 37px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #dbe8df;
+  border-radius: 19px;
+  background: #ffffff;
+  color: #355d43;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flash-client__protocol-more:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.flash-client__protocol-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 35px 16px;
+  border: 1px dashed #cbd9cd;
+  border-radius: 17px;
+  background: #ffffff;
+  color: #718078;
+  text-align: center;
+}
+
+.flash-client__protocol-empty svg {
+  color: #5d9e6c;
+}
+
+.flash-client__protocol-empty strong {
+  color: #355d43;
+  font-size: 12px;
+}
+
+.flash-client__protocol-empty small {
+  font-size: 9px;
+}
