@@ -994,7 +994,7 @@ function FiscalNotesScreen({ auth, onBack }) {
                         <Download size={16} /> XML
                       </button>
                     )}
-                    {!note.pdfUrl && !note.xmlUrl && <small>Arquivo ainda não disponibilizado pelo IXC</small>}
+                    {!note.pdfUrl && !note.xmlUrl && <small>Arquivo indisponível</small>}
                   </div>
                 </article>
               );
