@@ -411,6 +411,7 @@ function paymentMethodLabel(invoice) {
   const raw = String(invoice?.formaPagamento || invoice?.tipoRecebimento || "").trim();
   if (!raw) return "";
   const normalized = raw.toLowerCase();
+  if (["gateway", "api", "cobrança automática", "cobranca automatica"].includes(normalized)) return "";
   const labels = {
     p: "Pix",
     pix: "Pix",
