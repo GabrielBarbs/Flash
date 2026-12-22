@@ -135,6 +135,7 @@ async function handleCustomerRequestRoutes(req, res) {
   if (req.method === "POST" && customerStatusMatch) {
     try {
       const payload = await readJsonBody(req);
+      await syncCustomerRequestStatuses(customerStatusMatch[1]);
       const request = await getCustomerRequest(
         customerStatusMatch[1],
         payload.cpfCnpj,
