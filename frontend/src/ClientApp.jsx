@@ -737,12 +737,6 @@ function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
           Voltar
         </button>
 
-        <section className="flash-client__consumption-heading">
-          <span className="flash-client__eyebrow">ATENDIMENTO FLASH</span>
-          <h1>Protocolos de atendimento</h1>
-          <p>Acompanhe suas solicitações e veja o andamento de cada atendimento.</p>
-        </section>
-
         <div className="flash-client__protocol-filters" role="tablist" aria-label="Filtrar protocolos">
           {[
             { value: "andamento", label: "Em andamento", count: counts.andamento },
