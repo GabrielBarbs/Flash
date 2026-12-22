@@ -1393,6 +1393,7 @@ function HomeScreen({ auth, onLogout }) {
   const [showSpeedTest, setShowSpeedTest] = useState(false);
   const [showProtocols, setShowProtocols] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [showFiscalNotes, setShowFiscalNotes] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -1611,6 +1612,15 @@ function HomeScreen({ auth, onLogout }) {
     setShowProfile(true);
   }
 
+  function openFiscalNotes() {
+    setShowAllInvoices(false);
+    setShowConsumption(false);
+    setShowSpeedTest(false);
+    setShowProtocols(false);
+    setShowProfile(false);
+    setShowFiscalNotes(true);
+  }
+
   if (showAllInvoices) {
     return <AllInvoicesScreen auth={auth} onLogout={onLogout} onBack={() => { setShowAllInvoices(false); setActiveTab("inicio"); }} />;
   }
@@ -1648,8 +1658,20 @@ function HomeScreen({ auth, onLogout }) {
     );
   }
 
+  if (showFiscalNotes) {
+    return (
+      <FiscalNotesScreen
+        auth={auth}
+        onBack={() => {
+          setShowFiscalNotes(false);
+          setShowProfile(true);
+        }}
+      />
+    );
+  }
+
   if (showProfile) {
-    return <ProfileScreen auth={auth} onLogout={onLogout} onBack={() => setShowProfile(false)} />;
+    return <ProfileScreen auth={auth} onLogout={onLogout} onBack={() => setShowProfile(false)} onOpenFiscalNotes={openFiscalNotes} />;
   }
 
   return (
