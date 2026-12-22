@@ -649,6 +649,7 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
   const [report, setReport] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadToken, setReloadToken] = useState(0);
 
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
   const periodOptions = [7, 30, 90];
@@ -691,7 +692,7 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
     return () => {
       cancelled = true;
     };
-  }, [auth.clienteId, periodDays]);
+  }, [auth.clienteId, periodDays, reloadToken]);
 
   const rows = useMemo(
     () => (Array.isArray(report?.dias) ? report.dias : []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date))),
@@ -758,7 +759,7 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
             <AlertCircle size={23} />
             <strong>Não foi possível carregar o extrato</strong>
             <small>{error}</small>
-            <button type="button" onClick={() => setPeriodDays((days) => days)}>
+            <button type="button" onClick={() => setReloadToken((value) => value + 1)}>
               Tentar novamente
             </button>
           </div>
