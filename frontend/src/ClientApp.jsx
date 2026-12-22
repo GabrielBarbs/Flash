@@ -1199,7 +1199,7 @@ function SpeedTestScreen({ auth, onLogout, onBack, onOpenInvoices }) {
 }
 
 function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
-  const [periodDays, setPeriodDays] = useState(30);
+  const [periodDays, setPeriodDays] = useState(7);
   const [report, setReport] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
