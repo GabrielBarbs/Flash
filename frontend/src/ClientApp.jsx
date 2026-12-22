@@ -1054,7 +1054,7 @@ function FiscalNotesScreen({ auth, onBack }) {
   );
 }
 
-function ProfileScreen({ auth, onLogout, onBack, onOpenFiscalNotes }) {
+function ProfileScreen({ auth, onLogout, onBack, onOpenFiscalNotes, onOpenContracts }) {
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
   const address = auth.address || "Endereço não informado";
   const email = auth.email || "E-mail não informado";
@@ -1112,9 +1112,9 @@ function ProfileScreen({ auth, onLogout, onBack, onOpenFiscalNotes }) {
               <span>Notificações</span>
               <ChevronRight size={17} />
             </button>
-            <button type="button" className="flash-client__profile-action">
+            <button type="button" className="flash-client__profile-action" onClick={onOpenContracts}>
               <Users size={18} strokeWidth={1.8} />
-              <span>Meus acessos</span>
+              <span>Meus contratos</span>
               <ChevronRight size={17} />
             </button>
             <button type="button" className="flash-client__profile-action">
