@@ -886,6 +886,15 @@ function makeSpeedTestPayload(size) {
   return payload;
 }
 
+function formatFiscalStatus(value) {
+  const status = String(value || "").trim().toLowerCase();
+  if (!status) return "Emitida";
+  if (status.includes("cancel")) return "Cancelada";
+  if (status === "f" || status.includes("finaliz") || status.includes("autoriz") || status.includes("emit")) return "Emitida";
+  if (status.includes("process") || status.includes("pend")) return "Processando";
+  return String(value).trim();
+}
+
 function FiscalNotesScreen({ auth, onBack }) {
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -959,8 +968,9 @@ function FiscalNotesScreen({ auth, onBack }) {
           <section className="flash-client__fiscal-list" aria-label="Notas fiscais">
             {notes.map((note, index) => {
               const date = parseInvoiceDate(note.dataEmissao);
-              const title = note.numero ? `Nota fiscal ${note.numero}` : "Nota fiscal";
+              const title = note.numero ? `Nota fiscal ${note.numero}` : "Nota fiscal emitida";
               const subtitle = [date ? formatInvoiceDate(date) : "", note.serie ? `Série ${note.serie}` : ""].filter(Boolean).join(" · ");
+              const statusLabel = formatFiscalStatus(note.status);
               return (
                 <article className="flash-client__fiscal-card" key={note.id || `${note.numero || "nota"}-${index}`}>
                   <div className="flash-client__fiscal-card-head">
@@ -973,7 +983,7 @@ function FiscalNotesScreen({ auth, onBack }) {
                   </div>
                   <div className="flash-client__fiscal-card-meta">
                     <span>{note.modelo ? `Modelo ${note.modelo}` : "Documento fiscal"}</span>
-                    <span className={String(note.status || "").toLowerCase().includes("cancel") ? "is-cancelled" : ""}>{note.status || "Emitida"}</span>
+                    <span className={statusLabel === "Cancelada" ? "is-cancelled" : ""}>{statusLabel}</span>
                   </div>
                   <div className="flash-client__fiscal-card-actions">
                     {note.pdfUrl && (
