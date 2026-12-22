@@ -1071,12 +1071,6 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
           Voltar
         </button>
 
-        <section className="flash-client__consumption-heading">
-          <span className="flash-client__eyebrow">CONSUMO DA CONEXÃO</span>
-          <h1>Extrato de consumo</h1>
-          <p>Acompanhe de forma simples quanto você baixou e enviou pela sua conexão.</p>
-        </section>
-
         <div className="flash-client__consumption-period" role="tablist" aria-label="Período do extrato">
           {periodOptions.map((days) => (
             <button
