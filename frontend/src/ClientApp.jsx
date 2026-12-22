@@ -659,6 +659,7 @@ function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [reloadToken, setReloadToken] = useState(0);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
 
@@ -698,7 +699,7 @@ function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
     return () => {
       cancelled = true;
     };
-  }, [auth.clienteId, filter]);
+  }, [auth.clienteId, filter, reloadToken]);
 
   async function loadMore() {
     if (isLoadingMore || !hasMore) return;
@@ -774,7 +775,7 @@ function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
             <AlertCircle size={23} />
             <strong>Não foi possível carregar os protocolos</strong>
             <small>{error}</small>
-            <button type="button" onClick={() => setFilter((current) => current)}>
+            <button type="button" onClick={() => setReloadToken((value) => value + 1)}>
               Tentar novamente
             </button>
           </div>
