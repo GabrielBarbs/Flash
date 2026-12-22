@@ -811,9 +811,9 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
                     const download = Number(row.downloadGb) || 0;
                     const upload = Number(row.uploadGb) || 0;
                     const total = download + upload;
-                    const width = maxDailyConsumption > 0
+                    const width = total > 0 && maxDailyConsumption > 0
                       ? Math.max(8, Math.round((total / maxDailyConsumption) * 100))
-                      : 8;
+                      : 0;
                     return (
                       <div className="flash-client__consumption-day" key={row.date}>
                         <div className="flash-client__consumption-day-heading">
