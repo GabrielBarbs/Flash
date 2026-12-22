@@ -1563,6 +1563,7 @@ function HomeScreen({ auth, onLogout }) {
   const [showProtocols, setShowProtocols] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showFiscalNotes, setShowFiscalNotes] = useState(false);
+  const [showWifiChange, setShowWifiChange] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -1742,14 +1743,27 @@ function HomeScreen({ auth, onLogout }) {
     { label: "Teste de Velocidade", icon: Gauge, tone: "green" },
   ], []);
 
+  function openWifiChange() {
+    setShowAllInvoices(false);
+    setShowConsumption(false);
+    setShowSpeedTest(false);
+    setShowProtocols(false);
+    setShowProfile(false);
+    setShowFiscalNotes(false);
+    setShowWifiChange(true);
+    setActiveTab("Alterar Rede Wi-Fi");
+  }
+
   function openAllInvoices() {
     setActiveTab("faturas");
+    setShowWifiChange(false);
     setShowConsumption(false);
     setShowSpeedTest(false);
     setShowAllInvoices(true);
   }
 
   function openConsumption() {
+    setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowSpeedTest(false);
     setShowConsumption(true);
@@ -1757,6 +1771,7 @@ function HomeScreen({ auth, onLogout }) {
   }
 
   function openSpeedTest() {
+    setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
     setShowProtocols(false);
@@ -1765,6 +1780,7 @@ function HomeScreen({ auth, onLogout }) {
   }
 
   function openProtocols() {
+    setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
     setShowSpeedTest(false);
@@ -1774,6 +1790,7 @@ function HomeScreen({ auth, onLogout }) {
   }
 
   function openProfile() {
+    setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
     setShowSpeedTest(false);
@@ -1782,12 +1799,25 @@ function HomeScreen({ auth, onLogout }) {
   }
 
   function openFiscalNotes() {
+    setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
     setShowSpeedTest(false);
     setShowProtocols(false);
     setShowProfile(false);
     setShowFiscalNotes(true);
+  }
+
+  if (showWifiChange) {
+    return (
+      <WifiChangeScreen
+        auth={auth}
+        onBack={() => {
+          setShowWifiChange(false);
+          setActiveTab("inicio");
+        }}
+      />
+    );
   }
 
   if (showAllInvoices) {
@@ -1887,7 +1917,7 @@ function HomeScreen({ auth, onLogout }) {
           <h2>Ações rápidas</h2>
           <div className="flash-client__quick-grid">
             {quickActions.map(({ label, icon: Icon, tone }) => (
-              <button className="flash-client__quick-action" type="button" key={label} onClick={() => label === "Extrato de Consumo" ? openConsumption() : label === "Teste de Velocidade" ? openSpeedTest() : label === "Protocolos de Atendimento" ? openProtocols() : setActiveTab(label)}>
+              <button className="flash-client__quick-action" type="button" key={label} onClick={() => label === "Alterar Rede Wi-Fi" ? openWifiChange() : label === "Extrato de Consumo" ? openConsumption() : label === "Teste de Velocidade" ? openSpeedTest() : label === "Protocolos de Atendimento" ? openProtocols() : setActiveTab(label)}>
                 <span className={"flash-client__quick-icon " + tone}><Icon size={18} /></span>
                 <small>{label}</small>
               </button>
