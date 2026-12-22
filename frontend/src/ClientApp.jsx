@@ -1122,6 +1122,9 @@ function ProfileScreen({ auth, onLogout, onBack, onOpenFiscalNotes, onOpenContra
               <span>Política de privacidade</span>
               <ExternalLink size={15} />
             </button>
+            <button type="button" className="flash-client__logout-button" onClick={onLogout}>
+              Deslogar
+            </button>
           </div>
         </section>
       </div>
