@@ -67,7 +67,7 @@ export default function CustomerRequestsPage() {
         <div>
           <span className="panel-kicker">Área técnica</span>
           <h1>Solicitações de clientes</h1>
-          <p>Gerencie as solicitações que precisam de uma O.S. aberta manualmente no IXC.</p>
+          <p>Gerencie solicitações de clientes que precisam de uma O.S. aberta manualmente no IXC.</p>
         </div>
         <button className="icon-button" type="button" onClick={() => load(true)} aria-label="Atualizar">
           <RefreshCw size={18} />
@@ -105,7 +105,7 @@ export default function CustomerRequestsPage() {
             <article className="panel customer-request-card" key={request.id}>
               <div className="customer-request-card__header">
                 <div>
-                  <span className="panel-kicker">Alteração de rede Wi‑Fi #{request.id}</span>
+                  <span className="panel-kicker">{request.tipo === "troca_plano" ? "Troca de plano" : "Alteração de rede Wi‑Fi"} #{request.id}</span>
                   <h2>{request.clienteNome || "Cliente não identificado"}</h2>
                 </div>
                 <span className={statusClass(request.status)}>{STATUS_LABELS[request.status] || request.status}</span>
@@ -113,7 +113,14 @@ export default function CustomerRequestsPage() {
 
               <div className="customer-request-card__grid">
                 <div><small>CPF/CNPJ</small><strong>{request.cpfCnpj || "Não informado"}</strong></div>
-                <div><small>Novo nome da rede</small><strong>{request.novoNome}</strong></div>
+                {request.tipo === "troca_plano" ? (
+                  <>
+                    <div><small>Modelo de serviço</small><strong>{request.modeloServico || "Não informado"}</strong></div>
+                    <div><small>Banda solicitada</small><strong>{request.banda || "Não informada"}</strong></div>
+                  </>
+                ) : (
+                  <div><small>Novo nome da rede</small><strong>{request.novoNome}</strong></div>
+                )}
                 <div className="customer-request-card__wide"><small>Endereço</small><strong><MapPin size={14} /> {request.endereco || "Não informado"}</strong></div>
                 <div><small>Solicitada em</small><strong>{formatDate(request.solicitadoEm)}</strong></div>
                 <div><small>O.S. vinculada</small><strong>{request.ixcOsId || "Ainda não vinculada"}</strong></div>
@@ -140,7 +147,7 @@ export default function CustomerRequestsPage() {
               {request.status === "concluida" && (
                 <div className="customer-request-release">
                   <ShieldCheck size={17} />
-                  <span>O.S. finalizada. As credenciais solicitadas foram liberadas automaticamente para o cliente.</span>
+                  <span>O.S. finalizada. A solicitação foi concluída e o cliente será atualizado conforme o serviço executado.</span>
                 </div>
               )}
             </article>
@@ -149,7 +156,7 @@ export default function CustomerRequestsPage() {
           <div className="center-state customer-request-empty">
             <ClipboardList size={26} />
             <strong>Nenhuma solicitação encontrada</strong>
-            <span>As novas solicitações de alteração de rede aparecerão aqui.</span>
+            <span>As novas solicitações de alteração de rede ou troca de plano aparecerão aqui.</span>
           </div>
         )}
       </div>
