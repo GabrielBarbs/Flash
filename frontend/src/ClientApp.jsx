@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-banner-800mb.webp";
-import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, runSpeedTestDownload, runSpeedTestUpload } from "./api";
+import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, getCustomerFiscalNotes, runSpeedTestDownload, runSpeedTestUpload } from "./api";
 import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
@@ -884,6 +884,118 @@ function makeSpeedTestPayload(size) {
     payload.fill(97);
   }
   return payload;
+}
+
+function FiscalNotesScreen({ auth, onBack }) {
+  const [notes, setNotes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    getCustomerFiscalNotes(auth?.clienteId)
+      .then((response) => {
+        if (!active) return;
+        setNotes(Array.isArray(response?.notas) ? response.notas : []);
+      })
+      .catch((requestError) => {
+        if (!active) return;
+        setError(requestError.message || "Não foi possível carregar suas notas fiscais.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [auth?.clienteId]);
+
+  function openDocument(url) {
+    if (!url) return;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  return (
+    <main className="flash-client flash-client--fiscal-notes">
+      <header className="flash-client__topbar">
+        <div className="flash-client__topbar-row">
+          <button type="button" className="flash-client__profile-back" onClick={onBack}>
+            <ArrowLeft size={17} strokeWidth={2.2} />
+            Voltar
+          </button>
+          <FlashLogo className="flash-client__logo" />
+        </div>
+      </header>
+
+      <div className="flash-client__fiscal-content">
+        <span className="flash-client__fiscal-eyebrow">SUA CONTA</span>
+        <h1>Minhas notas fiscais</h1>
+        <p>Consulte e baixe suas notas fiscais emitidas pela Flash.</p>
+
+        {loading && (
+          <div className="flash-client__fiscal-state">
+            <LoaderCircle size={20} className="flash-client__spin" />
+            Carregando notas fiscais...
+          </div>
+        )}
+
+        {!loading && error && (
+          <div className="flash-client__fiscal-state is-error">
+            <AlertCircle size={19} />
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && notes.length === 0 && (
+          <div className="flash-client__fiscal-state">
+            <FileText size={21} />
+            Nenhuma nota fiscal encontrada para o seu cadastro.
+          </div>
+        )}
+
+        {!loading && !error && notes.length > 0 && (
+          <section className="flash-client__fiscal-list" aria-label="Notas fiscais">
+            {notes.map((note, index) => {
+              const date = parseInvoiceDate(note.dataEmissao);
+              const title = note.numero ? `Nota fiscal ${note.numero}` : "Nota fiscal";
+              const subtitle = [date ? formatInvoiceDate(date) : "", note.serie ? `Série ${note.serie}` : ""].filter(Boolean).join(" · ");
+              return (
+                <article className="flash-client__fiscal-card" key={note.id || `${note.numero || "nota"}-${index}`}>
+                  <div className="flash-client__fiscal-card-head">
+                    <div className="flash-client__fiscal-icon"><FileText size={20} strokeWidth={1.8} /></div>
+                    <div>
+                      <strong>{title}</strong>
+                      <small>{subtitle || "Data de emissão não informada"}</small>
+                    </div>
+                    <b>{formatCurrency(note.valor)}</b>
+                  </div>
+                  <div className="flash-client__fiscal-card-meta">
+                    <span>{note.modelo ? `Modelo ${note.modelo}` : "Documento fiscal"}</span>
+                    <span className={String(note.status || "").toLowerCase().includes("cancel") ? "is-cancelled" : ""}>{note.status || "Emitida"}</span>
+                  </div>
+                  <div className="flash-client__fiscal-card-actions">
+                    {note.pdfUrl && (
+                      <button type="button" onClick={() => openDocument(note.pdfUrl)}>
+                        <Download size={16} /> Baixar PDF
+                      </button>
+                    )}
+                    {note.xmlUrl && (
+                      <button type="button" onClick={() => openDocument(note.xmlUrl)}>
+                        <Download size={16} /> XML
+                      </button>
+                    )}
+                    {!note.pdfUrl && !note.xmlUrl && <small>Arquivo ainda não disponibilizado pelo IXC</small>}
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        )}
+      </div>
+    </main>
+  );
 }
 
 function ProfileScreen({ auth, onLogout, onBack }) {
