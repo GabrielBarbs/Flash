@@ -930,12 +930,6 @@ function SpeedTestScreen({ auth, onLogout, onBack, onOpenInvoices }) {
           Voltar
         </button>
 
-        <section className="flash-client__consumption-heading">
-          <span className="flash-client__eyebrow">QUALIDADE DA CONEXÃO</span>
-          <h1>Teste de velocidade</h1>
-          <p>Verifique a velocidade da sua internet diretamente nos servidores da Flash.</p>
-        </section>
-
         <section className="flash-client__speed-card">
           <div className={"flash-client__speed-icon" + (isRunning ? " is-running" : "")}>
             <Gauge size={31} strokeWidth={1.8} />
