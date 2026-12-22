@@ -31,7 +31,10 @@ import {
   Wifi,
   Headphones,
   MapPin,
+  Mail,
   Phone,
+  Users,
+  ExternalLink,
   X,
   Zap,
 } from "lucide-react";
@@ -230,6 +233,8 @@ function ClientAuth({ onAuthenticated }) {
       const nextAuth = {
         cpf: cpfDigits,
         name: response.cliente?.nome || "Cliente",
+        email: response.cliente?.email || "",
+        telefone: response.cliente?.telefone || response.cliente?.whatsapp || "",
         plan: response.plano || "Plano não identificado",
         address: response.cliente?.endereco || "Endereço não cadastrado",
         faturas: Array.isArray(response.faturas) ? response.faturas : [],
@@ -871,6 +876,81 @@ function makeSpeedTestPayload(size) {
   return payload;
 }
 
+function ProfileScreen({ auth, onLogout, onBack }) {
+  const displayName = (auth.name || "Cliente").trim().toUpperCase();
+  const address = auth.address || "Endereço não informado";
+  const email = auth.email || "E-mail não informado";
+  const phone = auth.telefone || "Telefone não informado";
+
+  return (
+    <main className="flash-client flash-client--profile">
+      <header className="flash-client__topbar flash-client__profile-topbar">
+        <div className="flash-client__profile-topbar-row">
+          <button type="button" className="flash-client__profile-back" onClick={onBack}>
+            <ArrowLeft size={17} strokeWidth={2.2} />
+            Voltar
+          </button>
+          <FlashLogo className="flash-client__logo" />
+        </div>
+      </header>
+
+      <div className="flash-client__profile-content">
+        <section className="flash-client__profile-identity">
+          <div className="flash-client__profile-large-avatar">👤<i /></div>
+          <div>
+            <span>Olá,</span>
+            <h1>{displayName}</h1>
+          </div>
+        </section>
+
+        <section className="flash-client__profile-section">
+          <h2>Seus dados</h2>
+          <div className="flash-client__profile-card">
+            <div className="flash-client__profile-data-row">
+              <MapPin size={18} strokeWidth={1.8} />
+              <span><small>Endereço</small><strong>{address}</strong></span>
+            </div>
+            <div className="flash-client__profile-data-row">
+              <Mail size={18} strokeWidth={1.8} />
+              <span><small>E-mail</small><strong>{email}</strong></span>
+            </div>
+            <div className="flash-client__profile-data-row">
+              <Phone size={18} strokeWidth={1.8} />
+              <span><small>Telefone</small><strong>{phone}</strong></span>
+            </div>
+          </div>
+        </section>
+
+        <section className="flash-client__profile-section">
+          <h2>Sua conta</h2>
+          <div className="flash-client__profile-card">
+            <button type="button" className="flash-client__profile-action">
+              <FileText size={18} strokeWidth={1.8} />
+              <span>Minhas notas fiscais</span>
+              <ChevronRight size={17} />
+            </button>
+            <button type="button" className="flash-client__profile-action">
+              <Bell size={18} strokeWidth={1.8} />
+              <span>Notificações</span>
+              <ChevronRight size={17} />
+            </button>
+            <button type="button" className="flash-client__profile-action">
+              <Users size={18} strokeWidth={1.8} />
+              <span>Meus acessos</span>
+              <ChevronRight size={17} />
+            </button>
+            <button type="button" className="flash-client__profile-action">
+              <ShieldCheck size={18} strokeWidth={1.8} />
+              <span>Política de privacidade</span>
+              <ExternalLink size={15} />
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 function SpeedTestScreen({ auth, onLogout, onBack, onOpenInvoices }) {
   const [status, setStatus] = useState("idle");
   const [stage, setStage] = useState("");
@@ -1190,6 +1270,7 @@ function HomeScreen({ auth, onLogout }) {
   const [showConsumption, setShowConsumption] = useState(false);
   const [showSpeedTest, setShowSpeedTest] = useState(false);
   const [showProtocols, setShowProtocols] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -1395,8 +1476,17 @@ function HomeScreen({ auth, onLogout }) {
     setShowAllInvoices(false);
     setShowConsumption(false);
     setShowSpeedTest(false);
+    setShowProfile(false);
     setShowProtocols(true);
     setActiveTab("Protocolos de Atendimento");
+  }
+
+  function openProfile() {
+    setShowAllInvoices(false);
+    setShowConsumption(false);
+    setShowSpeedTest(false);
+    setShowProtocols(false);
+    setShowProfile(true);
   }
 
   if (showAllInvoices) {
@@ -1436,6 +1526,10 @@ function HomeScreen({ auth, onLogout }) {
     );
   }
 
+  if (showProfile) {
+    return <ProfileScreen auth={auth} onLogout={onLogout} onBack={() => setShowProfile(false)} />;
+  }
+
   return (
     <main className="flash-client">
       <header className="flash-client__topbar">
@@ -1446,7 +1540,7 @@ function HomeScreen({ auth, onLogout }) {
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <div className="flash-client__avatar">👤<i /></div>
+            <button type="button" className="flash-client__avatar" aria-label="Abrir meu perfil" onClick={openProfile}>👤<i /></button>
           </div>
         </div>
       </header>
@@ -1564,6 +1658,8 @@ export default function ClientApp() {
               const refreshedAuth = {
                 ...stored,
                 name: response.cliente?.nome || stored.name || "Cliente",
+                email: response.cliente?.email || stored.email || "",
+                telefone: response.cliente?.telefone || response.cliente?.whatsapp || stored.telefone || "",
                 plan: response.plano || stored.plan || "Plano não identificado",
                 address: response.cliente?.endereco || stored.address || "Endereço não cadastrado",
                 faturas: Array.isArray(response.faturas) ? response.faturas : stored.faturas || [],
