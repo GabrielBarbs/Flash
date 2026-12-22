@@ -10,11 +10,11 @@ function clean(value) {
 }
 
 function normalizeDocument(value) {
-  return clean(value).replace(/\\D/g, "");
+  return clean(value).replace(/\D/g, "");
 }
 
 function appPasswordIsValid(value) {
-  return /^[\\x21-\\x7E]{8,64}$/.test(String(value || ""));
+  return /^[\x21-\x7E]{8,64}$/.test(String(value || ""));
 }
 
 function encryptionKey() {
@@ -141,8 +141,8 @@ async function customerAppAccountConfigured(clienteId, cpfCnpj) {
 async function findIxcCustomerByDocument(cpfCnpj) {
   const document = normalizeDocument(cpfCnpj);
   const formatted = document.length === 11
-    ? document.replace(/^(\\d{3})(\\d{3})(\\d{3})(\\d{2})$/, "$1.$2.$3-$4")
-    : document.replace(/^(\\d{2})(\\d{3})(\\d{3})(\\d{4})(\\d{2})$/, "$1.$2.$3/$4-$5");
+    ? document.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4")
+    : document.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
   for (const query of [document, formatted]) {
     const response = await requestIXC("cliente", {
       qtype: "cliente.cnpj_cpf",
