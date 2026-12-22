@@ -3764,3 +3764,15 @@ body::-webkit-scrollbar {
     align-self: flex-start;
   }
 }
+
+
+.flash-client__wifi-repeat {
+  width: 100%;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.flash-client__wifi-repeat:disabled {
+  opacity: .58;
+  cursor: not-allowed;
+}
