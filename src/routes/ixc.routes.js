@@ -982,6 +982,99 @@ async function obterOrdensServico(clienteId) {
 }
 
 
+
+
+function notaFiscalResumo(nota, source = "ixc") {
+  const pdfUrl = clean(nota.pdf_url || nota.pdfUrl || nota.link_pdf || nota.link_danfe || nota.danfe_url || nota.url_pdf);
+  const xmlUrl = clean(nota.xml_url || nota.xmlUrl || nota.link_xml || nota.url_xml);
+  const notaId = clean(nota.id || nota.id_nota || nota.id_nota_gerada);
+  return {
+    id: notaId,
+    numero: clean(nota.numero_nf || nota.numero_nota || nota.n_nf || nota.nr_nota || nota.numero || nota.nota),
+    serie: clean(nota.serie || nota.serie_nf),
+    modelo: clean(nota.modelo || nota.modelo_nf || nota.tipo_documento),
+    dataEmissao: clean(nota.data_emissao || nota.data_saida || nota.emissao || nota.data),
+    valor: clean(nota.valor_total || nota.valor || nota.total || nota.valor_nf),
+    status: clean(nota.status || nota.situacao || nota.status_nota || nota.status_nf),
+    contratoId: clean(nota.id_contrato || nota.contrato_id),
+    pdfUrl,
+    xmlUrl,
+    arquivoDisponivel: Boolean(pdfUrl || xmlUrl),
+    source
+  };
+}
+
+async function obterNotasFiscais(clienteId) {
+  const recursos = [
+    { nome: "vd_saida", campo: "vd_saida.id_cliente" },
+    { nome: "nf_gerada", campo: "nf_gerada.id_cliente" },
+    { nome: "nota_fiscal", campo: "nota_fiscal.id_cliente" }
+  ];
+  const falhas = [];
+
+  for (const recurso of recursos) {
+    try {
+      const response = await requestIXC(recurso.nome, {
+        qtype: recurso.campo,
+        query: clienteId,
+        oper: "=",
+        page: "1",
+        rp: "500",
+        sortname: \`\${recurso.nome}.id\`,
+        sortorder: "desc"
+      });
+      const notas = (response.registros || [])
+        .map((registro) => notaFiscalResumo(registro, recurso.nome))
+        .filter((nota) => nota.id || nota.numero || nota.dataEmissao);
+      if (notas.length) {
+        return { disponivel: true, total: notas.length, notas, fonte: recurso.nome };
+      }
+    } catch (error) {
+      falhas.push(\`\${recurso.nome}: \${error.message}\`);
+    }
+  }
+
+  try {
+    const contratos = await obterContratos(clienteId);
+    const registros = (await Promise.all(contratos.map(async (contrato) => {
+      const response = await requestIXC("fn_areceber", {
+        qtype: "fn_areceber.id_contrato",
+        query: contrato.id,
+        oper: "=",
+        page: "1",
+        rp: "500",
+        sortname: "fn_areceber.data_vencimento",
+        sortorder: "desc"
+      });
+      return response.registros || [];
+    }))).flat();
+
+    const notas = [];
+    const vistos = new Set();
+    for (const registro of registros) {
+      const ids = [registro.id_nota_gerada, registro.id_nota_gerada_opc2, registro.id_nota_gerada_opc3, registro.id_nota_gerada_opc4]
+        .map(clean)
+        .filter((id) => id && id !== "0");
+      for (const id of ids) {
+        const chave = \`\${id}:\${clean(registro.id)}\`;
+        if (vistos.has(chave)) continue;
+        vistos.add(chave);
+        notas.push(notaFiscalResumo({
+          id,
+          numero: registro.numero_nota || registro.documento || id,
+          data_emissao: registro.data_emissao || registro.data_vencimento,
+          valor_total: registro.valor_total || registro.valor,
+          id_contrato: registro.id_contrato,
+          status: registro.status
+        }, "fn_areceber"));
+      }
+    }
+    return { disponivel: true, total: notas.length, notas, fonte: notas.length ? "fn_areceber" : null, tentativas: falhas };
+  } catch (error) {
+    return { disponivel: false, total: 0, notas: [], erro: "Consulta de notas fiscais indisponível", tentativas: [...falhas, error.message] };
+  }
+}
+
 async function handleIXCRoutes(req, res) {
   const url = new URL(req.url, "http://localhost");
 
