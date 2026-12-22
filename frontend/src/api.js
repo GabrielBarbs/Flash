@@ -52,6 +52,16 @@ export function getFinancialDiscountReport({ clienteId, inicio, fim, valorPlano 
   return request(`/api/financeiro/desconto?${params.toString()}`);
 }
 
+export function getConsumptionReport({ clienteId, inicio, fim, diasCiclo = 30 }) {
+  const params = new URLSearchParams({
+    clienteId: String(clienteId),
+    inicio,
+    fim,
+    diasCiclo: String(diasCiclo || 30),
+  });
+  return request(`/api/financeiro/desconto?${params.toString()}`);
+}
+
 export function getCustomerDashboard(id) {
   return request(`/api/clientes/${encodeURIComponent(id)}/dashboard`);
 }
