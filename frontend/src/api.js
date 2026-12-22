@@ -204,7 +204,7 @@ export function createWifiChangeRequest(clienteId, payload) {
 
 export function getWifiChangeRequest(clienteId, payload) {
   return requestWithBody(
-    `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/rede-wifi`,
+    `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/rede-wifi/status`,
     "POST",
     payload
   );
