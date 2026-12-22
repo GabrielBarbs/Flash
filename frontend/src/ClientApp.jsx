@@ -407,6 +407,38 @@ function invoiceIsPaid(invoice) {
   );
 }
 
+function paymentMethodLabel(invoice) {
+  const raw = String(invoice?.formaPagamento || invoice?.tipoRecebimento || "").trim();
+  if (!raw) return "";
+  const normalized = raw.toLowerCase();
+  const labels = {
+    p: "Pix",
+    pix: "Pix",
+    b: "Boleto",
+    boleto: "Boleto",
+    c: "Cartão",
+    cartao: "Cartão",
+    "cartão": "Cartão",
+    d: "Dinheiro",
+    dinheiro: "Dinheiro",
+    t: "Transferência",
+    transferencia: "Transferência",
+    "transferência": "Transferência",
+  };
+  return labels[normalized] || raw;
+}
+
+function paymentDelayLabel(invoice) {
+  const dueDate = parseInvoiceDate(invoice?.vencimento || invoice?.date);
+  const paidDate = parseInvoiceDate(invoice?.pagamento);
+  if (!dueDate || !paidDate) return "";
+  const days = Math.round((paidDate - dueDate) / 86400000);
+  if (days > 0) return `Pago com ${days} ${days === 1 ? "dia" : "dias"} de atraso`;
+  if (days === 0) return "Pago no dia do vencimento";
+  const early = Math.abs(days);
+  return `Pago ${early} ${early === 1 ? "dia" : "dias"} antes do vencimento`;
+}
+
 function invoiceStatusLabel(invoice) {
   if (invoiceIsPaid(invoice)) return "Paga";
   if (invoice?.days < 0) return "Em atraso";
