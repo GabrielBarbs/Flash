@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-banner-800mb.webp";
-import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, getCustomerFiscalNotes, runSpeedTestDownload, runSpeedTestUpload } from "./api";
+import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, getCustomerFiscalNotes, runSpeedTestDownload, runSpeedTestUpload, createWifiChangeRequest, getWifiChangeRequest } from "./api";
 import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
@@ -1386,6 +1386,170 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
         <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
         <button type="button" onClick={onOpenInvoices} aria-label="Faturas"><Receipt size={22} /></button>
         <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
+      </div>
+    </main>
+  );
+}
+
+const WIFI_REQUEST_STATUS = {
+  solicitada: "Aguardando abertura da O.S.",
+  os_vinculada: "O.S. vinculada",
+  em_execucao: "Em execução",
+  concluida: "Concluída",
+  cancelada: "Cancelada",
+};
+
+function WifiChangeScreen({ auth, onBack }) {
+  const [step, setStep] = useState(1);
+  const [credentials, setCredentials] = useState({ cpfCnpj: auth.cpf || "", senhaApp: "" });
+  const [network, setNetwork] = useState({ novoNome: "", confirmaNome: "", novaSenha: "", confirmaSenha: "" });
+  const [request, setRequest] = useState(null);
+  const [state, setState] = useState({ loading: false, error: "", message: "" });
+
+  async function validateAccount(event) {
+    event.preventDefault();
+    const cpfCnpj = onlyDigits(credentials.cpfCnpj);
+    if (![11, 14].includes(cpfCnpj.length) || !credentials.senhaApp) {
+      setState({ loading: false, error: "Informe um CPF/CNPJ válido e a senha da conta do app.", message: "" });
+      return;
+    }
+
+    setState({ loading: true, error: "", message: "" });
+    try {
+      const response = await getWifiChangeRequest(auth.clienteId, { cpfCnpj, senhaApp: credentials.senhaApp });
+      setCredentials((current) => ({ ...current, cpfCnpj }));
+      setRequest(response.solicitacao || null);
+      setStep(response.solicitacao ? 3 : 2);
+      setState({ loading: false, error: "", message: response.solicitacao ? "Já existe uma solicitação registrada para sua conta." : "" });
+    } catch (error) {
+      setState({ loading: false, error: error.message || "Não foi possível validar a conta.", message: "" });
+    }
+  }
+
+  function validateNetwork() {
+    const novoNome = network.novoNome.trim();
+    const confirmaNome = network.confirmaNome.trim();
+    const novaSenha = network.novaSenha;
+    const confirmaSenha = network.confirmaSenha;
+
+    if (!/^[A-Za-z0-9._-]{1,32}$/.test(novoNome)) {
+      return "O nome da rede deve ter até 32 caracteres, sem espaços ou símbolos não permitidos.";
+    }
+    if (novoNome !== confirmaNome) return "Os dois nomes da rede precisam ser idênticos.";
+    if (!/^[\x21-\x7E]{8,63}$/.test(novaSenha)) {
+      return "A senha deve ter entre 8 e 63 caracteres, sem espaços.";
+    }
+    if (novaSenha !== confirmaSenha) return "As duas senhas precisam ser idênticas.";
+    return "";
+  }
+
+  async function submitRequest(event) {
+    event.preventDefault();
+    const errorMessage = validateNetwork();
+    if (errorMessage) {
+      setState({ loading: false, error: errorMessage, message: "" });
+      return;
+    }
+
+    setState({ loading: true, error: "", message: "" });
+    try {
+      const response = await createWifiChangeRequest(auth.clienteId, {
+        cpfCnpj: credentials.cpfCnpj,
+        senhaApp: credentials.senhaApp,
+        clienteNome: auth.name,
+        endereco: auth.address,
+        novoNome: network.novoNome.trim(),
+        novaSenha: network.novaSenha,
+      });
+      setRequest(response.solicitacao);
+      setStep(3);
+      setState({ loading: false, error: "", message: "Solicitação enviada para a equipe técnica." });
+    } catch (error) {
+      setState({ loading: false, error: error.message || "Não foi possível enviar a solicitação.", message: "" });
+    }
+  }
+
+  useEffect(() => {
+    if (!request || ["concluida", "cancelada"].includes(request.status)) return undefined;
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await getWifiChangeRequest(auth.clienteId, credentials);
+        if (response.solicitacao) setRequest(response.solicitacao);
+      } catch {
+        // Mantém o último status visível e tenta novamente no próximo ciclo.
+      }
+    }, 20000);
+    return () => window.clearInterval(timer);
+  }, [request?.id, request?.status, auth.clienteId, credentials.cpfCnpj, credentials.senhaApp]);
+
+  return (
+    <main className="flash-client flash-client--wifi-change">
+      <header className="flash-client__topbar">
+        <div className="flash-client__topbar-row">
+          <FlashLogo className="flash-client__logo" />
+          <div className="flash-client__profile">
+            <div className="flash-client__avatar">👤<i /></div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flash-client__wifi-content">
+        <button type="button" className="flash-client__consumption-back" onClick={onBack}>
+          <ArrowLeft size={17} strokeWidth={2.2} /> Voltar
+        </button>
+
+        <section className="flash-client__wifi-card">
+          <div className="flash-client__wifi-icon"><Wifi size={23} /></div>
+          <span className="flash-client__eyebrow">ALTERAÇÃO DE REDE</span>
+          <h1>Alterar rede Wi‑Fi</h1>
+          <p>A solicitação será acompanhada pela equipe técnica antes da liberação.</p>
+        </section>
+
+        {state.error && <div className="flash-client__wifi-error">{state.error}</div>}
+        {state.message && <div className="flash-client__wifi-message">{state.message}</div>}
+
+        {step === 1 && (
+          <form className="flash-client__wifi-form" onSubmit={validateAccount}>
+            <h2>Confirme sua conta</h2>
+            <label>CPF/CNPJ<input inputMode="numeric" value={credentials.cpfCnpj} onChange={(event) => setCredentials({ ...credentials, cpfCnpj: onlyDigits(event.target.value) })} /></label>
+            <label>Senha do app<input type="password" autoComplete="current-password" value={credentials.senhaApp} onChange={(event) => setCredentials({ ...credentials, senhaApp: event.target.value })} /></label>
+            <button type="submit" className="flash-client__primary-button" disabled={state.loading}>{state.loading ? "Validando..." : "Continuar"} <ChevronRight size={18} /></button>
+          </form>
+        )}
+
+        {step === 2 && (
+          <form className="flash-client__wifi-form" onSubmit={submitRequest}>
+            <h2>Escolha os novos dados</h2>
+            <label>Novo nome da rede<input maxLength={32} value={network.novoNome} onChange={(event) => setNetwork({ ...network, novoNome: event.target.value })} placeholder="Ex.: MinhaRede5G" /></label>
+            <label>Confirme o nome da rede<input maxLength={32} value={network.confirmaNome} onChange={(event) => setNetwork({ ...network, confirmaNome: event.target.value })} /></label>
+            <label>Nova senha do Wi‑Fi<input type="password" maxLength={63} value={network.novaSenha} onChange={(event) => setNetwork({ ...network, novaSenha: event.target.value })} /></label>
+            <label>Confirme a senha do Wi‑Fi<input type="password" maxLength={63} value={network.confirmaSenha} onChange={(event) => setNetwork({ ...network, confirmaSenha: event.target.value })} /></label>
+            <small>Use apenas letras, números, ponto, hífen ou sublinhado no nome da rede. A senha deve ter entre 8 e 63 caracteres sem espaços.</small>
+            <button type="submit" className="flash-client__primary-button" disabled={state.loading}>{state.loading ? "Enviando..." : "Enviar solicitação"} <ChevronRight size={18} /></button>
+          </form>
+        )}
+
+        {step === 3 && request && (
+          <section className="flash-client__wifi-status-card">
+            <div className="flash-client__wifi-status-header">
+              <div><span className="flash-client__eyebrow">ACOMPANHAMENTO</span><h2>Solicitação #{request.id}</h2></div>
+              <strong>{WIFI_REQUEST_STATUS[request.status] || request.status}</strong>
+            </div>
+            <div className="flash-client__wifi-timeline">
+              <div className="is-done"><span />Solicitação recebida</div>
+              <div className={request.ixcOsId ? "is-done" : ""}><span />O.S. vinculada pela equipe</div>
+              <div className={request.status === "em_execucao" || request.status === "concluida" ? "is-done" : ""}><span />Em execução</div>
+              <div className={request.status === "concluida" ? "is-done" : ""}><span />Credenciais liberadas</div>
+            </div>
+            {request.status === "concluida" && (
+              <div className="flash-client__wifi-released">
+                <ShieldCheck size={19} />
+                <div><strong>Nova rede liberada</strong><span>Nome: {request.novoNome}</span><span>Senha: {request.novaSenha || "Indisponível"}</span></div>
+              </div>
+            )}
+            {request.bloqueioAte && request.status === "concluida" && <small className="flash-client__wifi-cooldown">Nova alteração disponível após {new Date(request.bloqueioAte).toLocaleDateString("pt-BR")}.</small>}
+          </section>
+        )}
       </div>
     </main>
   );
