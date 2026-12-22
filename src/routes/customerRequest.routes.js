@@ -1,0 +1,117 @@
+const { URL } = require("url");
+const { authUser } = require("../services/auth.service");
+const {
+  createWifiRequest,
+  listCustomerRequests,
+  getCustomerRequest,
+  linkCustomerRequest,
+  syncCustomerRequestStatuses,
+} = require("../services/customerRequest.service");
+
+function send(res, status, body) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(body));
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.on("data", (chunk) => {
+      body += chunk;
+      if (Buffer.byteLength(body) > 65536) {
+        reject(new Error("payload_too_large"));
+        req.destroy();
+      }
+    });
+    req.on("end", () => {
+      try { resolve(JSON.parse(body || "{}")); } catch { reject(new Error("invalid_json")); }
+    });
+    req.on("error", reject);
+  });
+}
+
+function technicalUser(req, res) {
+  const user = authUser(req);
+  if (!user) {
+    send(res, 401, { error: "autenticacao_necessaria" });
+    return null;
+  }
+  return user;
+}
+
+function manager(req, res) {
+  const user = technicalUser(req, res);
+  if (!user) return null;
+  if (!["desenvolvedor", "gestor", "tecnico"].includes(user.perfil)) {
+    send(res, 403, { error: "acesso_negado" });
+    return null;
+  }
+  return user;
+}
+
+async function handleCustomerRequestRoutes(req, res) {
+  const url = new URL(req.url, "http://localhost");
+
+  if (req.method === "GET" && url.pathname === "/api/tecnico/solicitacoes") {
+    if (!manager(req, res)) return true;
+    try {
+      await syncCustomerRequestStatuses();
+      send(res, 200, {
+        ok: true,
+        solicitacoes: await listCustomerRequests(url.searchParams.get("status") || ""),
+      });
+    } catch (error) {
+      send(res, 500, { error: "falha_ao_listar_solicitacoes" });
+    }
+    return true;
+  }
+
+  const linkMatch = url.pathname.match(/^\/api\/tecnico\/solicitacoes\/(\d+)\/vincular-os$/);
+  if (req.method === "POST" && linkMatch) {
+    const user = manager(req, res);
+    if (!user) return true;
+    try {
+      const payload = await readJsonBody(req);
+      const request = await linkCustomerRequest(linkMatch[1], payload.ixcOsId, user);
+      if (!request) {
+        send(res, 404, { error: "solicitacao_nao_encontrada" });
+        return true;
+      }
+      send(res, 200, { ok: true, solicitacao: request });
+    } catch (error) {
+      send(res, 400, { error: error.message || "falha_ao_vincular_os" });
+    }
+    return true;
+  }
+
+  const customerStatusMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/solicitacoes\/rede-wifi$/);
+  if (req.method === "GET" && customerStatusMatch) {
+    try {
+      const request = await getCustomerRequest(customerStatusMatch[1]);
+      send(res, 200, { ok: true, solicitacao: request });
+    } catch (error) {
+      send(res, 500, { error: "falha_ao_consultar_solicitacao" });
+    }
+    return true;
+  }
+
+  const customerCreateMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/solicitacoes\/rede-wifi$/);
+  if (req.method === "POST" && customerCreateMatch) {
+    try {
+      const payload = await readJsonBody(req);
+      const request = await createWifiRequest({
+        ...payload,
+        clienteId: customerCreateMatch[1],
+      });
+      send(res, 201, { ok: true, solicitacao: request });
+    } catch (error) {
+      const status = error.message === "alteracao_rede_bloqueada" ? 429 : 400;
+      send(res, status, { error: error.message || "falha_ao_criar_solicitacao", bloqueioAte: error.bloqueioAte || null });
+    }
+    return true;
+  }
+
+  return false;
+}
+
+module.exports = { handleCustomerRequestRoutes };
