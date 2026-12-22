@@ -939,8 +939,6 @@ function FiscalNotesScreen({ auth, onBack }) {
       </header>
 
       <div className="flash-client__fiscal-content">
-        <h1>Minhas notas fiscais</h1>
-
         {loading && (
           <div className="flash-client__fiscal-state">
             <LoaderCircle size={20} className="flash-client__spin" />
