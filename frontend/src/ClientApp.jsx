@@ -347,7 +347,6 @@ function ClientAuth({ onAuthenticated }) {
         <section className="flash-client__auth-card">
           <div className="flash-client__brand-lockup">
             <FlashLogo className="flash-client__auth-logo" />
-            <span>Mais que internet</span>
           </div>
           <div className="flash-client__auth-heading">
             <span className="flash-client__eyebrow">Bem-vindo ao app Flash</span>
