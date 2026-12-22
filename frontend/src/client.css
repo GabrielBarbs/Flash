@@ -3239,3 +3239,24 @@ body::-webkit-scrollbar {
 .flash-client.flash-client--profile .flash-client__profile-content {
   display: flow-root !important;
 }
+
+
+/* Header parity lock: profile and home must share the exact same green area */
+.flash-client.flash-client--profile > .flash-client__topbar {
+  height: 96px !important;
+  min-height: 96px !important;
+  margin: 0 !important;
+  padding: 17px 18px 16px !important;
+  box-sizing: border-box !important;
+}
+
+.flash-client.flash-client--profile > .flash-client__topbar > .flash-client__topbar-row {
+  height: 96px !important;
+  min-height: 96px !important;
+  margin: 0 !important;
+}
+
+.flash-client.flash-client--profile > .flash-client__profile-content {
+  display: flow-root !important;
+  margin: 0 !important;
+}
