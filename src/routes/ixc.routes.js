@@ -544,8 +544,7 @@ async function obterFinanceiro(contratos) {
         sortorder: "desc",
         grid_param: JSON.stringify([
           { TB: "fn_areceber.liberado", OP: "=", P: "S" },
-          { TB: "fn_areceber.status", OP: "!=", P: "C" },
-          { TB: "fn_areceber.status", OP: "!=", P: "R" }
+          { TB: "fn_areceber.status", OP: "!=", P: "C" }
         ])
       });
 
