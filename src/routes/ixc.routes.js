@@ -289,6 +289,10 @@ async function buscarClientePorCpf(cpf) {
     queries.push(
       cpf.slice(0, 3) + "." + cpf.slice(3, 6) + "." + cpf.slice(6, 9) + "-" + cpf.slice(9)
     );
+  } else if (cpf.length === 14) {
+    queries.push(
+      cpf.slice(0, 2) + "." + cpf.slice(2, 5) + "." + cpf.slice(5, 8) + "/" + cpf.slice(8, 12) + "-" + cpf.slice(12)
+    );
   }
 
   for (const query of queries) {
@@ -1194,15 +1198,15 @@ async function handleIXCRoutes(req, res) {
   if (req.method === "GET" && url.pathname === "/api/clientes/consulta-cpf") {
     const cpf = normalizeCpf(url.searchParams.get("cpf"));
 
-    if (cpf.length !== 11) {
-      send(res, 400, { error: "Digite um CPF válido" });
+    if (![11, 14].includes(cpf.length)) {
+      send(res, 400, { error: "Digite um CPF ou CNPJ válido" });
       return true;
     }
 
     try {
       const cliente = await buscarClientePorCpf(cpf);
       if (!cliente) {
-        send(res, 404, { error: "CPF não encontrado no cadastro da Flash" });
+        send(res, 404, { error: "CPF/CNPJ não encontrado no cadastro da Flash" });
         return true;
       }
 
