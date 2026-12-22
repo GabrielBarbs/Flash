@@ -998,7 +998,7 @@ function FiscalNotesScreen({ auth, onBack }) {
   );
 }
 
-function ProfileScreen({ auth, onLogout, onBack }) {
+function ProfileScreen({ auth, onLogout, onBack, onOpenFiscalNotes }) {
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
   const address = auth.address || "Endereço não informado";
   const email = auth.email || "E-mail não informado";
@@ -1046,7 +1046,7 @@ function ProfileScreen({ auth, onLogout, onBack }) {
         <section className="flash-client__profile-section">
           <h2>Sua conta</h2>
           <div className="flash-client__profile-card">
-            <button type="button" className="flash-client__profile-action">
+            <button type="button" className="flash-client__profile-action" onClick={onOpenFiscalNotes}>
               <FileText size={18} strokeWidth={1.8} />
               <span>Minhas notas fiscais</span>
               <ChevronRight size={17} />
