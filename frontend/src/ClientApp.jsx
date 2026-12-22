@@ -1516,14 +1516,24 @@ function HomeScreen({ auth, onLogout }) {
               <span><strong>Chat no app</strong><small>Assistente virtual e atendentes</small></span>
               <ChevronRight size={21} strokeWidth={1.7} />
             </button>
-            <button type="button" className="flash-client__support-item" onClick={() => setActiveTab("telefone")}>
+            <button
+              type="button"
+              className="flash-client__support-item"
+              onClick={() => { window.location.href = "tel:+5517997592615"; }}
+              aria-label="Ligar para a central de atendimento"
+            >
               <Phone size={24} strokeWidth={1.8} />
-              <span><strong>0800 333 0100</strong><small>Central de atendimento</small></span>
+              <span><strong>17 99759-2615</strong><small>Central de atendimento</small></span>
               <ChevronRight size={21} strokeWidth={1.7} />
             </button>
-            <button type="button" className="flash-client__support-item" onClick={() => setActiveTab("loja-barretos")}>
+            <button
+              type="button"
+              className="flash-client__support-item"
+              onClick={() => window.open("https://www.google.com/maps/search/?api=1&query=Av.%20Antonio%20Frederico%20Ozanan%2C%2065%20-%20Jardim%20dos%20Coqueiros%2C%20Barretos%20-%20SP%2C%2014781-199", "_blank", "noopener,noreferrer")}
+              aria-label="Abrir localização da Flash no Google Maps"
+            >
               <MapPin size={24} strokeWidth={1.8} />
-              <span><strong>Barretos</strong><small>Rua 18, 1029 · Barretos</small></span>
+              <span><strong>Barretos</strong><small>Av. Antonio Frederico Ozanan, 65 - Jardim dos Coqueiros, Barretos - SP, 14781-199</small></span>
               <ChevronRight size={21} strokeWidth={1.7} />
             </button>
           </div>
