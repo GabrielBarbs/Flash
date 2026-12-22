@@ -3794,3 +3794,54 @@ body::-webkit-scrollbar {
   object-position: center;
   filter: brightness(0) saturate(100%) invert(21%) sepia(20%) saturate(1230%) hue-rotate(99deg) brightness(86%) contrast(96%);
 }
+
+
+/* Padronização da tela de acesso com a paleta e tipografia do app */
+.flash-client__auth-shell,
+.flash-client__tutorial-shell,
+.flash-client__loading {
+  background: #f5f7f2;
+  color: #11331b;
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+
+.flash-client__auth-card,
+.flash-client__tutorial-card {
+  background: #ffffff;
+  color: #11331b;
+}
+
+.flash-client__auth-heading h1,
+.flash-client__tutorial-card h1 {
+  color: #11331b;
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+}
+
+.flash-client__auth-heading p,
+.flash-client__tutorial-card > p {
+  color: #718078;
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+
+.flash-client__form label {
+  color: #355d43;
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+
+.flash-client__form input {
+  border-color: #d9e5da;
+  color: #11331b;
+  background: #fbfdfb;
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+
+.flash-client__auth-note {
+  color: #718078;
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
+
+.flash-client__primary-button {
+  background: #1e7e3f;
+  font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
+}
