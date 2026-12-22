@@ -3066,3 +3066,86 @@ body::-webkit-scrollbar {
   flex: 0 0 auto;
   color: #9ba69f;
 }
+
+
+/* Profile final layout lock */
+.flash-client.flash-client--profile .flash-client__profile-topbar-row {
+  display: flex !important;
+  height: 87px !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+
+.flash-client.flash-client--profile .flash-client__profile-back {
+  display: inline-flex !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  align-items: center !important;
+  gap: 5px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+}
+
+.flash-client.flash-client--profile .flash-client__profile-content {
+  display: block !important;
+  min-height: calc(100vh - 87px) !important;
+  padding: 0 18px 42px !important;
+  background: #ffffff !important;
+  box-sizing: border-box !important;
+}
+
+.flash-client.flash-client--profile .flash-client__profile-identity {
+  display: flex !important;
+  margin: -20px 0 24px !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.flash-client.flash-client--profile .flash-client__profile-identity h1 {
+  display: block !important;
+  margin: 2px 0 0 !important;
+  font-size: 18px !important;
+  line-height: 1.1 !important;
+  white-space: nowrap !important;
+}
+
+.flash-client.flash-client--profile .flash-client__profile-card {
+  display: block !important;
+  overflow: hidden !important;
+  border: 1px solid #e1e9e2 !important;
+  border-radius: 15px !important;
+  background: #ffffff !important;
+  box-shadow: 0 3px 12px rgba(17, 51, 27, .04) !important;
+}
+
+.flash-client.flash-client--profile .flash-client__profile-data-row,
+.flash-client.flash-client--profile .flash-client__profile-action {
+  display: flex !important;
+  width: 100% !important;
+  min-height: 58px !important;
+  margin: 0 !important;
+  padding: 10px 12px !important;
+  align-items: center !important;
+  gap: 11px !important;
+  box-sizing: border-box !important;
+}
+
+.flash-client.flash-client--profile .flash-client__profile-data-row > span {
+  display: grid !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+  gap: 3px !important;
+}
+
+.flash-client.flash-client--profile .flash-client__profile-action span {
+  display: block !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
