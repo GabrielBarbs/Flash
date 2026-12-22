@@ -185,7 +185,44 @@ function contratoResumo(contrato) {
     data: clean(contrato.data),
     dataAtivacao: clean(contrato.data_ativacao),
     dataRenovacao: clean(contrato.data_renovacao),
-    pagoAte: clean(contrato.pago_ate_data)
+    pagoAte: clean(contrato.pago_ate_data),
+    valor: clean(contrato.valor || contrato.valor_contrato || contrato.valor_plano || contrato.valor_mensalidade || contrato.vlr_contrato)
+  };
+}
+
+function tituloEstaPago(titulo) {
+  return ["p", "pago", "paid", "recebido", "recebida"].includes(
+    clean(titulo.status).toLowerCase()
+  );
+}
+
+function tituloEstaCancelado(titulo) {
+  return ["c", "cancelado", "cancelada", "r", "renegociado", "renegociada"].includes(
+    clean(titulo.status).toLowerCase()
+  );
+}
+
+function tituloEstaAtrasado(titulo) {
+  if (tituloEstaPago(titulo) || tituloEstaCancelado(titulo) || !titulo.vencimento) return false;
+  const vencimento = new Date(titulo.vencimento);
+  if (Number.isNaN(vencimento.getTime())) return false;
+  const hoje = new Date();
+  const hojeSemHora = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const vencimentoSemHora = new Date(vencimento.getFullYear(), vencimento.getMonth(), vencimento.getDate());
+  return vencimentoSemHora < hojeSemHora;
+}
+
+function contratoComFinanceiro(contrato, financeiro) {
+  const faturasContrato = Array.isArray(financeiro?.titulos) ? financeiro.titulos : [];
+  const abertas = faturasContrato.filter((titulo) => !tituloEstaPago(titulo) && !tituloEstaCancelado(titulo));
+  const atrasadas = abertas.filter(tituloEstaAtrasado);
+  const referencia = atrasadas[atrasadas.length - 1] || abertas[0] || faturasContrato[0] || null;
+
+  return {
+    ...contrato,
+    faturas: faturasContrato,
+    valor: contrato.valor || clean(referencia?.valor),
+    emAtraso: atrasadas.length > 0
   };
 }
 
@@ -1216,10 +1253,20 @@ async function handleIXCRoutes(req, res) {
         contratos[0] ||
         null;
       const financeiroAtual = contratos.length ? await obterFinanceiro(contratos) : [];
+      const contratosComFinanceiro = contratos.map((contrato) =>
+        contratoComFinanceiro(
+          contrato,
+          financeiroAtual.find((financeiro) => financeiro.contratoId === contrato.id)
+        )
+      );
+      const contratoAtualDetalhado =
+        contratosComFinanceiro.find((contrato) => contrato.id === contratoAtual?.id) ||
+        contratosComFinanceiro[0] ||
+        null;
       const faturas = Array.from(
         new Map(
-          financeiroAtual
-            .flatMap((financeiro) => financeiro.titulos || [])
+          contratosComFinanceiro
+            .flatMap((contrato) => contrato.faturas || [])
             .map((fatura) => [
               fatura.id || `${fatura.vencimento}:${fatura.valor}:${fatura.documento}`,
               fatura
@@ -1238,8 +1285,9 @@ async function handleIXCRoutes(req, res) {
           whatsapp: clean(cliente.whatsapp),
           endereco: formatCustomerAddress(cliente)
         },
-        plano: normalizePlanName(contratoAtual?.plano),
-        contratoId: clean(contratoAtual?.id),
+        plano: normalizePlanName(contratoAtualDetalhado?.plano),
+        contratoId: clean(contratoAtualDetalhado?.id),
+        contratos: contratosComFinanceiro,
         faturas
       });
     } catch (error) {
