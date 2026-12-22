@@ -1097,6 +1097,9 @@ async function handleIXCRoutes(req, res) {
           id: clean(cliente.id),
           nome: clean(cliente.razao || cliente.fantasia),
           cpfCnpj: clean(cliente.cnpj_cpf),
+          email: clean(cliente.email),
+          telefone: clean(cliente.telefone_celular || cliente.fone),
+          whatsapp: clean(cliente.whatsapp),
           endereco: formatCustomerAddress(cliente)
         },
         plano: clean(contratoAtual?.plano),
