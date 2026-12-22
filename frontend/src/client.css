@@ -1815,11 +1815,15 @@ body::-webkit-scrollbar {
 .flash-client__all-invoices-content .flash-client__invoice-payment-panel > .flash-client__bill-warning {
   min-height: 0;
   margin: 0;
+  padding: 0;
+  border-width: 0;
   overflow: hidden;
 }
 
 .flash-client__all-invoices-content .flash-client__invoice-payment-panel.is-open > .flash-client__bill-warning {
   margin-top: 10px;
+  padding: 10px 12px 9px;
+  border-width: 1px;
 }
 
 .flash-client__all-invoices-content .flash-client__upcoming-invoices {
