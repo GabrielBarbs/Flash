@@ -212,6 +212,16 @@ function BarcodeGlyph() {
   return <Barcode size={18} strokeWidth={2.4} aria-hidden="true" />;
 }
 
+function ProfileAvatar() {
+  return (
+    <svg className="flash-client__avatar-svg" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="#8da99f" stroke="#ffffff" strokeWidth="1.1" />
+      <circle cx="12" cy="8.7" r="3.2" fill="#ffffff" />
+      <path d="M5.6 19.6c.6-3.4 2.8-5.5 6.4-5.5s5.8 2.1 6.4 5.5" fill="#ffffff" />
+    </svg>
+  );
+}
+
 function ClientAuth({ onAuthenticated }) {
   const [cpf, setCpf] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -597,7 +607,7 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
               <span>{(auth.name || "Cliente").trim().toUpperCase()}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <div className="flash-client__avatar">👤</div>
+            <div className="flash-client__avatar"><ProfileAvatar /></div>
           </div>
         </div>
       </header>
@@ -731,7 +741,7 @@ function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <div className="flash-client__avatar">👤</div>
+            <div className="flash-client__avatar"><ProfileAvatar /></div>
           </div>
         </div>
       </header>
@@ -896,7 +906,7 @@ function ProfileScreen({ auth, onLogout, onBack }) {
 
       <div className="flash-client__profile-content">
         <section className="flash-client__profile-identity">
-          <div className="flash-client__profile-large-avatar">👤</div>
+          <div className="flash-client__profile-large-avatar"><ProfileAvatar /></div>
           <div>
             <span>Olá,</span>
             <h1>{displayName}</h1>
@@ -999,7 +1009,7 @@ function SpeedTestScreen({ auth, onLogout, onBack, onOpenInvoices }) {
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <div className="flash-client__avatar">👤</div>
+            <div className="flash-client__avatar"><ProfileAvatar /></div>
           </div>
         </div>
       </header>
@@ -1133,7 +1143,7 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <div className="flash-client__avatar">👤</div>
+            <div className="flash-client__avatar"><ProfileAvatar /></div>
           </div>
         </div>
       </header>
@@ -1540,7 +1550,7 @@ function HomeScreen({ auth, onLogout }) {
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <button type="button" className="flash-client__avatar" aria-label="Abrir meu perfil" onClick={openProfile}>👤</button>
+            <button type="button" className="flash-client__avatar" aria-label="Abrir meu perfil" onClick={openProfile}><ProfileAvatar /></button>
           </div>
         </div>
       </header>
