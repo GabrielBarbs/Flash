@@ -62,6 +62,30 @@ export function getConsumptionReport({ clienteId, inicio, fim, diasCiclo = 30 })
   return request(`/api/financeiro/desconto?${params.toString()}`);
 }
 
+export async function runSpeedTestDownload(bytes = 8 * 1024 * 1024) {
+  const base = API_URL ? `${API_URL}/api/clientes/velocidade/download` : "/api/clientes/velocidade/download";
+  const response = await fetch(`${base}?bytes=${encodeURIComponent(bytes)}&t=${Date.now()}`, {
+    cache: "no-store",
+    headers: { Accept: "application/octet-stream" },
+  });
+  if (!response.ok) throw new Error("Não foi possível medir o download.");
+  const blob = await response.blob();
+  return { bytes: blob.size };
+}
+
+export async function runSpeedTestUpload(payload) {
+  const url = API_URL ? `${API_URL}/api/clientes/velocidade/upload` : "/api/clientes/velocidade/upload";
+  const response = await fetch(`${url}?t=${Date.now()}`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/octet-stream", Accept: "application/json" },
+    body: payload,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || "Não foi possível medir o upload.");
+  return data;
+}
+
 export function getCustomerDashboard(id) {
   return request(`/api/clientes/${encodeURIComponent(id)}/dashboard`);
 }
