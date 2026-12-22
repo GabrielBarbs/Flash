@@ -1020,7 +1020,7 @@ async function obterNotasFiscais(clienteId) {
         oper: "=",
         page: "1",
         rp: "500",
-        sortname: \`\${recurso.nome}.id\`,
+        sortname: recurso.nome + ".id",
         sortorder: "desc"
       });
       const notas = (response.registros || [])
@@ -1030,7 +1030,7 @@ async function obterNotasFiscais(clienteId) {
         return { disponivel: true, total: notas.length, notas, fonte: recurso.nome };
       }
     } catch (error) {
-      falhas.push(\`\${recurso.nome}: \${error.message}\`);
+      falhas.push(recurso.nome + ": " + error.message);
     }
   }
 
@@ -1056,7 +1056,7 @@ async function obterNotasFiscais(clienteId) {
         .map(clean)
         .filter((id) => id && id !== "0");
       for (const id of ids) {
-        const chave = \`\${id}:\${clean(registro.id)}\`;
+        const chave = id + ":" + clean(registro.id);
         if (vistos.has(chave)) continue;
         vistos.add(chave);
         notas.push(notaFiscalResumo({
