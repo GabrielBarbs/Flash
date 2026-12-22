@@ -2046,3 +2046,351 @@ body::-webkit-scrollbar {
     padding-left: 24px;
   }
 }
+
+
+/* Consumption statement */
+.flash-client--consumption {
+  padding-bottom: 0;
+}
+
+.flash-client__consumption-content {
+  min-height: calc(100vh - 87px);
+  padding: 14px 16px 112px;
+  box-sizing: border-box;
+  background: #f5f7f2;
+}
+
+.flash-client__consumption-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #355d43;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flash-client__consumption-heading {
+  margin-bottom: 16px;
+}
+
+.flash-client__consumption-heading .flash-client__eyebrow {
+  color: #5d9e6c;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .1em;
+}
+
+.flash-client__consumption-heading h1 {
+  margin: 5px 0 5px;
+  color: #11331b;
+  font-size: 24px;
+  line-height: 1.08;
+  letter-spacing: -.04em;
+}
+
+.flash-client__consumption-heading p {
+  max-width: 320px;
+  margin: 0;
+  color: #718078;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.flash-client__consumption-period {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 2px 9px rgba(17, 51, 27, .05);
+}
+
+.flash-client__consumption-period button {
+  min-height: 31px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: #718078;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flash-client__consumption-period button.is-active {
+  background: #11331b;
+  color: #ffffff;
+}
+
+.flash-client__consumption-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+
+.flash-client__consumption-card {
+  min-width: 0;
+  padding: 13px 12px 12px;
+  border: 1px solid #e1e9e2;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(17, 51, 27, .05);
+}
+
+.flash-client__consumption-card-icon {
+  display: grid;
+  width: 31px;
+  height: 31px;
+  margin-bottom: 10px;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.flash-client__consumption-card.is-download .flash-client__consumption-card-icon {
+  background: #e5f4e8;
+  color: #1e7e3f;
+}
+
+.flash-client__consumption-card.is-upload .flash-client__consumption-card-icon {
+  background: #e7f2e8;
+  color: #355d43;
+}
+
+.flash-client__consumption-card small {
+  display: block;
+  color: #718078;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.flash-client__consumption-card strong {
+  display: block;
+  margin-top: 3px;
+  color: #11331b;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.flash-client__consumption-card em {
+  display: block;
+  margin-top: 7px;
+  color: #9ba69f;
+  font-size: 8px;
+  font-style: normal;
+}
+
+.flash-client__consumption-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: #11331b;
+  color: #ffffff;
+}
+
+.flash-client__consumption-total div {
+  display: grid;
+  gap: 3px;
+}
+
+.flash-client__consumption-total span {
+  color: #dbe8df;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.flash-client__consumption-total strong {
+  font-size: 18px;
+  letter-spacing: -.03em;
+}
+
+.flash-client__consumption-total small {
+  color: #b7c7b8;
+  font-size: 8px;
+  text-align: right;
+}
+
+.flash-client__consumption-history {
+  margin-top: 14px;
+  padding: 14px 13px 5px;
+  border: 1px solid #e1e9e2;
+  border-radius: 17px;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(17, 51, 27, .04);
+}
+
+.flash-client__consumption-section-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.flash-client__consumption-section-title h2 {
+  margin: 0;
+  color: #25452e;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.flash-client__consumption-section-title p {
+  margin: 3px 0 0;
+  color: #88948f;
+  font-size: 9px;
+}
+
+.flash-client__consumption-section-title > svg {
+  flex: 0 0 auto;
+  color: #5d9e6c;
+}
+
+.flash-client__consumption-day {
+  padding: 10px 0;
+  border-top: 1px solid #edf1ed;
+}
+
+.flash-client__consumption-day-heading,
+.flash-client__consumption-day-values {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.flash-client__consumption-day-heading strong {
+  color: #355d43;
+  font-size: 10px;
+}
+
+.flash-client__consumption-day-heading span {
+  color: #25452e;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.flash-client__consumption-bar {
+  height: 5px;
+  margin: 7px 0 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf3eb;
+}
+
+.flash-client__consumption-bar span {
+  display: block;
+  height: 100%;
+  min-width: 5px;
+  border-radius: inherit;
+  background: #2fa34b;
+}
+
+.flash-client__consumption-day-values {
+  justify-content: flex-start;
+  gap: 14px;
+  color: #88948f;
+  font-size: 8px;
+}
+
+.flash-client__consumption-day-values span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.flash-client__consumption-day-values i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2fa34b;
+}
+
+.flash-client__consumption-day-values i.is-upload {
+  background: #718078;
+}
+
+.flash-client__consumption-empty,
+.flash-client__consumption-state {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 28px 12px;
+  color: #718078;
+  text-align: center;
+}
+
+.flash-client__consumption-empty svg,
+.flash-client__consumption-state svg {
+  color: #5d9e6c;
+}
+
+.flash-client__consumption-empty strong,
+.flash-client__consumption-state strong {
+  color: #355d43;
+  font-size: 12px;
+}
+
+.flash-client__consumption-empty small,
+.flash-client__consumption-state small {
+  max-width: 260px;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.flash-client__consumption-state.is-error svg {
+  color: #bd5961;
+}
+
+.flash-client__consumption-state.is-error strong {
+  color: #9e454d;
+}
+
+.flash-client__consumption-state.is-error button {
+  min-height: 31px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 16px;
+  background: #1e7e3f;
+  color: #ffffff;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flash-client__consumption-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 13px 2px 0;
+  color: #88948f;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.flash-client__consumption-note svg {
+  flex: 0 0 auto;
+  color: #5d9e6c;
+}
+
+.flash-client__consumption-state .is-spinning {
+  animation: flash-consumption-spin .9s linear infinite;
+}
+
+@keyframes flash-consumption-spin {
+  to { transform: rotate(360deg); }
+}
