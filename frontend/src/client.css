@@ -3776,3 +3776,21 @@ body::-webkit-scrollbar {
   opacity: .58;
   cursor: not-allowed;
 }
+
+
+/* Logo centralizada no acesso */
+.flash-client__brand-lockup {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.flash-client__auth-logo {
+  width: min(235px, 82%);
+  height: auto;
+  max-height: 92px;
+  object-fit: contain;
+  object-position: center;
+  filter: brightness(0) saturate(100%) invert(21%) sepia(20%) saturate(1230%) hue-rotate(99deg) brightness(86%) contrast(96%);
+}
