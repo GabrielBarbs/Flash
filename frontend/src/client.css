@@ -3871,3 +3871,141 @@ body::-webkit-scrollbar {
   color: #b43e47;
   font-weight: 700;
 }
+
+
+/* Troca de plano */
+.flash-client__plan-model-grid,
+.flash-client__plan-band-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.flash-client__plan-model-grid {
+  grid-template-columns: 1fr;
+}
+
+.flash-client__plan-option,
+.flash-client__plan-band {
+  border: 1px solid #d9e5da;
+  border-radius: 12px;
+  background: #fbfdfb;
+  color: #355d43;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.flash-client__plan-option {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+}
+
+.flash-client__plan-option strong {
+  color: #11331b;
+  font-size: 12px;
+}
+
+.flash-client__plan-option small {
+  color: #718078;
+  font-size: 9px;
+}
+
+.flash-client__plan-option.is-selected,
+.flash-client__plan-band.is-selected {
+  border-color: #1e7e3f;
+  background: #eaf6ec;
+  color: #1e7e3f;
+  box-shadow: 0 0 0 2px rgba(30, 126, 63, .1);
+}
+
+.flash-client__plan-band {
+  min-height: 39px;
+  padding: 8px 6px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.flash-client__plan-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid #dcebdc;
+  border-radius: 11px;
+  background: #f1f8f1;
+  color: #355d43;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.flash-client__plan-warning svg {
+  flex: 0 0 auto;
+  color: #1e7e3f;
+}
+
+.flash-client__plan-warning div {
+  display: grid;
+  gap: 4px;
+}
+
+.flash-client__plan-warning strong {
+  color: #11331b;
+  font-size: 11px;
+}
+
+.flash-client__plan-warning.is-prominent {
+  background: #eaf6ec;
+  border-color: #b9ddc0;
+}
+
+.flash-client__plan-summary,
+.flash-client__plan-status-summary {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 11px;
+  background: #f5f7f2;
+}
+
+.flash-client__plan-summary span,
+.flash-client__plan-status-summary span {
+  color: #718078;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.flash-client__plan-summary strong,
+.flash-client__plan-status-summary strong {
+  color: #11331b;
+  font-size: 15px;
+}
+
+.flash-client__plan-summary small,
+.flash-client__plan-status-summary small {
+  color: #355d43;
+  font-size: 10px;
+}
+
+.flash-client__plan-summary span:not(:first-child) {
+  margin-top: 7px;
+}
+
+.flash-client__plan-edit {
+  border: 0;
+  background: transparent;
+  color: #5b6d61;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+@media (max-width: 360px) {
+  .flash-client__plan-band-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
