@@ -3567,3 +3567,200 @@ body::-webkit-scrollbar {
   font-size: 10px;
   line-height: 1.35;
 }
+
+
+/* Alteração de rede Wi-Fi */
+.flash-client__wifi-content {
+  min-height: calc(100vh - 87px);
+  padding: 14px 16px 112px;
+  background: #f5f7f2;
+}
+
+.flash-client__wifi-card {
+  margin-top: 3px;
+  padding: 18px 16px;
+  border: 1px solid #e1e9e2;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.flash-client__wifi-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  margin-bottom: 12px;
+  border-radius: 15px;
+  background: #e5f4e8;
+  color: #1e7e3f;
+}
+
+.flash-client__wifi-card h1 {
+  margin: 5px 0;
+  color: #11331b;
+  font-size: 23px;
+}
+
+.flash-client__wifi-card p {
+  margin: 0;
+  color: #718078;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.flash-client__wifi-form,
+.flash-client__wifi-status-card {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #e1e9e2;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.flash-client__wifi-form {
+  display: grid;
+  gap: 11px;
+}
+
+.flash-client__wifi-form h2 {
+  margin: 0 0 2px;
+  color: #11331b;
+  font-size: 15px;
+}
+
+.flash-client__wifi-form label {
+  display: grid;
+  gap: 5px;
+  color: #355d43;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.flash-client__wifi-form input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #d9e5da;
+  border-radius: 9px;
+  background: #fbfdfb;
+  color: #11331b;
+  font: inherit;
+  font-size: 11px;
+}
+
+.flash-client__wifi-form small {
+  color: #718078;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.flash-client__wifi-error,
+.flash-client__wifi-message {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.flash-client__wifi-error {
+  background: #fff0f0;
+  color: #bd3946;
+}
+
+.flash-client__wifi-message {
+  background: #eaf6ec;
+  color: #2a7441;
+}
+
+.flash-client__wifi-status-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.flash-client__wifi-status-header h2 {
+  margin: 4px 0 0;
+  color: #11331b;
+  font-size: 16px;
+}
+
+.flash-client__wifi-status-header > strong {
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: #edf5ed;
+  color: #2a7441;
+  font-size: 9px;
+}
+
+.flash-client__wifi-timeline {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.flash-client__wifi-timeline div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #9aa79d;
+  font-size: 10px;
+}
+
+.flash-client__wifi-timeline div.is-done {
+  color: #355d43;
+  font-weight: 700;
+}
+
+.flash-client__wifi-timeline span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #dce7de;
+}
+
+.flash-client__wifi-timeline .is-done span {
+  background: #2fa34b;
+}
+
+.flash-client__wifi-released {
+  display: flex;
+  gap: 9px;
+  margin-top: 16px;
+  padding: 11px;
+  border-radius: 10px;
+  background: #eaf6ec;
+  color: #2a7441;
+}
+
+.flash-client__wifi-released div {
+  display: grid;
+  gap: 4px;
+}
+
+.flash-client__wifi-released strong {
+  font-size: 11px;
+}
+
+.flash-client__wifi-released span {
+  color: #355d43;
+  font-size: 10px;
+  word-break: break-all;
+}
+
+.flash-client__wifi-cooldown {
+  display: block;
+  margin-top: 10px;
+  color: #718078;
+  font-size: 9px;
+}
+
+@media (max-width: 480px) {
+  .flash-client__wifi-status-header {
+    flex-direction: column;
+  }
+
+  .flash-client__wifi-status-header > strong {
+    align-self: flex-start;
+  }
+}
