@@ -74,6 +74,15 @@ function requestSummary(row, includeCredentials = false) {
 
 async function ensureCustomerRequestSchema() {
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS public.cliente_app_contas (
+      cliente_id TEXT PRIMARY KEY,
+      cpf_cnpj TEXT NOT NULL DEFAULT '',
+      senha_hash TEXT NOT NULL,
+      senha_salt TEXT NOT NULL,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
     CREATE TABLE IF NOT EXISTS public.cliente_solicitacoes (
       id BIGSERIAL PRIMARY KEY,
       tipo TEXT NOT NULL,
@@ -105,6 +114,34 @@ async function ensureCustomerRequestSchema() {
   `);
 }
 
+function hashPassword(password, salt = crypto.randomBytes(16).toString("base64url")) {
+  const hash = crypto.scryptSync(String(password), salt, 64).toString("base64url");
+  return { hash, salt };
+}
+
+async function verifyCustomerAppPassword(clienteId, cpfCnpj, senhaApp) {
+  const password = String(senhaApp || "");
+  if (!clean(clienteId) || !clean(cpfCnpj) || !password) throw new Error("credenciais_obrigatorias");
+
+  const result = await pool.query(
+    `SELECT cpf_cnpj, senha_hash, senha_salt
+       FROM public.cliente_app_contas
+      WHERE cliente_id = $1
+      LIMIT 1`,
+    [clean(clienteId)]
+  );
+  const account = result.rows[0];
+  if (!account || clean(account.cpf_cnpj) !== clean(cpfCnpj)) {
+    throw new Error("credenciais_invalidas");
+  }
+
+  const calculated = crypto.scryptSync(password, account.senha_salt, 64);
+  const stored = Buffer.from(account.senha_hash, "base64url");
+  if (stored.length !== calculated.length || !crypto.timingSafeEqual(stored, calculated)) {
+    throw new Error("credenciais_invalidas");
+  }
+}
+
 function validateWifiPayload(input = {}) {
   const novoNome = clean(input.novoNome);
   const novaSenha = String(input.novaSenha || "");
@@ -124,6 +161,7 @@ async function createWifiRequest(input = {}) {
   const { novoNome, novaSenha } = validateWifiPayload(input);
 
   if (!clienteId || !cpfCnpj) throw new Error("cliente_nao_identificado");
+  await verifyCustomerAppPassword(clienteId, cpfCnpj, input.senhaApp);
 
   const active = await pool.query(
     `SELECT id FROM public.cliente_solicitacoes
@@ -193,7 +231,8 @@ async function listCustomerRequests(status = "") {
   return result.rows.map((row) => requestSummary(row));
 }
 
-async function getCustomerRequest(clienteId) {
+async function getCustomerRequest(clienteId, cpfCnpj, senhaApp) {
+  await verifyCustomerAppPassword(clienteId, cpfCnpj, senhaApp);
   const result = await pool.query(
     `SELECT * FROM public.cliente_solicitacoes
       WHERE cliente_id = $1 AND tipo = 'alteracao_rede_wifi'
@@ -283,6 +322,7 @@ async function syncCustomerRequestStatuses() {
 module.exports = {
   ensureCustomerRequestSchema,
   createWifiRequest,
+  verifyCustomerAppPassword,
   listCustomerRequests,
   getCustomerRequest,
   linkCustomerRequest,
