@@ -743,6 +743,20 @@ function osResumo(os) {
   };
 }
 
+function isInternalValidationOrder(os) {
+  const text = [
+    os.tipo,
+    os.assunto,
+    os.assunto_nome,
+    os.descricao_assunto,
+    os.tipo_descricao,
+    os.processo,
+    os.mensagem
+  ].map(clean).join(" ").toLowerCase();
+
+  return /valida[cç][aã]o|validar|confer[eê]ncia\s+(da\s+)?o\.?s\.?|teste\s+de\s+sinal|sinal\s+da\s+cto|etapa\s+de\s+instala[cç][aã]o/.test(text);
+}
+
 function protocolStatus(value) {
   const status = clean(value).trim().toLowerCase();
   if (["f", "finalizado", "finalizada", "encerrado", "encerrada", "e"].includes(status)) {
@@ -906,8 +920,9 @@ async function obterProtocolosCliente(clienteId, options = {}) {
     if (!(response.registros || []).length) break;
   }
 
-  const subjects = await resolveProtocolSubjects(registros);
-  const todos = registros.map((item) => protocoloClienteResumo(item, subjects));
+  const registrosPublicos = registros.filter((item) => !isInternalValidationOrder(item));
+  const subjects = await resolveProtocolSubjects(registrosPublicos);
+  const todos = registrosPublicos.map((item) => protocoloClienteResumo(item, subjects));
   const filtrados = statusFilter === "todos"
     ? todos
     : todos.filter((item) => item.statusCodigo === statusFilter);
