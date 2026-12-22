@@ -797,6 +797,11 @@ function HomeScreen({ auth, onLogout }) {
     { label: "Teste de Velocidade", icon: Gauge, tone: "green" },
   ], []);
 
+  function openAllInvoices() {
+    setActiveTab("faturas");
+    setShowAllInvoices(true);
+  }
+
   if (showAllInvoices) {
     return <AllInvoicesScreen auth={auth} onLogout={onLogout} onBack={() => setShowAllInvoices(false)} />;
   }
@@ -947,11 +952,6 @@ export default function ClientApp() {
   function authenticated(nextAuth, firstAccess) {
     setAuth(nextAuth);
     setScreen(firstAccess ? "tutorial" : "home");
-  }
-
-  function openAllInvoices() {
-    setActiveTab("faturas");
-    setShowAllInvoices(true);
   }
 
   function logout() {
