@@ -2425,48 +2425,58 @@ export default function ClientApp() {
   const [screen, setScreen] = useState("loading");
 
   useEffect(() => {
-    try {
-      const stored = JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) || "null");
-      const supportedCustomerVersions = [7];
-      if (
-        stored?.firstAccessCompleted &&
-        stored?.clienteId &&
-        supportedCustomerVersions.includes(Number(stored.customerDataVersion))
-      ) {
-        setAuth(stored);
-        setScreen("home");
+    let stored = null;
 
-        if (stored.cpf) {
-          getCustomerByCpf(stored.cpf)
-            .then((response) => {
-              const refreshedAuth = {
-                ...stored,
-                name: response.cliente?.nome || stored.name || "Cliente",
-                email: response.cliente?.email || stored.email || "",
-                telefone: response.cliente?.telefone || response.cliente?.whatsapp || stored.telefone || "",
-                plan: response.plano || stored.plan || "Plano não identificado",
-                address: response.cliente?.endereco || stored.address || "Endereço não cadastrado",
-                faturas: Array.isArray(response.faturas) ? response.faturas : stored.faturas || [],
-                contratos: Array.isArray(response.contratos) ? response.contratos : stored.contratos || [],
-                customerDataVersion: 7,
-                clienteId: response.cliente?.id || stored.clienteId,
-                contratoId: response.contratoId || stored.contratoId
-              };
-              setAuth(refreshedAuth);
-              window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(refreshedAuth));
-            })
-            .catch(() => {
-              // Mantém a sessão local quando a atualização do IXC estiver temporariamente indisponível.
-            });
-        }
-        return;
-      }
-      if (stored?.firstAccessCompleted) {
-        window.localStorage.removeItem(AUTH_STORAGE_KEY);
-      }
+    try {
+      stored = JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) || "null");
     } catch {
-      // A autenticação volta para a tela inicial se o armazenamento estiver inválido.
+      stored = null;
     }
+
+    // Mantém a sessão salva mesmo quando a estrutura dos dados evolui.
+    // A atualização do cadastro acontece em segundo plano depois da entrada.
+    if (stored?.firstAccessCompleted && stored?.clienteId) {
+      const restoredAuth = {
+        ...stored,
+        customerDataVersion: 7,
+      };
+
+      setAuth(restoredAuth);
+      setScreen("home");
+
+      try {
+        window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(restoredAuth));
+      } catch {
+        // A sessão continua ativa enquanto o armazenamento estiver indisponível.
+      }
+
+      if (restoredAuth.cpf) {
+        getCustomerByCpf(restoredAuth.cpf)
+          .then((response) => {
+            const refreshedAuth = {
+              ...restoredAuth,
+              name: response.cliente?.nome || restoredAuth.name || "Cliente",
+              email: response.cliente?.email || restoredAuth.email || "",
+              telefone: response.cliente?.telefone || response.cliente?.whatsapp || restoredAuth.telefone || "",
+              plan: response.plano || restoredAuth.plan || "Plano não identificado",
+              address: response.cliente?.endereco || restoredAuth.address || "Endereço não cadastrado",
+              faturas: Array.isArray(response.faturas) ? response.faturas : restoredAuth.faturas || [],
+              contratos: Array.isArray(response.contratos) ? response.contratos : restoredAuth.contratos || [],
+              customerDataVersion: 7,
+              clienteId: response.cliente?.id || restoredAuth.clienteId,
+              contratoId: response.contratoId || restoredAuth.contratoId
+            };
+            setAuth(refreshedAuth);
+            window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(refreshedAuth));
+          })
+          .catch(() => {
+            // Mantém a sessão local quando a atualização estiver temporariamente indisponível.
+          });
+      }
+
+      return;
+    }
+
     setScreen("login");
   }, []);
 
