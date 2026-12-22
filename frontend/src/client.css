@@ -2558,3 +2558,26 @@ body::-webkit-scrollbar {
 @keyframes flash-speed-pulse {
   50% { transform: scale(1.06); }
 }
+
+
+/* Transparência única da navegação flutuante em todas as telas. */
+.flash-client__floating-nav::before,
+.flash-client__floating-nav button:last-child {
+  background: rgba(255, 255, 255, .56);
+  border-color: rgba(255, 255, 255, .8);
+  box-shadow: 0 2px 8px rgba(17, 51, 27, .04);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+}
+
+.flash-client__floating-nav button:not(:last-child):not(.is-active) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.flash-client__floating-nav button.is-active {
+  background: #d4ebd0;
+  border-color: transparent;
+  box-shadow: 0 2px 8px rgba(17, 51, 27, .04);
+}
