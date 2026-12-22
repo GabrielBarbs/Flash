@@ -984,15 +984,20 @@ async function obterOrdensServico(clienteId) {
 
 
 
+function fiscalText(value) {
+  const text = clean(value).trim();
+  return text === "0" ? "" : text;
+}
+
 function notaFiscalResumo(nota, source = "ixc") {
   const pdfUrl = clean(nota.pdf_url || nota.pdfUrl || nota.link_pdf || nota.link_danfe || nota.danfe_url || nota.url_pdf);
   const xmlUrl = clean(nota.xml_url || nota.xmlUrl || nota.link_xml || nota.url_xml);
-  const notaId = clean(nota.id || nota.id_nota || nota.id_nota_gerada);
+  const notaId = fiscalText(nota.id || nota.id_nota || nota.id_nota_gerada);
   return {
     id: notaId,
-    numero: clean(nota.numero_nf || nota.numero_nota || nota.n_nf || nota.nr_nota || nota.numero || nota.nota),
-    serie: clean(nota.serie || nota.serie_nf),
-    modelo: clean(nota.modelo || nota.modelo_nf || nota.tipo_documento),
+    numero: fiscalText(nota.numero_nf || nota.numero_nota || nota.n_nf || nota.nr_nota || nota.numero || nota.nota),
+    serie: fiscalText(nota.serie || nota.serie_nf),
+    modelo: fiscalText(nota.modelo || nota.modelo_nf || nota.tipo_documento),
     dataEmissao: clean(nota.data_emissao || nota.data_saida || nota.emissao || nota.data),
     valor: clean(nota.valor_total || nota.valor || nota.total || nota.valor_nf),
     status: clean(nota.status || nota.situacao || nota.status_nota || nota.status_nf),
@@ -1004,6 +1009,22 @@ function notaFiscalResumo(nota, source = "ixc") {
   };
 }
 
+function deduplicateFiscalNotes(notas) {
+  const seen = new Set();
+  return notas.filter((nota) => {
+    const identity = nota.numero
+      ? "numero:" + nota.numero + ":" + nota.serie
+      : "id:" + nota.source + ":" + nota.id + ":" + nota.dataEmissao;
+    if (!identity || seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  }).sort((a, b) => {
+    const first = new Date(String(a.dataEmissao || "").replace(" ", "T")).getTime() || 0;
+    const second = new Date(String(b.dataEmissao || "").replace(" ", "T")).getTime() || 0;
+    return second - first;
+  });
+}
+
 async function obterNotasFiscais(clienteId) {
   const recursos = [
     { nome: "vd_saida", campo: "vd_saida.id_cliente" },
@@ -1011,6 +1032,7 @@ async function obterNotasFiscais(clienteId) {
     { nome: "nota_fiscal", campo: "nota_fiscal.id_cliente" }
   ];
   const falhas = [];
+  const notasEncontradas = [];
 
   for (const recurso of recursos) {
     try {
@@ -1025,10 +1047,14 @@ async function obterNotasFiscais(clienteId) {
       });
       const notas = (response.registros || [])
         .map((registro) => notaFiscalResumo(registro, recurso.nome))
-        .filter((nota) => recurso.nome !== "vd_saida" || nota.numero || nota.modelo || nota.pdfUrl || nota.xmlUrl);
-      if (notas.length) {
-        return { disponivel: true, total: notas.length, notas, fonte: recurso.nome };
-      }
+        .filter((nota) => (
+          recurso.nome !== "vd_saida" ||
+          nota.numero ||
+          nota.modelo ||
+          nota.pdfUrl ||
+          nota.xmlUrl
+        ));
+      notasEncontradas.push(...notas);
     } catch (error) {
       falhas.push(recurso.nome + ": " + error.message);
     }
@@ -1049,19 +1075,18 @@ async function obterNotasFiscais(clienteId) {
       return response.registros || [];
     }))).flat();
 
-    const notas = [];
-    const vistos = new Set();
     for (const registro of registros) {
-      const ids = [registro.id_nota_gerada, registro.id_nota_gerada_opc2, registro.id_nota_gerada_opc3, registro.id_nota_gerada_opc4]
-        .map(clean)
-        .filter((id) => id && id !== "0");
+      const ids = [
+        registro.id_nota_gerada,
+        registro.id_nota_gerada_opc2,
+        registro.id_nota_gerada_opc3,
+        registro.id_nota_gerada_opc4
+      ].map(fiscalText).filter(Boolean);
+
       for (const id of ids) {
-        const chave = id + ":" + clean(registro.id);
-        if (vistos.has(chave)) continue;
-        vistos.add(chave);
-        notas.push(notaFiscalResumo({
+        notasEncontradas.push(notaFiscalResumo({
           id,
-          numero: registro.numero_nota || registro.documento || id,
+          numero: registro.numero_nota || registro.documento,
           data_emissao: registro.data_emissao || registro.data_vencimento,
           valor_total: registro.valor_total || registro.valor,
           id_contrato: registro.id_contrato,
@@ -1069,10 +1094,18 @@ async function obterNotasFiscais(clienteId) {
         }, "fn_areceber"));
       }
     }
-    return { disponivel: true, total: notas.length, notas, fonte: notas.length ? "fn_areceber" : null, tentativas: falhas };
   } catch (error) {
-    return { disponivel: false, total: 0, notas: [], erro: "Consulta de notas fiscais indisponível", tentativas: [...falhas, error.message] };
+    falhas.push("fn_areceber: " + error.message);
   }
+
+  const notas = deduplicateFiscalNotes(notasEncontradas);
+  return {
+    disponivel: true,
+    total: notas.length,
+    notas,
+    fonte: notas.length ? "ixc" : null,
+    tentativas: falhas
+  };
 }
 
 async function handleIXCRoutes(req, res) {
