@@ -85,12 +85,18 @@ async function handleCustomerRequestRoutes(req, res) {
   }
 
   const customerStatusMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/solicitacoes\/rede-wifi$/);
-  if (req.method === "GET" && customerStatusMatch) {
+  if (req.method === "POST" && customerStatusMatch) {
     try {
-      const request = await getCustomerRequest(customerStatusMatch[1]);
+      const payload = await readJsonBody(req);
+      const request = await getCustomerRequest(
+        customerStatusMatch[1],
+        payload.cpfCnpj,
+        payload.senhaApp
+      );
       send(res, 200, { ok: true, solicitacao: request });
     } catch (error) {
-      send(res, 500, { error: "falha_ao_consultar_solicitacao" });
+      const status = ["credenciais_obrigatorias", "credenciais_invalidas"].includes(error.message) ? 401 : 500;
+      send(res, status, { error: error.message || "falha_ao_consultar_solicitacao" });
     }
     return true;
   }
@@ -105,7 +111,9 @@ async function handleCustomerRequestRoutes(req, res) {
       });
       send(res, 201, { ok: true, solicitacao: request });
     } catch (error) {
-      const status = error.message === "alteracao_rede_bloqueada" ? 429 : 400;
+      const status = ["credenciais_obrigatorias", "credenciais_invalidas"].includes(error.message)
+        ? 401
+        : error.message === "alteracao_rede_bloqueada" ? 429 : 400;
       send(res, status, { error: error.message || "falha_ao_criar_solicitacao", bloqueioAte: error.bloqueioAte || null });
     }
     return true;
