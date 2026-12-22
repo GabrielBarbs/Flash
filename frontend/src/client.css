@@ -3260,3 +3260,23 @@ body::-webkit-scrollbar {
   display: flow-root !important;
   margin: 0 !important;
 }
+
+
+/* Profile composition: keep header controls centered and identity below the green band */
+.flash-client.flash-client--profile > .flash-client__topbar {
+  padding: 0 18px !important;
+}
+
+.flash-client.flash-client--profile > .flash-client__topbar > .flash-client__topbar-row {
+  height: 96px !important;
+  min-height: 96px !important;
+  align-items: center !important;
+}
+
+.flash-client.flash-client--profile > .flash-client__profile-content {
+  padding-top: 10px !important;
+}
+
+.flash-client.flash-client--profile > .flash-client__profile-content > .flash-client__profile-identity {
+  margin: 0 0 24px !important;
+}
