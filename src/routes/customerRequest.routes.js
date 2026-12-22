@@ -84,7 +84,7 @@ async function handleCustomerRequestRoutes(req, res) {
     return true;
   }
 
-  const customerStatusMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/solicitacoes\/rede-wifi$/);
+  const customerStatusMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/solicitacoes\/rede-wifi\/status$/);
   if (req.method === "POST" && customerStatusMatch) {
     try {
       const payload = await readJsonBody(req);
