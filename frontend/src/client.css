@@ -3473,3 +3473,75 @@ body::-webkit-scrollbar {
   color: #9aa69f;
   font-size: 9px;
 }
+
+
+/* Fiscal cards: same breathing room and hierarchy used in service orders */
+.flash-client--fiscal-notes .flash-client__fiscal-content {
+  padding-top: 22px;
+}
+
+.flash-client--fiscal-notes .flash-client__fiscal-content > p {
+  margin-bottom: 18px;
+}
+
+.flash-client__fiscal-list {
+  gap: 9px;
+}
+
+.flash-client__fiscal-card {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.flash-client__fiscal-card-head {
+  min-height: 70px;
+  padding: 12px 13px;
+  box-sizing: border-box;
+}
+
+.flash-client__fiscal-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.flash-client__fiscal-card-head strong {
+  font-size: 11px;
+}
+
+.flash-client__fiscal-card-head small {
+  margin-top: 3px;
+  font-size: 8px;
+}
+
+.flash-client__fiscal-card-head b {
+  font-size: 11px;
+}
+
+.flash-client__fiscal-card-meta {
+  margin: 0;
+  padding: 9px 13px;
+  border-top: 1px solid #edf1ed;
+  align-items: center;
+  font-size: 9px;
+}
+
+.flash-client__fiscal-card-meta span:last-child {
+  min-width: 54px;
+  padding: 4px 7px;
+  text-align: center;
+}
+
+.flash-client__fiscal-card-actions {
+  min-height: 45px;
+  margin: 0;
+  padding: 8px 13px;
+  box-sizing: border-box;
+  border-top: 1px solid #edf1ed;
+}
+
+.flash-client__fiscal-card-actions button {
+  min-height: 29px;
+  font-size: 9px;
+}
