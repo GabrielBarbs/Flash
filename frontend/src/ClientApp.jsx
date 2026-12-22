@@ -365,6 +365,11 @@ function invoiceStatusLabel(invoice) {
   return "Em aberto";
 }
 
+function invoiceIsOpen(invoice) {
+  return !["p", "pago", "paid", "recebido", "recebida", "c", "cancelado", "cancelada", "r", "renegociado", "renegociada"]
+    .includes(String(invoice?.status || "").trim().toLowerCase());
+}
+
 function AllInvoicesScreen({ auth, onLogout, onBack }) {
   const [filter, setFilter] = useState("open");
   const [expandedInvoiceId, setExpandedInvoiceId] = useState("");
@@ -374,7 +379,7 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
     () => financeData.allInvoices.slice().sort((a, b) => a.date - b.date),
     [financeData]
   );
-  const openInvoices = allInvoices.filter((invoice) => !invoiceIsPaid(invoice));
+  const openInvoices = allInvoices.filter(invoiceIsOpen);
   const paidInvoices = allInvoices.filter((invoice) => invoiceIsPaid(invoice));
   const currentInvoice = financeData.current;
   const currentIndex = currentInvoice
@@ -808,7 +813,7 @@ function HomeScreen({ auth, onLogout }) {
   }
 
   if (showAllInvoices) {
-    return <AllInvoicesScreen auth={auth} onLogout={onLogout} onBack={() => setShowAllInvoices(false)} />;
+    return <AllInvoicesScreen auth={auth} onLogout={onLogout} onBack={() => { setShowAllInvoices(false); setActiveTab("inicio"); }} />;
   }
 
   return (
