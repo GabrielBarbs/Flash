@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, LogIn, LogOut, ShieldCheck, UserPlus, Users, Wrench, X } from "lucide-react";
 import TechnicianPage from "./TechnicianPage";
+import CustomerRequestsPage from "./CustomerRequestsPage";
 import { ManagerOrdersPage, TechnicianOrdersPage } from "./TechnicalOrdersPage";
 import {
   createTechnicalProfile,
@@ -68,6 +69,7 @@ function TechnicalSessionBar({ user, view, setView, isDeveloper, isManager, logo
         <div className="technical-profile-menu" role="menu">
           <button type="button" onClick={() => { setOpen(false); onNavigate?.("clientes"); }}>Dashboard</button>
           {isManager && <button type="button" className={view === "ordens" ? "is-active" : ""} onClick={() => navigate("ordens")}>O.S. abertas</button>}
+          <button type="button" className={view === "solicitacoes" ? "is-active" : ""} onClick={() => navigate("solicitacoes")}>Solicitações de clientes</button>
           <button type="button" className={view === "consultas" ? "is-active" : ""} onClick={() => navigate("consultas")}>Consultas SmartOLT</button>
           {isDeveloper && <button type="button" className={view === "perfis" ? "is-active" : ""} onClick={() => navigate("perfis")}>Gerenciar perfis</button>}
           <button type="button" className="is-danger" onClick={logout}><LogOut size={15} /> Sair</button>
@@ -237,6 +239,8 @@ export default function TechnicalAccessPage({ onNavigate }) {
       <TechnicalSessionBar user={user} view={view} setView={setView} isDeveloper={isDeveloper} isManager={isManager} logout={logout} onNavigate={onNavigate} />
       {view === "consultas" ? (
         <TechnicianPage onNavigate={onNavigate} />
+      ) : view === "solicitacoes" ? (
+        <CustomerRequestsPage />
       ) : isManager ? (
         <ManagerOrdersPage />
       ) : (
