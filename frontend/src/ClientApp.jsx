@@ -258,6 +258,7 @@ function ClientAuth({ onAuthenticated }) {
         plan: response.plano || "Plano não identificado",
         address: response.cliente?.endereco || "Endereço não cadastrado",
         faturas: Array.isArray(response.faturas) ? response.faturas : [],
+        contratos: Array.isArray(response.contratos) ? response.contratos : [],
         customerDataVersion: 7,
         clienteId: response.cliente?.id || null,
         contratoId: response.contratoId || null,
@@ -1875,7 +1876,83 @@ function PlanChangeScreen({ auth, onBack }) {
   );
 }
 
-function HomeScreen({ auth, onLogout }) {
+
+function ContractSelectorScreen({ auth, onBack, onSelectContract }) {
+  const contracts = Array.isArray(auth.contratos) ? auth.contratos : [];
+
+  function contractStatus(contract) {
+    if (contract.emAtraso) return "Em atraso";
+    if (["a", "ativo", "at", "s"].includes(String(contract.statusInternet || contract.status || "").trim().toLowerCase())) {
+      return "Ativo";
+    }
+    return "Contrato disponível";
+  }
+
+  return (
+    <main className="flash-client flash-client--contracts">
+      <header className="flash-client__topbar">
+        <div className="flash-client__topbar-row">
+          <button type="button" className="flash-client__profile-back" onClick={onBack}>
+            <ArrowLeft size={17} strokeWidth={2.2} />
+            Voltar
+          </button>
+          <FlashLogo className="flash-client__logo" />
+        </div>
+      </header>
+
+      <div className="flash-client__contracts-content">
+        <section className="flash-client__contracts-heading">
+          <span className="flash-client__eyebrow">SEUS CONTRATOS</span>
+          <h1>Meus contratos</h1>
+          <p>Escolha qual contrato você deseja acompanhar no app.</p>
+        </section>
+
+        <section className="flash-client__contracts-list">
+          {contracts.length ? contracts.map((contract) => {
+            const selected = String(contract.id) === String(auth.contratoId);
+            const overdue = Boolean(contract.emAtraso);
+            return (
+              <button
+                type="button"
+                key={contract.id}
+                className={"flash-client__contract-card" + (selected ? " is-selected" : "") + (overdue ? " is-overdue" : "")}
+                onClick={() => {
+                  onSelectContract(contract);
+                  onBack();
+                }}
+              >
+                <span className="flash-client__contract-card-icon"><Router size={20} /></span>
+                <span className="flash-client__contract-card-main">
+                  <strong>{contract.plano || "Plano não identificado"}</strong>
+                  <small>Contrato {contract.id || "não identificado"}</small>
+                  <em className={overdue ? "is-overdue" : ""}>{contractStatus(contract)}</em>
+                </span>
+                <span className="flash-client__contract-card-value">
+                  <strong>{contract.valor ? formatCurrency(contract.valor) : "Valor não informado"}</strong>
+                  <small>{overdue ? "Fatura em atraso" : "Valor mensal"}</small>
+                </span>
+                <ChevronRight size={18} />
+              </button>
+            );
+          }) : (
+            <div className="flash-client__contracts-empty">
+              <Users size={24} />
+              <strong>Nenhum contrato encontrado</strong>
+              <span>Não encontramos outros contratos vinculados ao seu CPF/CNPJ.</span>
+            </div>
+          )}
+        </section>
+
+        <div className="flash-client__contracts-note">
+          <ShieldCheck size={16} />
+          <span>Você pode alternar entre os contratos a qualquer momento.</span>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function HomeScreen({ auth, onLogout, onSelectContract }) {
   const [activeTab, setActiveTab] = useState("inicio");
   const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [showConsumption, setShowConsumption] = useState(false);
@@ -1885,6 +1962,7 @@ function HomeScreen({ auth, onLogout }) {
   const [showFiscalNotes, setShowFiscalNotes] = useState(false);
   const [showWifiChange, setShowWifiChange] = useState(false);
   const [showPlanChange, setShowPlanChange] = useState(false);
+  const [showContracts, setShowContracts] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -2064,7 +2142,17 @@ function HomeScreen({ auth, onLogout }) {
     { label: "Teste de Velocidade", icon: Gauge, tone: "green" },
   ], []);
 
+  function openContracts() {
+    setShowContracts(true);
+    setShowPlanChange(false);
+    setShowWifiChange(false);
+    setShowProfile(false);
+    setShowFiscalNotes(false);
+    setActiveTab("Meus contratos");
+  }
+
   function openPlanChange() {
+    setShowContracts(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
     setShowSpeedTest(false);
@@ -2142,6 +2230,19 @@ function HomeScreen({ auth, onLogout }) {
     setShowFiscalNotes(true);
   }
 
+  if (showContracts) {
+    return (
+      <ContractSelectorScreen
+        auth={auth}
+        onBack={() => {
+          setShowContracts(false);
+          setActiveTab("inicio");
+        }}
+        onSelectContract={onSelectContract}
+      />
+    );
+  }
+
   if (showPlanChange) {
     return (
       <PlanChangeScreen
@@ -2216,7 +2317,7 @@ function HomeScreen({ auth, onLogout }) {
   }
 
   if (showProfile) {
-    return <ProfileScreen auth={auth} onLogout={onLogout} onBack={() => setShowProfile(false)} onOpenFiscalNotes={openFiscalNotes} />;
+    return <ProfileScreen auth={auth} onLogout={onLogout} onBack={() => setShowProfile(false)} onOpenFiscalNotes={openFiscalNotes} onOpenContracts={openContracts} />;
   }
 
   return (
@@ -2225,7 +2326,7 @@ function HomeScreen({ auth, onLogout }) {
         <div className="flash-client__topbar-row">
           <FlashLogo className="flash-client__logo" />
           <div className="flash-client__profile">
-            <button type="button" className="flash-client__profile-name" aria-label="Abrir menu" onClick={onLogout}>
+            <button type="button" className="flash-client__profile-name" aria-label="Abrir meus contratos" onClick={openContracts}>
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
@@ -2352,7 +2453,8 @@ export default function ClientApp() {
                 plan: response.plano || stored.plan || "Plano não identificado",
                 address: response.cliente?.endereco || stored.address || "Endereço não cadastrado",
                 faturas: Array.isArray(response.faturas) ? response.faturas : stored.faturas || [],
-                customerDataVersion: 6,
+                contratos: Array.isArray(response.contratos) ? response.contratos : stored.contratos || [],
+                customerDataVersion: 7,
                 clienteId: response.cliente?.id || stored.clienteId,
                 contratoId: response.contratoId || stored.contratoId
               };
