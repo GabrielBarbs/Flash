@@ -202,9 +202,11 @@ export function createWifiChangeRequest(clienteId, payload) {
   );
 }
 
-export function getWifiChangeRequest(clienteId) {
-  return request(
-    `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/rede-wifi`
+export function getWifiChangeRequest(clienteId, payload) {
+  return requestWithBody(
+    `/api/clientes/${encodeURIComponent(clienteId)}/solicitacoes/rede-wifi`,
+    "POST",
+    payload
   );
 }
 
