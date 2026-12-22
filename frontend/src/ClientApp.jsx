@@ -402,7 +402,7 @@ function OfferBanner() {
 }
 
 function invoiceIsPaid(invoice) {
-  return ["p", "pago", "paid", "recebido", "recebida"].includes(
+  return ["p", "pago", "paid", "r", "recebido", "recebida", "recebimento"].includes(
     String(invoice?.status || "").trim().toLowerCase()
   );
 }
