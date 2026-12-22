@@ -410,7 +410,7 @@ async function syncCustomerRequestStatuses(clienteId = "") {
         AND status IN ('os_vinculada', 'em_execucao')`;
   if (clean(clienteId)) {
     params.push(clean(clienteId));
-    where += ` AND cliente_id = ${params.length}`;
+    where += " AND cliente_id = $1";
   }
 
   const result = await pool.query(
