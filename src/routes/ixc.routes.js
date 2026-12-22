@@ -1485,6 +1485,19 @@ async function handleIXCRoutes(req, res) {
     return true;
   }
 
+  const fiscalNotesMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/notas-fiscais$/);
+
+  if (req.method === "GET" && fiscalNotesMatch) {
+    const clienteId = fiscalNotesMatch[1];
+    try {
+      send(res, 200, await obterNotasFiscais(clienteId));
+    } catch (error) {
+      console.error("IXC notas fiscais cliente:", error.message);
+      send(res, 502, { error: "Falha ao consultar notas fiscais" });
+    }
+    return true;
+  }
+
   const protocolMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/protocolos$/);
 
   if (req.method === "GET" && protocolMatch) {
