@@ -807,7 +807,7 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
                 </div>
               ) : (
                 <div className="flash-client__consumption-days">
-                  {rows.slice(0, 14).map((row) => {
+                  {rows.map((row) => {
                     const download = Number(row.downloadGb) || 0;
                     const upload = Number(row.uploadGb) || 0;
                     const total = download + upload;
@@ -836,7 +836,7 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
 
             <div className="flash-client__consumption-note">
               <ShieldCheck size={16} />
-              <span>Os dados são consultados diretamente dos registros da sua conexão. O período mostra até os últimos 14 dias detalhados.</span>
+              <span>Os dados são consultados diretamente dos registros da sua conexão. A lista mostra todos os dias do período selecionado.</span>
             </div>
           </>
         )}
