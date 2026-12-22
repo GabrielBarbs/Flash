@@ -557,6 +557,9 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
     const expanded = invoiceKey(invoice) === expandedInvoiceId;
     const paid = invoiceIsPaid(invoice);
     const overdue = !paid && invoice.days < 0;
+    const paymentMethod = paymentMethodLabel(invoice);
+    const paymentDelay = paymentDelayLabel(invoice);
+    const paymentInterest = parseInvoiceAmount(invoice.juros);
     return (
       <div className={"flash-client__invoice-payment-panel" + (expanded ? " is-open" : "")} aria-hidden={!expanded}>
         <div className={"flash-client__bill-warning" + (overdue ? " is-overdue" : "")}>
@@ -566,7 +569,13 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
             <small>{paid ? (invoice.pagamento ? `Pagamento em ${formatInvoiceDate(parseInvoiceDate(invoice.pagamento))}` : "Pagamento confirmado") : invoiceDateSummary(invoice)}</small>
           </div>
           {paid ? (
-            <small className="flash-client__payment-feedback">Esta fatura já foi paga.</small>
+            <div className="flash-client__payment-details">
+              <strong>Pagamento confirmado</strong>
+              {invoice.pagamento && <small>Pago em {formatInvoiceDate(parseInvoiceDate(invoice.pagamento))}</small>}
+              {paymentMethod && <small>Forma de pagamento: {paymentMethod}</small>}
+              {paymentDelay && <small className={paymentDelay.includes("atraso") ? "is-late" : ""}>{paymentDelay}</small>}
+              {paymentInterest != null && paymentInterest > 0 && <small>Juros e acréscimos: {formatCurrency(paymentInterest)}</small>}
+            </div>
           ) : (
             <div className="flash-client__bill-actions">
               <button type="button" onClick={handlePixPayment} disabled={Boolean(paymentState.loading)}>
