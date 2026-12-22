@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-banner-800mb.webp";
-import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, runSpeedTestDownload, runSpeedTestUpload } from "./api";
+import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, runSpeedTestDownload, runSpeedTestUpload } from "./api";
 import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
@@ -644,6 +644,214 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
   );
 }
 
+function formatProtocolDate(value) {
+  const date = parseInvoiceDate(value);
+  return date
+    ? date.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).replace(".", "")
+    : "Data não informada";
+}
+
+function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
+  const [filter, setFilter] = useState("todos");
+  const [protocols, setProtocols] = useState([]);
+  const [counts, setCounts] = useState({ todos: 0, andamento: 0, finalizados: 0, cancelados: 0 });
+  const [expandedId, setExpandedId] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+
+  const displayName = (auth.name || "Cliente").trim().toUpperCase();
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadProtocols() {
+      if (!auth.clienteId) {
+        setError("Não foi possível identificar o cadastro do cliente.");
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      setError("");
+      setExpandedId("");
+      try {
+        const response = await getCustomerProtocols(auth.clienteId, filter, 1, 50);
+        if (cancelled) return;
+        setProtocols(Array.isArray(response.protocolos) ? response.protocolos : []);
+        setCounts(response.resumo || { todos: 0, andamento: 0, finalizados: 0, cancelados: 0 });
+        setPage(1);
+        setHasMore(Boolean(response.hasMore));
+      } catch (requestError) {
+        if (!cancelled) {
+          setProtocols([]);
+          setError(requestError.message || "Não foi possível carregar seus protocolos.");
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+
+    loadProtocols();
+    return () => {
+      cancelled = true;
+    };
+  }, [auth.clienteId, filter]);
+
+  async function loadMore() {
+    if (isLoadingMore || !hasMore) return;
+    setIsLoadingMore(true);
+    try {
+      const response = await getCustomerProtocols(auth.clienteId, filter, page + 1, 50);
+      setProtocols((current) => current.concat(Array.isArray(response.protocolos) ? response.protocolos : []));
+      setPage((current) => current + 1);
+      setHasMore(Boolean(response.hasMore));
+    } catch (requestError) {
+      setError(requestError.message || "Não foi possível carregar mais protocolos.");
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }
+
+  return (
+    <main className="flash-client flash-client--protocols">
+      <header className="flash-client__topbar">
+        <div className="flash-client__topbar-row">
+          <FlashLogo className="flash-client__logo" />
+          <div className="flash-client__profile">
+            <button type="button" className="flash-client__profile-name" aria-label="Abrir menu" onClick={onLogout}>
+              <span>{displayName}</span>
+              <ChevronDown size={18} strokeWidth={2.8} />
+            </button>
+            <div className="flash-client__avatar">👤<i /></div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flash-client__protocols-content">
+        <button type="button" className="flash-client__consumption-back" onClick={onBack}>
+          <ArrowLeft size={17} strokeWidth={2.2} />
+          Voltar
+        </button>
+
+        <section className="flash-client__consumption-heading">
+          <span className="flash-client__eyebrow">ATENDIMENTO FLASH</span>
+          <h1>Protocolos de atendimento</h1>
+          <p>Acompanhe suas solicitações e veja o andamento de cada atendimento.</p>
+        </section>
+
+        <div className="flash-client__protocol-filters" role="tablist" aria-label="Filtrar protocolos">
+          {[
+            { value: "todos", label: "Todos", count: counts.todos },
+            { value: "andamento", label: "Em andamento", count: counts.andamento },
+            { value: "finalizado", label: "Finalizados", count: counts.finalizados },
+          ].map((option) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filter === option.value}
+              className={filter === option.value ? "is-active" : ""}
+              key={option.value}
+              onClick={() => setFilter(option.value)}
+            >
+              {option.label} <span>{option.count}</span>
+            </button>
+          ))}
+        </div>
+
+        {isLoading && (
+          <div className="flash-client__consumption-state">
+            <LoaderCircle className="is-spinning" size={23} />
+            <strong>Carregando seus protocolos...</strong>
+            <small>Consultando os atendimentos vinculados ao seu cadastro.</small>
+          </div>
+        )}
+
+        {!isLoading && error && (
+          <div className="flash-client__consumption-state is-error">
+            <AlertCircle size={23} />
+            <strong>Não foi possível carregar os protocolos</strong>
+            <small>{error}</small>
+            <button type="button" onClick={() => setFilter((current) => current)}>
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
+        {!isLoading && !error && protocols.length === 0 && (
+          <div className="flash-client__protocol-empty">
+            <ClipboardList size={27} />
+            <strong>Nenhum protocolo encontrado</strong>
+            <small>Quando você abrir um atendimento, ele aparecerá aqui.</small>
+          </div>
+        )}
+
+        {!isLoading && !error && protocols.length > 0 && (
+          <section className="flash-client__protocol-list" aria-label="Lista de protocolos">
+            {protocols.map((protocol) => {
+              const isExpanded = expandedId === protocol.id;
+              return (
+                <article className={"flash-client__protocol-card" + (isExpanded ? " is-open" : "")} key={protocol.id}>
+                  <button
+                    type="button"
+                    className="flash-client__protocol-summary"
+                    onClick={() => setExpandedId((current) => current === protocol.id ? "" : protocol.id)}
+                    aria-expanded={isExpanded}
+                  >
+                    <span className="flash-client__protocol-icon"><ClipboardList size={18} /></span>
+                    <span className="flash-client__protocol-main">
+                      <strong>{protocol.titulo}</strong>
+                      <small>Protocolo {protocol.protocolo} · {formatProtocolDate(protocol.dataAbertura)}</small>
+                    </span>
+                    <span className={"flash-client__protocol-status is-" + protocol.statusCodigo}>{protocol.status}</span>
+                    <ChevronDown className="flash-client__protocol-chevron" size={16} />
+                  </button>
+
+                  {isExpanded && (
+                    <div className="flash-client__protocol-detail">
+                      <p>{protocol.resumo}</p>
+                      <div className="flash-client__protocol-timeline">
+                        <span className="is-done"><i />Solicitação aberta</span>
+                        <span className={protocol.statusCodigo === "andamento" ? "is-current" : "is-done"}><i />Em acompanhamento</span>
+                        <span className={protocol.statusCodigo === "finalizado" ? "is-done" : ""}><i />Finalizado</span>
+                      </div>
+                      <small>
+                        {protocol.dataFechamento
+                          ? `Encerrado em ${formatProtocolDate(protocol.dataFechamento)}`
+                          : `Última atualização em ${formatProtocolDate(protocol.dataAtualizacao)}`}
+                      </small>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+
+            {hasMore && (
+              <button type="button" className="flash-client__protocol-more" onClick={loadMore} disabled={isLoadingMore}>
+                {isLoadingMore ? "Carregando..." : "Carregar mais protocolos"}
+                <ChevronDown size={15} />
+              </button>
+            )}
+          </section>
+        )}
+
+        <div className="flash-client__consumption-note">
+          <ShieldCheck size={16} />
+          <span>As informações são organizadas para você. Detalhes técnicos internos ficam protegidos no sistema da Flash.</span>
+        </div>
+      </div>
+
+      <div className="flash-client__floating-nav" aria-label="Navegação principal">
+        <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
+        <button type="button" onClick={onOpenInvoices} aria-label="Faturas"><Receipt size={22} /></button>
+        <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
+      </div>
+    </main>
+  );
+}
+
 function formatSpeed(value) {
   const speed = Number(value);
   return Number.isFinite(speed)
@@ -993,6 +1201,7 @@ function HomeScreen({ auth, onLogout }) {
   const [showAllInvoices, setShowAllInvoices] = useState(false);
   const [showConsumption, setShowConsumption] = useState(false);
   const [showSpeedTest, setShowSpeedTest] = useState(false);
+  const [showProtocols, setShowProtocols] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -1190,8 +1399,17 @@ function HomeScreen({ auth, onLogout }) {
   function openSpeedTest() {
     setShowAllInvoices(false);
     setShowConsumption(false);
+    setShowProtocols(false);
     setShowSpeedTest(true);
     setActiveTab("Teste de Velocidade");
+  }
+
+  function openProtocols() {
+    setShowAllInvoices(false);
+    setShowConsumption(false);
+    setShowSpeedTest(false);
+    setShowProtocols(true);
+    setActiveTab("Protocolos de Atendimento");
   }
 
   if (showAllInvoices) {
@@ -1215,6 +1433,17 @@ function HomeScreen({ auth, onLogout }) {
         auth={auth}
         onLogout={onLogout}
         onBack={() => { setShowSpeedTest(false); setActiveTab("inicio"); }}
+        onOpenInvoices={openAllInvoices}
+      />
+    );
+  }
+
+  if (showProtocols) {
+    return (
+      <ProtocolsScreen
+        auth={auth}
+        onLogout={onLogout}
+        onBack={() => { setShowProtocols(false); setActiveTab("inicio"); }}
         onOpenInvoices={openAllInvoices}
       />
     );
@@ -1264,7 +1493,7 @@ function HomeScreen({ auth, onLogout }) {
           <h2>Ações rápidas</h2>
           <div className="flash-client__quick-grid">
             {quickActions.map(({ label, icon: Icon, tone }) => (
-              <button className="flash-client__quick-action" type="button" key={label} onClick={() => label === "Extrato de Consumo" ? openConsumption() : label === "Teste de Velocidade" ? openSpeedTest() : setActiveTab(label)}>
+              <button className="flash-client__quick-action" type="button" key={label} onClick={() => label === "Extrato de Consumo" ? openConsumption() : label === "Teste de Velocidade" ? openSpeedTest() : label === "Protocolos de Atendimento" ? openProtocols() : setActiveTab(label)}>
                 <span className={"flash-client__quick-icon " + tone}><Icon size={18} /></span>
                 <small>{label}</small>
               </button>
