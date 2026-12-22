@@ -3067,6 +3067,33 @@ body::-webkit-scrollbar {
   color: #9ba69f;
 }
 
+.flash-client__logout-button {
+  display: flex;
+  width: calc(100% - 24px);
+  margin: 0 auto 14px;
+  padding: 11px 18px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #f1c7c7;
+  border-radius: 10px;
+  background: #fff5f5;
+  color: #c83b3b;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.flash-client__logout-button:hover {
+  background: #ffeaea;
+}
+
+.flash-client__logout-button:focus-visible {
+  outline: 2px solid rgba(200, 59, 59, .35);
+  outline-offset: 2px;
+}
+
 
 /* Profile final layout lock */
 .flash-client.flash-client--profile .flash-client__profile-topbar-row {
