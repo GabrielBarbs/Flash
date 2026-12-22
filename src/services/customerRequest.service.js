@@ -326,12 +326,20 @@ async function linkCustomerRequest(id, ixcOsId, user) {
   return result.rows[0] ? requestSummary(result.rows[0]) : null;
 }
 
-async function syncCustomerRequestStatuses() {
+async function syncCustomerRequestStatuses(clienteId = "") {
+  const params = [];
+  let where = `WHERE tipo = 'alteracao_rede_wifi'
+        AND ixc_os_id IS NOT NULL
+        AND status IN ('os_vinculada', 'em_execucao')`;
+  if (clean(clienteId)) {
+    params.push(clean(clienteId));
+    where += ` AND cliente_id = ${params.length}`;
+  }
+
   const result = await pool.query(
     `SELECT * FROM public.cliente_solicitacoes
-      WHERE tipo = 'alteracao_rede_wifi'
-        AND ixc_os_id IS NOT NULL
-        AND status IN ('os_vinculada', 'em_execucao')`
+      ${where}`,
+    params
   );
 
   for (const row of result.rows) {
