@@ -3280,3 +3280,196 @@ body::-webkit-scrollbar {
 .flash-client.flash-client--profile > .flash-client__profile-content > .flash-client__profile-identity {
   margin: 0 0 24px !important;
 }
+
+
+/* Minhas notas fiscais */
+.flash-client--fiscal-notes {
+  padding-bottom: 0;
+  background: #f5f7f2;
+}
+
+.flash-client.flash-client--fiscal-notes > .flash-client__topbar {
+  height: 96px !important;
+  min-height: 96px !important;
+  padding: 0 18px !important;
+  box-sizing: border-box !important;
+}
+
+.flash-client.flash-client--fiscal-notes > .flash-client__topbar > .flash-client__topbar-row {
+  height: 96px !important;
+  min-height: 96px !important;
+  align-items: center !important;
+}
+
+.flash-client__fiscal-content {
+  min-height: calc(100vh - 96px);
+  padding: 26px 18px 42px;
+  box-sizing: border-box;
+  background: #f5f7f2;
+}
+
+.flash-client__fiscal-eyebrow {
+  color: #2f8d57;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.flash-client__fiscal-content h1 {
+  margin: 6px 0 6px;
+  color: #11331b;
+  font-size: 24px;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+.flash-client__fiscal-content > p {
+  max-width: 320px;
+  margin: 0 0 22px;
+  color: #718078;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.flash-client__fiscal-state {
+  display: flex;
+  min-height: 88px;
+  padding: 18px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid #e1e9e2;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #54705c;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 3px 12px rgba(17, 51, 27, .04);
+}
+
+.flash-client__fiscal-state.is-error {
+  color: #a43d45;
+  border-color: #efc6c9;
+  background: #fff9f9;
+}
+
+.flash-client__spin {
+  animation: flash-client-spin .9s linear infinite;
+}
+
+@keyframes flash-client-spin {
+  to { transform: rotate(360deg); }
+}
+
+.flash-client__fiscal-list {
+  display: grid;
+  gap: 12px;
+}
+
+.flash-client__fiscal-card {
+  padding: 15px;
+  border: 1px solid #e1e9e2;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(17, 51, 27, .04);
+}
+
+.flash-client__fiscal-card-head {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.flash-client__fiscal-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 12px;
+  background: #e7f2e8;
+  color: #2f8d57;
+}
+
+.flash-client__fiscal-card-head > div:nth-child(2) {
+  min-width: 0;
+}
+
+.flash-client__fiscal-card-head strong {
+  display: block;
+  overflow: hidden;
+  color: #11331b;
+  font-size: 13px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flash-client__fiscal-card-head small {
+  display: block;
+  margin-top: 4px;
+  color: #8a968e;
+  font-size: 10px;
+}
+
+.flash-client__fiscal-card-head b {
+  color: #11331b;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.flash-client__fiscal-card-meta {
+  display: flex;
+  margin: 13px 0 12px 48px;
+  justify-content: space-between;
+  gap: 8px;
+  color: #718078;
+  font-size: 10px;
+}
+
+.flash-client__fiscal-card-meta span:last-child {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #e7f2e8;
+  color: #2f8d57;
+  font-weight: 700;
+}
+
+.flash-client__fiscal-card-meta span:last-child.is-cancelled {
+  background: #fff0f0;
+  color: #a43d45;
+}
+
+.flash-client__fiscal-card-actions {
+  display: flex;
+  margin-left: 48px;
+  align-items: center;
+  gap: 8px;
+}
+
+.flash-client__fiscal-card-actions button {
+  display: inline-flex;
+  min-height: 34px;
+  padding: 0 11px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #2f8d57;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #2f8d57;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.flash-client__fiscal-card-actions button:hover {
+  background: #e7f2e8;
+}
+
+.flash-client__fiscal-card-actions > small {
+  color: #9aa69f;
+  font-size: 9px;
+}
