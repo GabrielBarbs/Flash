@@ -597,7 +597,7 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
               <span>{(auth.name || "Cliente").trim().toUpperCase()}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <div className="flash-client__avatar">👤<i /></div>
+            <div className="flash-client__avatar">👤</div>
           </div>
         </div>
       </header>
@@ -731,7 +731,7 @@ function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <div className="flash-client__avatar">👤<i /></div>
+            <div className="flash-client__avatar">👤</div>
           </div>
         </div>
       </header>
@@ -896,7 +896,7 @@ function ProfileScreen({ auth, onLogout, onBack }) {
 
       <div className="flash-client__profile-content">
         <section className="flash-client__profile-identity">
-          <div className="flash-client__profile-large-avatar">👤<i /></div>
+          <div className="flash-client__profile-large-avatar">👤</div>
           <div>
             <span>Olá,</span>
             <h1>{displayName}</h1>
@@ -999,7 +999,7 @@ function SpeedTestScreen({ auth, onLogout, onBack, onOpenInvoices }) {
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <div className="flash-client__avatar">👤<i /></div>
+            <div className="flash-client__avatar">👤</div>
           </div>
         </div>
       </header>
@@ -1133,7 +1133,7 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <div className="flash-client__avatar">👤<i /></div>
+            <div className="flash-client__avatar">👤</div>
           </div>
         </div>
       </header>
@@ -1540,7 +1540,7 @@ function HomeScreen({ auth, onLogout }) {
               <span>{displayName}</span>
               <ChevronDown size={18} strokeWidth={2.8} />
             </button>
-            <button type="button" className="flash-client__avatar" aria-label="Abrir meu perfil" onClick={openProfile}>👤<i /></button>
+            <button type="button" className="flash-client__avatar" aria-label="Abrir meu perfil" onClick={openProfile}>👤</button>
           </div>
         </div>
       </header>
