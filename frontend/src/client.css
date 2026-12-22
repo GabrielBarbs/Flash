@@ -2294,7 +2294,7 @@ body::-webkit-scrollbar {
 .flash-client__consumption-bar span {
   display: block;
   height: 100%;
-  min-width: 5px;
+  width: 0;
   border-radius: inherit;
   background: #2fa34b;
 }
