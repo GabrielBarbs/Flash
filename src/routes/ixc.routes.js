@@ -1238,7 +1238,7 @@ async function handleIXCRoutes(req, res) {
           whatsapp: clean(cliente.whatsapp),
           endereco: formatCustomerAddress(cliente)
         },
-        plano: clean(contratoAtual?.plano),
+        plano: normalizePlanName(contratoAtual?.plano),
         contratoId: clean(contratoAtual?.id),
         faturas
       });
