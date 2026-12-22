@@ -2,8 +2,10 @@ const { URL } = require("url");
 const { authUser } = require("../services/auth.service");
 const {
   createWifiRequest,
+  createPlanChangeRequest,
   listCustomerRequests,
   getCustomerRequest,
+  getCustomerPlanRequest,
   linkCustomerRequest,
   syncCustomerRequestStatuses,
   customerAppAccountConfigured,
@@ -127,6 +129,36 @@ async function handleCustomerRequestRoutes(req, res) {
     } catch (error) {
       const status = ["credenciais_obrigatorias", "credenciais_invalidas"].includes(error.message) ? 401 : 400;
       send(res, status, { error: error.message || "falha_ao_validar_conta" });
+    }
+    return true;
+  }
+
+  const planStatusMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/solicitacoes\/troca-plano\/status$/);
+  if (req.method === "POST" && planStatusMatch) {
+    try {
+      const payload = await readJsonBody(req);
+      await syncCustomerRequestStatuses(planStatusMatch[1]);
+      const request = await getCustomerPlanRequest(planStatusMatch[1], payload.cpfCnpj);
+      send(res, 200, { ok: true, solicitacao: request });
+    } catch (error) {
+      const status = error.message === "credenciais_invalidas" ? 401 : 500;
+      send(res, status, { error: error.message || "falha_ao_consultar_troca_plano" });
+    }
+    return true;
+  }
+
+  const planCreateMatch = url.pathname.match(/^\/api\/clientes\/(\d+)\/solicitacoes\/troca-plano$/);
+  if (req.method === "POST" && planCreateMatch) {
+    try {
+      const payload = await readJsonBody(req);
+      const request = await createPlanChangeRequest({
+        ...payload,
+        clienteId: planCreateMatch[1],
+      });
+      send(res, 201, { ok: true, solicitacao: request });
+    } catch (error) {
+      const status = error.message === "solicitacao_plano_em_andamento" ? 409 : 400;
+      send(res, status, { error: error.message || "falha_ao_criar_troca_plano" });
     }
     return true;
   }
