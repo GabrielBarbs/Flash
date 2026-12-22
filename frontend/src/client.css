@@ -694,7 +694,8 @@
 }
 
 .flash-client {
-  width: min(100%, 393px);
+  width: 100%;
+  max-width: 430px;
   background: #ffffff;
   padding-bottom: 0;
 }
