@@ -3233,3 +3233,9 @@ body::-webkit-scrollbar {
   height: 96px !important;
   min-height: 96px !important;
 }
+
+
+/* Keep the profile header height intact while allowing the avatar overlap */
+.flash-client.flash-client--profile .flash-client__profile-content {
+  display: flow-root !important;
+}
