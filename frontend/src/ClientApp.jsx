@@ -894,8 +894,8 @@ function ProfileScreen({ auth, onLogout, onBack }) {
 
   return (
     <main className="flash-client flash-client--profile">
-      <header className="flash-client__topbar" style={{ height: "96px", minHeight: "96px", boxSizing: "border-box" }}>
-        <div className="flash-client__topbar-row flash-client__profile-topbar-row" style={{ height: "96px", minHeight: "96px" }}>
+      <header className="flash-client__topbar">
+        <div className="flash-client__topbar-row">
           <button type="button" className="flash-client__profile-back" onClick={onBack}>
             <ArrowLeft size={17} strokeWidth={2.2} />
             Voltar
