@@ -9,6 +9,14 @@ function clean(value) {
   return value == null ? "" : String(value).trim();
 }
 
+function normalizeDocument(value) {
+  return clean(value).replace(/\\D/g, "");
+}
+
+function appPasswordIsValid(value) {
+  return /^[\\x21-\\x7E]{8,64}$/.test(String(value || ""));
+}
+
 function encryptionKey() {
   return crypto.createHash("sha256")
     .update(String(process.env.AUTH_SECRET || process.env.IXC_PASSWORD || "flash-request-key"))
@@ -119,6 +127,60 @@ function hashPassword(password, salt = crypto.randomBytes(16).toString("base64ur
   return { hash, salt };
 }
 
+async function customerAppAccountConfigured(clienteId, cpfCnpj) {
+  const result = await pool.query(
+    `SELECT cpf_cnpj
+       FROM public.cliente_app_contas
+      WHERE cliente_id = $1
+      LIMIT 1`,
+    [clean(clienteId)]
+  );
+  return Boolean(result.rows[0] && normalizeDocument(result.rows[0].cpf_cnpj) === normalizeDocument(cpfCnpj));
+}
+
+async function findIxcCustomerByDocument(cpfCnpj) {
+  const document = normalizeDocument(cpfCnpj);
+  const formatted = document.length === 11
+    ? document.replace(/^(\\d{3})(\\d{3})(\\d{3})(\\d{2})$/, "$1.$2.$3-$4")
+    : document.replace(/^(\\d{2})(\\d{3})(\\d{3})(\\d{4})(\\d{2})$/, "$1.$2.$3/$4-$5");
+  for (const query of [document, formatted]) {
+    const response = await requestIXC("cliente", {
+      qtype: "cliente.cnpj_cpf",
+      query,
+      oper: "=",
+      page: "1",
+      rp: "5",
+      sortname: "cliente.id",
+      sortorder: "desc",
+    });
+    const customer = (response.registros || [])[0];
+    if (customer) return customer;
+  }
+  return null;
+}
+
+async function setCustomerAppPassword(clienteId, cpfCnpj, senhaApp) {
+  const document = normalizeDocument(cpfCnpj);
+  if (!clean(clienteId) || ![11, 14].includes(document.length)) throw new Error("credenciais_obrigatorias");
+  if (!appPasswordIsValid(senhaApp)) throw new Error("senha_app_invalida");
+
+  const customer = await findIxcCustomerByDocument(document);
+  if (!customer || clean(customer.id) !== clean(clienteId)) throw new Error("credenciais_invalidas");
+
+  if (await customerAppAccountConfigured(clienteId, document)) {
+    throw new Error("conta_senha_ja_configurada");
+  }
+
+  const { hash, salt } = hashPassword(senhaApp);
+  await pool.query(
+    `INSERT INTO public.cliente_app_contas (cliente_id, cpf_cnpj, senha_hash, senha_salt)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (cliente_id) DO NOTHING`,
+    [clean(clienteId), document, hash, salt]
+  );
+  return true;
+}
+
 async function verifyCustomerAppPassword(clienteId, cpfCnpj, senhaApp) {
   const password = String(senhaApp || "");
   if (!clean(clienteId) || !clean(cpfCnpj) || !password) throw new Error("credenciais_obrigatorias");
@@ -131,7 +193,7 @@ async function verifyCustomerAppPassword(clienteId, cpfCnpj, senhaApp) {
     [clean(clienteId)]
   );
   const account = result.rows[0];
-  if (!account || clean(account.cpf_cnpj) !== clean(cpfCnpj)) {
+  if (!account || normalizeDocument(account.cpf_cnpj) !== normalizeDocument(cpfCnpj)) {
     throw new Error("credenciais_invalidas");
   }
 
@@ -323,6 +385,8 @@ module.exports = {
   ensureCustomerRequestSchema,
   createWifiRequest,
   verifyCustomerAppPassword,
+  customerAppAccountConfigured,
+  setCustomerAppPassword,
   listCustomerRequests,
   getCustomerRequest,
   linkCustomerRequest,
