@@ -2481,6 +2481,22 @@ export default function ClientApp() {
     setScreen(firstAccess ? "tutorial" : "home");
   }
 
+  function selectContract(contract) {
+    if (!contract) return;
+    const nextAuth = {
+      ...(auth || {}),
+      plan: contract.plano || auth?.plan || "Plano não identificado",
+      faturas: Array.isArray(contract.faturas) ? contract.faturas : auth?.faturas || [],
+      contratoId: contract.id || auth?.contratoId || null,
+    };
+    setAuth(nextAuth);
+    try {
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextAuth));
+    } catch {
+      // Mantém a seleção ativa mesmo quando o armazenamento local estiver indisponível.
+    }
+  }
+
   function logout() {
     try {
       window.localStorage.removeItem(AUTH_STORAGE_KEY);
@@ -2494,5 +2510,5 @@ export default function ClientApp() {
   if (screen === "loading") return <div className="flash-client__loading">Carregando Flash...</div>;
   if (screen === "login") return <ClientAuth onAuthenticated={authenticated} />;
   if (screen === "tutorial") return <OnboardingTutorial onFinish={() => setScreen("home")} />;
-  return <HomeScreen auth={auth || { name: "Cliente" }} onLogout={logout} />;
+  return <HomeScreen auth={auth || { name: "Cliente" }} onLogout={logout} onSelectContract={selectContract} />;
 }
