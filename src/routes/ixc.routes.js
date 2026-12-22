@@ -216,7 +216,7 @@ function contratoComFinanceiro(contrato, financeiro) {
   const faturasContrato = Array.isArray(financeiro?.titulos) ? financeiro.titulos : [];
   const abertas = faturasContrato.filter((titulo) => !tituloEstaPago(titulo) && !tituloEstaCancelado(titulo));
   const atrasadas = abertas.filter(tituloEstaAtrasado);
-  const referencia = atrasadas[atrasadas.length - 1] || abertas[0] || faturasContrato[0] || null;
+  const referencia = atrasadas[0] || abertas[0] || faturasContrato[0] || null;
 
   return {
     ...contrato,
