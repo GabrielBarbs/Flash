@@ -939,9 +939,7 @@ function FiscalNotesScreen({ auth, onBack }) {
       </header>
 
       <div className="flash-client__fiscal-content">
-        <span className="flash-client__fiscal-eyebrow">SUA CONTA</span>
         <h1>Minhas notas fiscais</h1>
-        <p>Consulte e baixe suas notas fiscais emitidas pela Flash.</p>
 
         {loading && (
           <div className="flash-client__fiscal-state">
@@ -960,10 +958,7 @@ function FiscalNotesScreen({ auth, onBack }) {
         {!loading && !error && notes.length === 0 && (
           <div className="flash-client__fiscal-state is-empty">
             <FileText size={21} />
-            <span>
-              <strong>Nenhuma nota fiscal emitida</strong>
-              <small>O IXC não possui uma NF válida vinculada a este cadastro.</small>
-            </span>
+            <strong>Nenhuma nota fiscal emitida</strong>
           </div>
         )}
 
