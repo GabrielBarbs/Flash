@@ -3545,3 +3545,25 @@ body::-webkit-scrollbar {
   min-height: 29px;
   font-size: 9px;
 }
+
+
+.flash-client__fiscal-state.is-empty {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.flash-client__fiscal-state.is-empty > span {
+  display: grid;
+  gap: 4px;
+}
+
+.flash-client__fiscal-state.is-empty strong {
+  color: #355d43;
+  font-size: 12px;
+}
+
+.flash-client__fiscal-state.is-empty small {
+  color: #88948f;
+  font-size: 10px;
+  line-height: 1.35;
+}
