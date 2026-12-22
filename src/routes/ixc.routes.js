@@ -1032,6 +1032,7 @@ async function obterNotasFiscais(clienteId) {
     { nome: "nota_fiscal", campo: "nota_fiscal.id_cliente" }
   ];
   const falhas = [];
+  const fontes = [];
   const notasEncontradas = [];
 
   for (const recurso of recursos) {
@@ -1045,7 +1046,8 @@ async function obterNotasFiscais(clienteId) {
         sortname: recurso.nome + ".id",
         sortorder: "desc"
       });
-      const notas = (response.registros || [])
+      const registros = response.registros || [];
+      const notas = registros
         .map((registro) => notaFiscalResumo(registro, recurso.nome))
         .filter((nota) => (
           recurso.nome !== "vd_saida" ||
@@ -1054,8 +1056,10 @@ async function obterNotasFiscais(clienteId) {
           nota.pdfUrl ||
           nota.xmlUrl
         ));
+      fontes.push({ recurso: recurso.nome, registros: registros.length, fiscais: notas.length });
       notasEncontradas.push(...notas);
     } catch (error) {
+      fontes.push({ recurso: recurso.nome, registros: 0, fiscais: 0, erro: error.message });
       falhas.push(recurso.nome + ": " + error.message);
     }
   }
@@ -1095,6 +1099,7 @@ async function obterNotasFiscais(clienteId) {
       }
     }
   } catch (error) {
+    fontes.push({ recurso: "fn_areceber", registros: 0, fiscais: 0, erro: error.message });
     falhas.push("fn_areceber: " + error.message);
   }
 
@@ -1104,6 +1109,7 @@ async function obterNotasFiscais(clienteId) {
     total: notas.length,
     notas,
     fonte: notas.length ? "ixc" : null,
+    fontes,
     tentativas: falhas
   };
 }
