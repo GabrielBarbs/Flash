@@ -3179,3 +3179,44 @@ body::-webkit-scrollbar {
   background: #e7f2e8;
   border-color: #ffffff;
 }
+
+
+/* Avatar exactly follows the supplied reference: green circle, white silhouette, no yellow dot */
+.flash-client .flash-client__avatar {
+  display: grid !important;
+  width: 31px !important;
+  height: 31px !important;
+  margin-left: 3px !important;
+  padding: 0 !important;
+  place-items: center !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: transparent !important;
+  font-size: 0 !important;
+}
+
+.flash-client .flash-client__avatar-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flash-client .flash-client__profile-large-avatar {
+  width: 62px !important;
+  height: 62px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: 0 2px 8px rgba(17, 51, 27, .12) !important;
+  font-size: 0 !important;
+}
+
+.flash-client .flash-client__profile-topbar,
+.flash-client .flash-client__profile-topbar-row {
+  height: 87px !important;
+  min-height: 87px !important;
+}
