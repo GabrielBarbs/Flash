@@ -255,3 +255,8 @@ export function getInvoiceBoleto(invoiceId, clienteId) {
     {}
   );
 }
+
+
+export function getCustomerFiscalNotes(clienteId) {
+  return request(`/api/clientes/${encodeURIComponent(clienteId)}/notas-fiscais`);
+}
