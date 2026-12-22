@@ -1980,3 +1980,63 @@ body::-webkit-scrollbar {
   letter-spacing: .12em;
   opacity: .9;
 }
+
+
+/* Restabelecer o carrossel da home */
+.flash-client__banner {
+  width: calc(100% - 12px);
+  margin-inline: 6px;
+}
+
+.flash-client__banner-viewport {
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  border-radius: 10px;
+  aspect-ratio: 353 / 136;
+}
+
+.flash-client__banner-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform .82s cubic-bezier(.22, 1, .36, 1);
+  will-change: transform;
+}
+
+.flash-client__banner-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  height: 100%;
+}
+
+.flash-client__offer-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: center;
+}
+
+.flash-client__banner-dots {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.flash-client__banner-dots span {
+  width: 18px;
+  height: 3px;
+  border-radius: 999px;
+  background: #dce7de;
+  opacity: .8;
+  transition: background-color .3s ease, opacity .3s ease;
+}
+
+.flash-client__banner-dots span.is-active {
+  background: #1f8f49;
+  opacity: 1;
+}
