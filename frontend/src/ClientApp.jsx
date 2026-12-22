@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-banner-800mb.webp";
-import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, getCustomerFiscalNotes, runSpeedTestDownload, runSpeedTestUpload, createWifiChangeRequest, getWifiChangeRequest } from "./api";
+import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, getCustomerFiscalNotes, runSpeedTestDownload, runSpeedTestUpload, createWifiChangeRequest, getWifiChangeRequest, createPlanChangeRequest, getPlanChangeRequest } from "./api";
 import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
@@ -1448,6 +1448,35 @@ const WIFI_REQUEST_STATUS = {
   cancelada: "Cancelada",
 };
 
+const PLAN_SERVICE_OPTIONS = [
+  {
+    id: "fibra",
+    label: "Fibra",
+    description: "Conexão por fibra óptica",
+    bands: ["300 MB", "500 MB", "700 MB", "600 MB", "800 MB", "900 MB", "1 Giga"],
+  },
+  {
+    id: "fibra_mista",
+    label: "Fibra mista",
+    description: "Rádio + fibra",
+    bands: ["30 MB", "200 MB", "500 MB", "50 MB", "100 MB"],
+  },
+  {
+    id: "radio",
+    label: "Rádio",
+    description: "Conexão via rádio",
+    bands: ["20 MB", "30 MB", "50 MB"],
+  },
+];
+
+const PLAN_REQUEST_STATUS = {
+  solicitada: "Aguardando abertura da O.S.",
+  os_vinculada: "O.S. vinculada",
+  em_execucao: "Em execução",
+  concluida: "Concluída",
+  cancelada: "Cancelada",
+};
+
 function WifiChangeScreen({ auth, onBack }) {
   const [step, setStep] = useState(1);
   const [credentials, setCredentials] = useState({ cpfCnpj: auth.cpf || "", senhaApp: "" });
@@ -1624,6 +1653,212 @@ function WifiChangeScreen({ auth, onBack }) {
   );
 }
 
+function PlanChangeScreen({ auth, onBack }) {
+  const [step, setStep] = useState("select");
+  const [selectedModel, setSelectedModel] = useState("");
+  const [selectedBand, setSelectedBand] = useState("");
+  const [request, setRequest] = useState(null);
+  const [state, setState] = useState({ loading: false, error: "", message: "" });
+
+  const selectedService = PLAN_SERVICE_OPTIONS.find((service) => service.id === selectedModel);
+  const selectedRequestStatus = PLAN_REQUEST_STATUS[request?.status] || request?.status || "";
+
+  async function loadExistingRequest() {
+    try {
+      const response = await getPlanChangeRequest(auth.clienteId, { cpfCnpj: auth.cpf || "" });
+      if (response.solicitacao) {
+        setRequest(response.solicitacao);
+        setSelectedModel(response.solicitacao.modeloServico || "");
+        setSelectedBand(response.solicitacao.banda || "");
+        setStep("status");
+      }
+    } catch {
+      // A tela continua disponível mesmo quando não houver solicitação anterior.
+    }
+  }
+
+  useEffect(() => {
+    loadExistingRequest();
+  }, [auth.clienteId, auth.cpf]);
+
+  useEffect(() => {
+    if (!request || ["concluida", "cancelada"].includes(request.status)) return undefined;
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await getPlanChangeRequest(auth.clienteId, { cpfCnpj: auth.cpf || "" });
+        if (response.solicitacao) setRequest(response.solicitacao);
+      } catch {
+        // Mantém o último status visível e tenta novamente no próximo ciclo.
+      }
+    }, 20000);
+    return () => window.clearInterval(timer);
+  }, [request?.id, request?.status, auth.clienteId, auth.cpf]);
+
+  function continueToReview(event) {
+    event.preventDefault();
+    if (!selectedService || !selectedBand) {
+      setState({ loading: false, error: "Selecione o modelo de serviço e a banda desejada.", message: "" });
+      return;
+    }
+    setState({ loading: false, error: "", message: "" });
+    setStep("confirm");
+  }
+
+  async function submitRequest() {
+    setState({ loading: true, error: "", message: "" });
+    try {
+      const response = await createPlanChangeRequest(auth.clienteId, {
+        cpfCnpj: auth.cpf || "",
+        clienteNome: auth.name,
+        endereco: auth.address,
+        modeloServico: selectedModel,
+        banda: selectedBand,
+      });
+      setRequest(response.solicitacao);
+      setStep("status");
+      setState({ loading: false, error: "", message: "Solicitação enviada para a equipe técnica." });
+    } catch (error) {
+      setState({ loading: false, error: error.message || "Não foi possível enviar a solicitação.", message: "" });
+    }
+  }
+
+  function editSelection() {
+    setStep("select");
+    setState({ loading: false, error: "", message: "" });
+  }
+
+  return (
+    <main className="flash-client flash-client--plan-change">
+      <header className="flash-client__topbar">
+        <div className="flash-client__topbar-row">
+          <FlashLogo className="flash-client__logo" />
+          <div className="flash-client__profile">
+            <div className="flash-client__avatar"><ProfileAvatar /></div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flash-client__wifi-content">
+        <button type="button" className="flash-client__consumption-back" onClick={onBack}>
+          <ArrowLeft size={17} strokeWidth={2.2} /> Voltar
+        </button>
+
+        <section className="flash-client__wifi-card">
+          <div className="flash-client__wifi-icon"><RefreshCw size={23} /></div>
+          <span className="flash-client__eyebrow">TROCA DE PLANO</span>
+          <h1>Escolha seu novo plano</h1>
+          <p>Selecione o modelo e a banda que deseja solicitar.</p>
+        </section>
+
+        {state.error && <div className="flash-client__wifi-error">{state.error}</div>}
+        {state.message && <div className="flash-client__wifi-message">{state.message}</div>}
+
+        {step === "select" && (
+          <form className="flash-client__wifi-form" onSubmit={continueToReview}>
+            <h2>Modelo de serviço</h2>
+            <div className="flash-client__plan-model-grid">
+              {PLAN_SERVICE_OPTIONS.map((service) => (
+                <button
+                  type="button"
+                  key={service.id}
+                  className={"flash-client__plan-option" + (selectedModel === service.id ? " is-selected" : "")}
+                  onClick={() => {
+                    setSelectedModel(service.id);
+                    setSelectedBand("");
+                  }}
+                >
+                  <strong>{service.label}</strong>
+                  <small>{service.description}</small>
+                </button>
+              ))}
+            </div>
+
+            <h2>Banda desejada</h2>
+            <div className="flash-client__plan-band-grid">
+              {(selectedService?.bands || []).map((band) => (
+                <button
+                  type="button"
+                  key={band}
+                  className={"flash-client__plan-band" + (selectedBand === band ? " is-selected" : "")}
+                  onClick={() => setSelectedBand(band)}
+                >
+                  {band}
+                </button>
+              ))}
+            </div>
+            {!selectedService && <small>Escolha primeiro um modelo de serviço para ver as bandas disponíveis.</small>}
+
+            <div className="flash-client__plan-warning">
+              <ShieldCheck size={18} />
+              <div>
+                <strong>Atenção antes de solicitar</strong>
+                <span>A troca depende de estudo de viabilidade técnica. Os valores variam conforme a região e não são exibidos nesta etapa.</span>
+              </div>
+            </div>
+
+            <button type="submit" className="flash-client__primary-button">
+              Revisar solicitação <ChevronRight size={18} />
+            </button>
+          </form>
+        )}
+
+        {step === "confirm" && (
+          <section className="flash-client__wifi-form">
+            <h2>Confirme sua decisão</h2>
+            <div className="flash-client__plan-summary">
+              <span>Modelo de serviço</span>
+              <strong>{selectedService?.label}</strong>
+              <small>{selectedService?.description}</small>
+              <span>Banda escolhida</span>
+              <strong>{selectedBand}</strong>
+            </div>
+            <div className="flash-client__plan-warning is-prominent">
+              <ShieldCheck size={18} />
+              <div>
+                <strong>Esta solicitação não garante a troca</strong>
+                <span>A equipe ainda fará um estudo de viabilidade. Caso o plano não esteja disponível para o seu endereço, entraremos em contato. Os valores também variam conforme a região.</span>
+              </div>
+            </div>
+            <button type="button" className="flash-client__primary-button" onClick={submitRequest} disabled={state.loading}>
+              {state.loading ? "Enviando..." : "Confirmar e enviar solicitação"} <Check size={18} />
+            </button>
+            <button type="button" className="flash-client__plan-edit" onClick={editSelection}>
+              Voltar e alterar escolha
+            </button>
+          </section>
+        )}
+
+        {step === "status" && request && (
+          <section className="flash-client__wifi-status-card">
+            <div className="flash-client__wifi-status-header">
+              <div><span className="flash-client__eyebrow">ACOMPANHAMENTO</span><h2>Solicitação #{request.id}</h2></div>
+              <strong>{selectedRequestStatus}</strong>
+            </div>
+            <div className="flash-client__plan-status-summary">
+              <span>Solicitação de troca de plano</span>
+              <strong>{PLAN_SERVICE_OPTIONS.find((service) => service.id === request.modeloServico)?.label || request.modeloServico}</strong>
+              <small>{request.banda}</small>
+            </div>
+            <div className="flash-client__wifi-timeline">
+              <div className="is-done"><span />Solicitação recebida</div>
+              <div className={request.ixcOsId ? "is-done" : ""}><span />O.S. vinculada pela equipe</div>
+              <div className={request.status === "em_execucao" || request.status === "concluida" ? "is-done" : ""}><span />Estudo e execução</div>
+              <div className={request.status === "concluida" ? "is-done" : ""}><span />Solicitação concluída</div>
+            </div>
+            <div className="flash-client__plan-warning is-prominent">
+              <ShieldCheck size={18} />
+              <div>
+                <strong>Importante</strong>
+                <span>A conclusão depende da viabilidade técnica. Se houver qualquer impedimento, a equipe entrará em contato.</span>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
+
 function HomeScreen({ auth, onLogout }) {
   const [activeTab, setActiveTab] = useState("inicio");
   const [showAllInvoices, setShowAllInvoices] = useState(false);
@@ -1633,6 +1868,7 @@ function HomeScreen({ auth, onLogout }) {
   const [showProfile, setShowProfile] = useState(false);
   const [showFiscalNotes, setShowFiscalNotes] = useState(false);
   const [showWifiChange, setShowWifiChange] = useState(false);
+  const [showPlanChange, setShowPlanChange] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -1812,6 +2048,18 @@ function HomeScreen({ auth, onLogout }) {
     { label: "Teste de Velocidade", icon: Gauge, tone: "green" },
   ], []);
 
+  function openPlanChange() {
+    setShowAllInvoices(false);
+    setShowConsumption(false);
+    setShowSpeedTest(false);
+    setShowProtocols(false);
+    setShowProfile(false);
+    setShowFiscalNotes(false);
+    setShowWifiChange(false);
+    setShowPlanChange(true);
+    setActiveTab("Trocar Plano");
+  }
+
   function openWifiChange() {
     setShowAllInvoices(false);
     setShowConsumption(false);
@@ -1826,6 +2074,7 @@ function HomeScreen({ auth, onLogout }) {
   function openAllInvoices() {
     setActiveTab("faturas");
     setShowWifiChange(false);
+    setShowPlanChange(false);
     setShowConsumption(false);
     setShowSpeedTest(false);
     setShowAllInvoices(true);
@@ -1875,6 +2124,18 @@ function HomeScreen({ auth, onLogout }) {
     setShowProtocols(false);
     setShowProfile(false);
     setShowFiscalNotes(true);
+  }
+
+  if (showPlanChange) {
+    return (
+      <PlanChangeScreen
+        auth={auth}
+        onBack={() => {
+          setShowPlanChange(false);
+          setActiveTab("inicio");
+        }}
+      />
+    );
   }
 
   if (showWifiChange) {
@@ -1963,7 +2224,7 @@ function HomeScreen({ auth, onLogout }) {
         <section className="flash-client__plan-card">
           <div className="flash-client__section-title">
             <span>SEU PLANO</span>
-            <button type="button"><RefreshCw size={14} strokeWidth={2.4} /> Trocar</button>
+            <button type="button" onClick={openPlanChange}><RefreshCw size={14} strokeWidth={2.4} /> Trocar</button>
           </div>
           <div className="flash-client__plan-main">
             <div className="flash-client__plan-icon"><Router size={20} strokeWidth={2.2} /></div>
@@ -1986,7 +2247,7 @@ function HomeScreen({ auth, onLogout }) {
           <h2>Ações rápidas</h2>
           <div className="flash-client__quick-grid">
             {quickActions.map(({ label, icon: Icon, tone }) => (
-              <button className="flash-client__quick-action" type="button" key={label} onClick={() => label === "Alterar Rede Wi-Fi" ? openWifiChange() : label === "Extrato de Consumo" ? openConsumption() : label === "Teste de Velocidade" ? openSpeedTest() : label === "Protocolos de Atendimento" ? openProtocols() : setActiveTab(label)}>
+              <button className="flash-client__quick-action" type="button" key={label} onClick={() => label === "Alterar Rede Wi-Fi" ? openWifiChange() : label === "Trocar Plano" ? openPlanChange() : label === "Extrato de Consumo" ? openConsumption() : label === "Teste de Velocidade" ? openSpeedTest() : label === "Protocolos de Atendimento" ? openProtocols() : setActiveTab(label)}>
                 <span className={"flash-client__quick-icon " + tone}><Icon size={18} /></span>
                 <small>{label}</small>
               </button>
