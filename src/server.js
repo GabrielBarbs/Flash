@@ -16,10 +16,12 @@ const { handleFinanceRoutes } = require("./routes/finance.routes");
 const { handleSpeedTestRoutes } = require("./routes/speedTest.routes");
 const { handleAuthRoutes } = require("./routes/auth.routes");
 const { handleTechnicalOrderRoutes } = require("./routes/technicalOrder.routes");
+const { handleCustomerRequestRoutes } = require("./routes/customerRequest.routes");
 const { handleInstallationRoutes } = require("./routes/installation.routes");
 const { ensureInstallationSchema } = require("./services/installation.service");
 const { ensureAuthSchema } = require("./services/auth.service");
 const { ensureWorkOrderSchema } = require("./services/workOrder.service");
+const { ensureCustomerRequestSchema } = require("./services/customerRequest.service");
 const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 const { processRadacctIncremental } = require("./services/radacctMonitor.service");
 const { backfillOfflineCauses } = require("./services/networkMetrics.service");
@@ -103,6 +105,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleHealthRoutes(req, res)) return;
     if (await handleAuthRoutes(req, res)) return;
     if (await handleTechnicalOrderRoutes(req, res)) return;
+    if (await handleCustomerRequestRoutes(req, res)) return;
     if (await handleDudeRoutes(req, res)) return;
     if (await handleDudeMetricsRoutes(req, res)) return;
     if (await handleDudeInterfaceRoutes(req, res)) return;
@@ -134,6 +137,8 @@ server.listen(port, "0.0.0.0", async () => {
     console.log("Schema de usuários técnicos verificado");
     await ensureWorkOrderSchema();
     console.log("Schema de ordens técnicas verificado");
+    await ensureCustomerRequestSchema();
+    console.log("Schema de solicitações de clientes verificado");
   } catch (error) {
     console.error("Schema de ordens de instalação:", error.message);
   }
