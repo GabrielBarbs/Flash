@@ -43,7 +43,7 @@ import {
 } from "lucide-react";
 import { FlashLogo } from "./FlashLogo";
 import flashHomeBanner from "./assets/flash-banner-800mb.webp";
-import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, getCustomerFiscalNotes, runSpeedTestDownload, runSpeedTestUpload, createWifiChangeRequest, getWifiChangeRequest, createPlanChangeRequest, getPlanChangeRequest } from "./api";
+import { getCustomerByCpf, getInvoicePix, getInvoiceBoleto, getConsumptionReport, getCustomerProtocols, getCustomerFiscalNotes, runSpeedTestDownload, runSpeedTestUpload, createWifiChangeRequest, getWifiChangeRequest, createPlanChangeRequest, getPlanChangeRequest, sendCustomerChat } from "./api";
 import QRCode from "qrcode";
 
 const AUTH_STORAGE_KEY = "flash_cliente_auth";
@@ -1957,6 +1957,8 @@ function ChatScreen({ auth, onBack, onOpenInvoices }) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
   const [attachmentName, setAttachmentName] = useState("");
+  const [conversationId, setConversationId] = useState("");
+  const [isSending, setIsSending] = useState(false);
   const [pixState, setPixState] = useState({ loading: false, copied: false, error: "" });
   const financeData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
   const highlightedInvoice = financeData.current || financeData.next;
@@ -1986,24 +1988,52 @@ function ChatScreen({ auth, onBack, onOpenInvoices }) {
     }
   }
 
-  function submitMessage(event) {
+  async function submitMessage(event) {
     event.preventDefault();
     const nextMessage = message.trim();
     const attachmentText = attachmentName ? `Arquivo selecionado: ${attachmentName}` : "";
     const composedMessage = [nextMessage, attachmentText].filter(Boolean).join("\n");
-    if (!composedMessage) return;
+    if (!composedMessage || isSending) return;
 
+    const clientMessageId = `client-${Date.now()}`;
     setMessages((current) => [
       ...current,
-      { id: `client-${Date.now()}`, type: "client", text: composedMessage },
-      {
-        id: `assistant-${Date.now() + 1}`,
-        type: "assistant",
-        text: "Recebi sua mensagem. Vou encaminhar seu atendimento para a equipe Flash.",
-      },
+      { id: clientMessageId, type: "client", text: composedMessage },
     ]);
     setMessage("");
     setAttachmentName("");
+    setIsSending(true);
+
+    try {
+      if (!auth.clienteId) throw new Error("cliente_nao_identificado");
+      const response = await sendCustomerChat(auth.clienteId, {
+        message: composedMessage,
+        contratoId: auth.contratoId || "",
+        conversationId,
+      });
+      if (response.conversationId) setConversationId(response.conversationId);
+      setMessages((current) => [
+        ...current,
+        {
+          id: `assistant-${Date.now()}`,
+          type: "assistant",
+          text: response.resposta || "Não consegui concluir essa consulta automaticamente.",
+        },
+      ]);
+    } catch (error) {
+      setMessages((current) => [
+        ...current,
+        {
+          id: `assistant-error-${Date.now()}`,
+          type: "assistant",
+          text: error.message === "chat_indisponivel"
+            ? "O atendimento automático ainda está sendo configurado. Tente novamente em instantes ou fale com a central."
+            : "Não consegui consultar essa informação agora. Você pode tentar novamente ou falar com um atendente.",
+        },
+      ]);
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
@@ -2096,7 +2126,7 @@ function ChatScreen({ auth, onBack, onOpenInvoices }) {
           aria-label="Escreva sua mensagem"
           autoComplete="off"
         />
-        <button type="submit" className="flash-client__chat-send" aria-label="Enviar mensagem" disabled={!message.trim() && !attachmentName}>
+        <button type="submit" className="flash-client__chat-send" aria-label="Enviar mensagem" disabled={isSending || (!message.trim() && !attachmentName)}>
           <Send size={17} strokeWidth={2.2} />
         </button>
       </form>
