@@ -4615,3 +4615,64 @@ body::-webkit-scrollbar {
     max-width: 30px;
   }
 }
+
+
+/* Chat viewport lock: prevents the black strip below the composer */
+html:has(.flash-client--chat),
+body:has(.flash-client--chat),
+#root:has(.flash-client--chat) {
+  background: #edf3eb;
+}
+
+.flash-client--chat {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+.flash-client__chat-content {
+  height: calc(100vh - 145px);
+  height: calc(100dvh - 145px);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.flash-client__chat-back {
+  font-size: 10px;
+}
+
+.flash-client__chat-intro h1 {
+  font-size: 14px;
+}
+
+.flash-client__chat-intro p {
+  font-size: 9px;
+}
+
+.flash-client__chat-eyebrow {
+  font-size: 8px;
+}
+
+.flash-client__chat-invoice-info strong {
+  font-size: 10px;
+}
+
+.flash-client__chat-invoice-info small,
+.flash-client__chat-invoice-action {
+  font-size: 8px;
+}
+
+.flash-client__chat-empty p {
+  font-size: 10px;
+}
+
+.flash-client__chat-message {
+  font-size: 10px;
+}
+
+.flash-client__chat-composer input {
+  font-size: 10px;
+}
