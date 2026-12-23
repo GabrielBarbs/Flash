@@ -194,6 +194,14 @@ export function linkCustomerRequest(requestId, ixcOsId) {
   );
 }
 
+export function sendCustomerChat(clienteId, payload) {
+  return requestWithBody(
+    `/api/clientes/${encodeURIComponent(clienteId)}/chat`,
+    "POST",
+    payload
+  );
+}
+
 export function getCustomerAppAccountStatus(clienteId, cpfCnpj) {
   return request(
     `/api/clientes/${encodeURIComponent(clienteId)}/conta/status?cpfCnpj=${encodeURIComponent(cpfCnpj)}`
