@@ -4540,3 +4540,78 @@ body::-webkit-scrollbar {
     padding-inline: 10px;
   }
 }
+
+
+/* Chat refinements */
+.flash-client--chat {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.flash-client__chat-content {
+  min-height: calc(100vh - 145px);
+  min-height: calc(100dvh - 145px);
+  padding-bottom: calc(98px + env(safe-area-inset-bottom, 0px));
+}
+
+.flash-client__chat-invoice-card.is-overdue {
+  border-color: #efc4c7;
+  background: #fffafa;
+}
+
+.flash-client__chat-invoice-card.is-overdue .flash-client__chat-invoice-icon {
+  background: #fff0f0;
+  color: #bd3946;
+}
+
+.flash-client__chat-invoice-card.is-overdue .flash-client__chat-invoice-action {
+  background: #bd5961;
+}
+
+.flash-client__chat-composer {
+  border-top: 1px solid rgba(220, 232, 221, .7);
+  background: linear-gradient(to top, #edf3eb 82%, rgba(237, 243, 235, 0));
+}
+
+.flash-client__chat-composer input {
+  border: 1px solid #e0ebe1;
+  background: #f8fbf8;
+  box-shadow: none;
+}
+
+.flash-client__chat-attachment {
+  position: relative;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border-radius: 50%;
+  color: #355d43;
+  cursor: pointer;
+}
+
+.flash-client__chat-attachment input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flash-client__chat-attachment-name {
+  display: block;
+  max-width: 36px;
+  overflow: hidden;
+  color: #557360;
+  font-size: 7px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 390px) {
+  .flash-client__chat-attachment-name {
+    max-width: 30px;
+  }
+}
