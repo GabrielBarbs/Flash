@@ -2096,7 +2096,7 @@ function ChatScreen({ auth, onBack, onOpenInvoices }) {
           aria-label="Escreva sua mensagem"
           autoComplete="off"
         />
-        <button type="submit" className="flash-client__chat-send" aria-label="Enviar mensagem" disabled={!message.trim()}>
+        <button type="submit" className="flash-client__chat-send" aria-label="Enviar mensagem" disabled={!message.trim() && !attachmentName}>
           <Send size={17} strokeWidth={2.2} />
         </button>
       </form>
@@ -2335,11 +2335,15 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   function openAllInvoices(returnToChat = false) {
     setReturnToChatAfterInvoices(returnToChat);
     setShowChat(false);
-    setActiveTab("faturas");
-    setShowWifiChange(false);
+    setShowContracts(false);
     setShowPlanChange(false);
+    setShowWifiChange(false);
     setShowConsumption(false);
     setShowSpeedTest(false);
+    setShowProtocols(false);
+    setShowProfile(false);
+    setShowFiscalNotes(false);
+    setActiveTab("faturas");
     setShowAllInvoices(true);
   }
 
