@@ -14,6 +14,7 @@ import {
   Upload,
   ArrowLeft,
   CalendarDays,
+  Camera,
   LoaderCircle,
   AlertCircle,
   FileText,
@@ -28,6 +29,7 @@ import {
   RefreshCw,
   Router,
   ShieldCheck,
+  Send,
   Wifi,
   Headphones,
   MapPin,
@@ -1949,6 +1951,148 @@ function ContractSelectorScreen({ auth, onBack, onSelectContract }) {
   );
 }
 
+
+function ChatScreen({ auth, onBack, onOpenInvoices }) {
+  const [message, setMessage] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [pixState, setPixState] = useState({ loading: false, copied: false, error: "" });
+  const financeData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
+  const highlightedInvoice = financeData.current || financeData.next;
+  const invoiceIsOverdue = Boolean(highlightedInvoice && highlightedInvoice.days < 0);
+
+  async function copyInvoicePix() {
+    if (!highlightedInvoice?.id || !auth.clienteId) {
+      onOpenInvoices();
+      return;
+    }
+
+    setPixState({ loading: true, copied: false, error: "" });
+    try {
+      const response = await getInvoicePix(highlightedInvoice.id, auth.clienteId);
+      const pixCode = response.codigoPix || "";
+      if (!pixCode) throw new Error("O código Pix não foi retornado.");
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(pixCode);
+      }
+      setPixState({ loading: false, copied: true, error: "" });
+    } catch (error) {
+      setPixState({
+        loading: false,
+        copied: false,
+        error: error.message || "Não foi possível copiar o Pix.",
+      });
+    }
+  }
+
+  function submitMessage(event) {
+    event.preventDefault();
+    const nextMessage = message.trim();
+    if (!nextMessage) return;
+
+    setMessages((current) => [
+      ...current,
+      { id: `client-${Date.now()}`, type: "client", text: nextMessage },
+      {
+        id: `assistant-${Date.now() + 1}`,
+        type: "assistant",
+        text: "Recebi sua mensagem. Vou encaminhar seu atendimento para a equipe Flash.",
+      },
+    ]);
+    setMessage("");
+  }
+
+  return (
+    <main className="flash-client flash-client--chat">
+      <header className="flash-client__topbar flash-client__chat-topbar">
+        <div className="flash-client__topbar-row">
+          <button type="button" className="flash-client__chat-back" onClick={onBack}>
+            <ArrowLeft size={15} strokeWidth={2.2} />
+            Voltar
+          </button>
+          <FlashLogo className="flash-client__logo" />
+        </div>
+      </header>
+
+      <div className="flash-client__chat-content">
+        <section className="flash-client__chat-intro">
+          <div className="flash-client__chat-intro-icon">
+            <MessageCircle size={18} strokeWidth={2.2} />
+          </div>
+          <div>
+            <h1>Atendimento</h1>
+            <p>Converse com nosso time e tire suas dúvidas pelo app.</p>
+          </div>
+        </section>
+
+        {highlightedInvoice && (
+          <section className="flash-client__chat-invoice-section">
+            <span className="flash-client__chat-eyebrow">PARA VOCÊ AGORA</span>
+            <div className="flash-client__chat-invoice-card">
+              <div className="flash-client__chat-invoice-icon">
+                <Receipt size={16} strokeWidth={2.2} />
+              </div>
+              <div className="flash-client__chat-invoice-info">
+                <strong>{invoiceIsOverdue ? "Fatura vencida" : "Próxima fatura"}</strong>
+                <small>
+                  {formatCurrency(highlightedInvoice.amount)}
+                  {" · "}
+                  {invoiceIsOverdue
+                    ? `venceu em ${formatInvoiceDate(highlightedInvoice.date)}`
+                    : `vence em ${formatInvoiceDate(highlightedInvoice.date)}`}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="flash-client__chat-invoice-action"
+                onClick={invoiceIsOverdue ? copyInvoicePix : onOpenInvoices}
+                disabled={pixState.loading}
+              >
+                {pixState.loading ? "Gerando..." : pixState.copied ? "Pix copiado" : invoiceIsOverdue ? "Copiar Pix" : "Ver fatura"}
+              </button>
+              <ChevronRight size={15} strokeWidth={2.1} />
+            </div>
+            {pixState.error && <small className="flash-client__chat-invoice-error">{pixState.error}</small>}
+          </section>
+        )}
+
+        <section className={"flash-client__chat-thread" + (messages.length ? " has-messages" : "")} aria-live="polite">
+          {!messages.length ? (
+            <div className="flash-client__chat-empty">
+              <MessageCircle size={29} strokeWidth={1.8} />
+              <p>Conte o que você precisa. Nosso assistente está pronto para ajudar.</p>
+            </div>
+          ) : (
+            <div className="flash-client__chat-messages">
+              {messages.map((item) => (
+                <div className={"flash-client__chat-message is-" + item.type} key={item.id}>
+                  {item.text}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <form className="flash-client__chat-composer" onSubmit={submitMessage}>
+        <button type="button" className="flash-client__chat-attachment" aria-label="Anexar arquivo">
+          <Camera size={17} strokeWidth={2} />
+        </button>
+        <input
+          type="text"
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+          placeholder="Escreva sua mensagem"
+          aria-label="Escreva sua mensagem"
+          autoComplete="off"
+        />
+        <button type="submit" className="flash-client__chat-send" aria-label="Enviar mensagem" disabled={!message.trim()}>
+          <Send size={17} strokeWidth={2.2} />
+        </button>
+      </form>
+    </main>
+  );
+}
+
 function HomeScreen({ auth, onLogout, onSelectContract }) {
   const [activeTab, setActiveTab] = useState("inicio");
   const [showAllInvoices, setShowAllInvoices] = useState(false);
@@ -1960,6 +2104,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   const [showWifiChange, setShowWifiChange] = useState(false);
   const [showPlanChange, setShowPlanChange] = useState(false);
   const [showContracts, setShowContracts] = useState(false);
+  const [showChat, setShowChat] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -2140,6 +2285,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   ], []);
 
   function openContracts() {
+    setShowChat(false);
     setShowContracts(true);
     setShowPlanChange(false);
     setShowWifiChange(false);
@@ -2149,6 +2295,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   }
 
   function openPlanChange() {
+    setShowChat(false);
     setShowContracts(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
@@ -2162,6 +2309,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   }
 
   function openWifiChange() {
+    setShowChat(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
     setShowSpeedTest(false);
@@ -2173,6 +2321,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   }
 
   function openAllInvoices() {
+    setShowChat(false);
     setActiveTab("faturas");
     setShowWifiChange(false);
     setShowPlanChange(false);
@@ -2182,6 +2331,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   }
 
   function openConsumption() {
+    setShowChat(false);
     setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowSpeedTest(false);
@@ -2190,6 +2340,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   }
 
   function openSpeedTest() {
+    setShowChat(false);
     setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
@@ -2199,6 +2350,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   }
 
   function openProtocols() {
+    setShowChat(false);
     setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
@@ -2209,6 +2361,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   }
 
   function openProfile() {
+    setShowChat(false);
     setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
@@ -2218,6 +2371,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   }
 
   function openFiscalNotes() {
+    setShowChat(false);
     setShowWifiChange(false);
     setShowAllInvoices(false);
     setShowConsumption(false);
@@ -2225,6 +2379,33 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
     setShowProtocols(false);
     setShowProfile(false);
     setShowFiscalNotes(true);
+  }
+
+  function openChat() {
+    setShowContracts(false);
+    setShowPlanChange(false);
+    setShowWifiChange(false);
+    setShowAllInvoices(false);
+    setShowConsumption(false);
+    setShowSpeedTest(false);
+    setShowProtocols(false);
+    setShowProfile(false);
+    setShowFiscalNotes(false);
+    setShowChat(true);
+    setActiveTab("atendimento");
+  }
+
+  if (showChat) {
+    return (
+      <ChatScreen
+        auth={auth}
+        onBack={() => {
+          setShowChat(false);
+          setActiveTab("inicio");
+        }}
+        onOpenInvoices={openAllInvoices}
+      />
+    );
   }
 
   if (showContracts) {
@@ -2378,7 +2559,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
         <section className="flash-client__support-section">
           <h2>Atendimento</h2>
           <div className="flash-client__support-list">
-            <button type="button" className="flash-client__support-item" onClick={() => setActiveTab("atendimento")}>
+            <button type="button" className="flash-client__support-item" onClick={openChat}>
               <MessageCircle size={24} strokeWidth={1.8} />
               <span><strong>Chat no app</strong><small>Assistente virtual e atendentes</small></span>
               <ChevronRight size={21} strokeWidth={1.7} />
