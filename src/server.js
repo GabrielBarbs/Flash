@@ -17,6 +17,7 @@ const { handleSpeedTestRoutes } = require("./routes/speedTest.routes");
 const { handleAuthRoutes } = require("./routes/auth.routes");
 const { handleTechnicalOrderRoutes } = require("./routes/technicalOrder.routes");
 const { handleCustomerRequestRoutes } = require("./routes/customerRequest.routes");
+const { handleCustomerChatRoutes } = require("./routes/customerChat.routes");
 const { handleInstallationRoutes } = require("./routes/installation.routes");
 const { ensureInstallationSchema } = require("./services/installation.service");
 const { ensureAuthSchema } = require("./services/auth.service");
@@ -106,6 +107,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleAuthRoutes(req, res)) return;
     if (await handleTechnicalOrderRoutes(req, res)) return;
     if (await handleCustomerRequestRoutes(req, res)) return;
+    if (await handleCustomerChatRoutes(req, res)) return;
     if (await handleDudeRoutes(req, res)) return;
     if (await handleDudeMetricsRoutes(req, res)) return;
     if (await handleDudeInterfaceRoutes(req, res)) return;
