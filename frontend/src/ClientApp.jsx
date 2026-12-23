@@ -22,6 +22,7 @@ import {
   LockKeyhole,
   Menu,
   MessageCircle,
+  MessageSquare,
   MoreHorizontal,
   PlayCircle,
   RadioTower,
@@ -454,7 +455,7 @@ function invoiceIsOpen(invoice) {
     .includes(String(invoice?.status || "").trim().toLowerCase());
 }
 
-function AllInvoicesScreen({ auth, onLogout, onBack }) {
+function AllInvoicesScreen({ auth, onLogout, onBack, onOpenChat }) {
   const [filter, setFilter] = useState("open");
   const [expandedInvoiceId, setExpandedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
@@ -705,7 +706,7 @@ function AllInvoicesScreen({ auth, onLogout, onBack }) {
       <div className="flash-client__floating-nav" aria-label="Navegação principal">
         <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
         <button type="button" className="is-active" aria-label="Faturas"><Receipt size={22} /></button>
-        <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
+        <button type="button" onClick={onOpenChat} aria-label="Atendimento"><MessageCircle size={22} /></button>
       </div>
     </main>
   );
@@ -718,7 +719,7 @@ function formatProtocolDate(value) {
     : "Data não informada";
 }
 
-function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
+function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices, onOpenChat }) {
   const [filter, setFilter] = useState("andamento");
   const [protocols, setProtocols] = useState([]);
   const [counts, setCounts] = useState({ todos: 0, andamento: 0, finalizados: 0, cancelados: 0 });
@@ -913,7 +914,7 @@ function ProtocolsScreen({ auth, onLogout, onBack, onOpenInvoices }) {
       <div className="flash-client__floating-nav" aria-label="Navegação principal">
         <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
         <button type="button" onClick={onOpenInvoices} aria-label="Faturas"><Receipt size={22} /></button>
-        <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
+        <button type="button" onClick={onOpenChat} aria-label="Atendimento"><MessageCircle size={22} /></button>
       </div>
     </main>
   );
@@ -1134,7 +1135,7 @@ function ProfileScreen({ auth, onLogout, onBack, onOpenFiscalNotes, onOpenContra
   );
 }
 
-function SpeedTestScreen({ auth, onLogout, onBack, onOpenInvoices }) {
+function SpeedTestScreen({ auth, onLogout, onBack, onOpenInvoices, onOpenChat }) {
   const [status, setStatus] = useState("idle");
   const [stage, setStage] = useState("");
   const [result, setResult] = useState(null);
@@ -1240,13 +1241,13 @@ function SpeedTestScreen({ auth, onLogout, onBack, onOpenInvoices }) {
       <div className="flash-client__floating-nav" aria-label="Navegação principal">
         <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
         <button type="button" onClick={onOpenInvoices} aria-label="Faturas"><Receipt size={22} /></button>
-        <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
+        <button type="button" onClick={onOpenChat} aria-label="Atendimento"><MessageCircle size={22} /></button>
       </div>
     </main>
   );
 }
 
-function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
+function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices, onOpenChat }) {
   const [periodDays, setPeriodDays] = useState(7);
   const [report, setReport] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -1441,7 +1442,7 @@ function ConsumptionScreen({ auth, onLogout, onBack, onOpenInvoices }) {
       <div className="flash-client__floating-nav" aria-label="Navegação principal">
         <button type="button" onClick={onBack} aria-label="Início"><Home size={22} /></button>
         <button type="button" onClick={onOpenInvoices} aria-label="Faturas"><Receipt size={22} /></button>
-        <button type="button" onClick={onBack} aria-label="Atendimento"><MessageCircle size={22} /></button>
+        <button type="button" onClick={onOpenChat} aria-label="Atendimento"><MessageCircle size={22} /></button>
       </div>
     </main>
   );
@@ -1955,6 +1956,7 @@ function ContractSelectorScreen({ auth, onBack, onSelectContract }) {
 function ChatScreen({ auth, onBack, onOpenInvoices }) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
+  const [attachmentName, setAttachmentName] = useState("");
   const [pixState, setPixState] = useState({ loading: false, copied: false, error: "" });
   const financeData = useMemo(() => selectInvoiceData(auth.faturas), [auth.faturas]);
   const highlightedInvoice = financeData.current || financeData.next;
@@ -1987,11 +1989,13 @@ function ChatScreen({ auth, onBack, onOpenInvoices }) {
   function submitMessage(event) {
     event.preventDefault();
     const nextMessage = message.trim();
-    if (!nextMessage) return;
+    const attachmentText = attachmentName ? `Arquivo selecionado: ${attachmentName}` : "";
+    const composedMessage = [nextMessage, attachmentText].filter(Boolean).join("\n");
+    if (!composedMessage) return;
 
     setMessages((current) => [
       ...current,
-      { id: `client-${Date.now()}`, type: "client", text: nextMessage },
+      { id: `client-${Date.now()}`, type: "client", text: composedMessage },
       {
         id: `assistant-${Date.now() + 1}`,
         type: "assistant",
@@ -1999,6 +2003,7 @@ function ChatScreen({ auth, onBack, onOpenInvoices }) {
       },
     ]);
     setMessage("");
+    setAttachmentName("");
   }
 
   return (
@@ -2027,7 +2032,7 @@ function ChatScreen({ auth, onBack, onOpenInvoices }) {
         {highlightedInvoice && (
           <section className="flash-client__chat-invoice-section">
             <span className="flash-client__chat-eyebrow">PARA VOCÊ AGORA</span>
-            <div className="flash-client__chat-invoice-card">
+            <div className={"flash-client__chat-invoice-card" + (invoiceIsOverdue ? " is-overdue" : "")}>
               <div className="flash-client__chat-invoice-icon">
                 <Receipt size={16} strokeWidth={2.2} />
               </div>
@@ -2058,7 +2063,7 @@ function ChatScreen({ auth, onBack, onOpenInvoices }) {
         <section className={"flash-client__chat-thread" + (messages.length ? " has-messages" : "")} aria-live="polite">
           {!messages.length ? (
             <div className="flash-client__chat-empty">
-              <MessageCircle size={29} strokeWidth={1.8} />
+              <MessageSquare size={29} strokeWidth={1.8} />
               <p>Conte o que você precisa. Nosso assistente está pronto para ajudar.</p>
             </div>
           ) : (
@@ -2074,9 +2079,15 @@ function ChatScreen({ auth, onBack, onOpenInvoices }) {
       </div>
 
       <form className="flash-client__chat-composer" onSubmit={submitMessage}>
-        <button type="button" className="flash-client__chat-attachment" aria-label="Anexar arquivo">
+        <label className="flash-client__chat-attachment" aria-label="Anexar arquivo">
           <Camera size={17} strokeWidth={2} />
-        </button>
+          <input
+            type="file"
+            accept="image/*,.pdf"
+            onChange={(event) => setAttachmentName(event.target.files?.[0]?.name || "")}
+          />
+        </label>
+        {attachmentName && <span className="flash-client__chat-attachment-name" title={attachmentName}>Anexo</span>}
         <input
           type="text"
           value={message}
@@ -2105,6 +2116,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   const [showPlanChange, setShowPlanChange] = useState(false);
   const [showContracts, setShowContracts] = useState(false);
   const [showChat, setShowChat] = useState(false);
+  const [returnToChatAfterInvoices, setReturnToChatAfterInvoices] = useState(false);
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [paymentState, setPaymentState] = useState({ loading: "", kind: "", message: "", pixCode: "", qrCode: "" });
   const displayName = (auth.name || "Cliente").trim().toUpperCase();
@@ -2320,7 +2332,8 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
     setActiveTab("Alterar Rede Wi-Fi");
   }
 
-  function openAllInvoices() {
+  function openAllInvoices(returnToChat = false) {
+    setReturnToChatAfterInvoices(returnToChat);
     setShowChat(false);
     setActiveTab("faturas");
     setShowWifiChange(false);
@@ -2446,7 +2459,23 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
   }
 
   if (showAllInvoices) {
-    return <AllInvoicesScreen auth={auth} onLogout={onLogout} onBack={() => { setShowAllInvoices(false); setActiveTab("inicio"); }} />;
+    return (
+      <AllInvoicesScreen
+        auth={auth}
+        onLogout={onLogout}
+        onOpenChat={openChat}
+        onBack={() => {
+          setShowAllInvoices(false);
+          if (returnToChatAfterInvoices) {
+            setReturnToChatAfterInvoices(false);
+            setShowChat(true);
+            setActiveTab("atendimento");
+          } else {
+            setActiveTab("inicio");
+          }
+        }}
+      />
+    );
   }
 
   if (showConsumption) {
@@ -2454,6 +2483,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
       <ConsumptionScreen
         auth={auth}
         onLogout={onLogout}
+        onOpenChat={openChat}
         onBack={() => { setShowConsumption(false); setActiveTab("inicio"); }}
         onOpenInvoices={openAllInvoices}
       />
@@ -2465,6 +2495,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
       <SpeedTestScreen
         auth={auth}
         onLogout={onLogout}
+        onOpenChat={openChat}
         onBack={() => { setShowSpeedTest(false); setActiveTab("inicio"); }}
         onOpenInvoices={openAllInvoices}
       />
@@ -2476,6 +2507,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
       <ProtocolsScreen
         auth={auth}
         onLogout={onLogout}
+        onOpenChat={openChat}
         onBack={() => { setShowProtocols(false); setActiveTab("inicio"); }}
         onOpenInvoices={openAllInvoices}
       />
