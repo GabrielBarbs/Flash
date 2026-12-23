@@ -2416,7 +2416,7 @@ function HomeScreen({ auth, onLogout, onSelectContract }) {
           setShowChat(false);
           setActiveTab("inicio");
         }}
-        onOpenInvoices={openAllInvoices}
+        onOpenInvoices={() => openAllInvoices(true)}
       />
     );
   }
