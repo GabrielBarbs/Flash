@@ -997,7 +997,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
   const [period, setPeriod] = useState("today");
   const [view, setView] = useState("table");
-  const [sort, setSort] = useState({ key: "inicio", direction: "desc" });
+  const [sort, setSort] = useState({ key: "duracao", direction: "asc" });
   const [tvMode, setTvMode] = useState(false);
   const tableScrollRef = useRef(null);
 
