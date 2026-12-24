@@ -304,6 +304,17 @@ button { color: inherit; }
   font-weight: 700;
 }
 
+.counter--large {
+  min-width: 38px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: #d7f8e2;
+  border-color: #315d42;
+  background: #14271b;
+  font-size: 13px;
+  text-align: center;
+}
+
 .header-summary {
   flex: 0 0 auto;
   text-align: right;
@@ -4316,4 +4327,101 @@ tbody tr:hover { background: #151515; }
   .customer-request-link label {
     min-width: 0;
   }
+}
+
+.history-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-tv-button,
+.history-tv-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 7px 10px;
+  border: 1px solid #315d42;
+  border-radius: 6px;
+  background: #12251a;
+  color: #a9e9bf;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.history-tv-button:hover,
+.history-tv-exit:hover {
+  border-color: #4ed98b;
+  background: #183a25;
+  color: #e2ffeb;
+}
+
+.history-tv-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px;
+  overflow: hidden;
+  background: #090b0a;
+  color: #edf8f0;
+}
+
+.history-tv-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid #233229;
+}
+
+.history-tv-toolbar h1 {
+  margin: 0;
+  font-size: clamp(18px, 2vw, 26px);
+}
+
+.history-tv-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.history-tv-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #9fb4a5;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.history-tv-live span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #43d989;
+  box-shadow: 0 0 0 4px rgba(67, 217, 137, .12);
+}
+
+.history-tv-table-scroll {
+  flex: 1;
+  max-height: none;
+  margin-top: 14px;
+}
+
+.history-tv-mode table {
+  min-width: 1050px;
+}
+
+@media (max-width: 720px) {
+  .history-tv-mode { padding: 12px; }
+  .history-tv-toolbar { align-items: stretch; flex-direction: column; }
+  .history-tv-toolbar__actions { justify-content: space-between; flex-wrap: wrap; }
+  .history-tv-live { order: 2; }
+  .history-panel-actions { align-items: flex-end; flex-direction: column; }
 }
