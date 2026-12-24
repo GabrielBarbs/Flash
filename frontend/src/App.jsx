@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertCircle,
@@ -13,6 +13,8 @@ import {
   HardDrive,
   Mail,
   MapPin,
+  Maximize2,
+  Minimize2,
   Network,
   Phone,
   Search,
@@ -758,12 +760,15 @@ function FinancePage({ onNavigate }) {
 function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
   const [state, setState] = useState({ loading: true, error: "", data: null });
   const [period, setPeriod] = useState("today");
-  const [sort, setSort] = useState({ key: null, direction: "asc" });
+  const [sort, setSort] = useState({ key: "offline", direction: "asc" });
+  const tableScrollRef = useRef(null);
 
   useEffect(() => {
     let active = true;
 
-    async function load() {
+    async function load(initial = false) {
+      const pageScroll = window.scrollY;
+      const tableScroll = tableScrollRef.current?.scrollTop || 0;
       try {
         const [data, smartolt, mappings] = await Promise.all([
           getOfflineCustomers(),
@@ -789,14 +794,23 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
               : physical.raw ? `IXC • ${physical.raw}` : "Não confirmada no IXC/SmartOLT",
           };
         });
-        if (active) setState({ loading: false, error: "", data: { ...data, clientes: enriched } });
+        if (active) {
+          setState((previous) => ({ loading: false, error: "", data: { ...data, clientes: enriched } }));
+          if (!initial) {
+            requestAnimationFrame(() => {
+              window.scrollTo({ top: pageScroll, behavior: "auto" });
+              if (tableScrollRef.current) tableScrollRef.current.scrollTop = tableScroll;
+            });
+          }
+        }
       } catch (error) {
-        if (active) setState({ loading: false, error: error.message, data: null });
+        if (active) setState((previous) => ({ ...previous, loading: false, error: error.message }));
       }
     }
 
-    load();
-    return () => { active = false; };
+    load(true);
+    const refreshTimer = window.setInterval(() => load(false), 30000);
+    return () => { active = false; window.clearInterval(refreshTimer); };
   }, []);
 
   const clientes = state.data?.clientes || [];
@@ -937,7 +951,7 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
                 </button>
               </div>
 
-              <div className="table-scroll">
+              <div className="table-scroll" ref={tableScrollRef}>
                 <table>
                   <thead>
                     <tr>
@@ -946,7 +960,6 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
                       {cabecalhoOrdenavel("offline", "Tempo offline")}
                       {cabecalhoOrdenavel("lastSession", "Última sessão")}
                       {cabecalhoOrdenavel("concentrador", "PoP")}
-                      <th>Causa física</th>
                     </tr>                  </thead>
                   <tbody>
                     {clientesVisiveis.map((item) => (
@@ -964,11 +977,10 @@ function OfflineCustomersPage({ onBackToClients, onSelect, onNavigate }) {
                         <td><span className="offline-duration">{item.fimSessao ? formatOfflineDuration(item.fimSessao) : "Sem horário"}</span></td>
                         <td>{item.fimSessao || "Não informado"}</td>
                         <td>{item.concentrador === "201.216.83.0" ? <><strong>PoP não identificado</strong><small className="table-secondary">Concentrador 201.216.83.0</small></> : (item.concentrador || "—")}</td>
-                        <td>{item.causaFisica ? <><strong className="offline-cause offline-cause--confirmed">{item.causaFisica}</strong><small className="table-secondary">{item.causaFisicaDetalhe}</small></> : <strong className="offline-cause offline-cause--unknown">Não confirmada</strong>}</td>
                       </tr>
                     ))}
                     {!clientesVisiveis.length && (
-                      <tr><td colSpan="6">Nenhum cliente se encaixa no período selecionado.</td></tr>
+                      <tr><td colSpan="5">Nenhum cliente se encaixa no período selecionado.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -986,11 +998,15 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
   const [period, setPeriod] = useState("today");
   const [view, setView] = useState("table");
   const [sort, setSort] = useState({ key: "inicio", direction: "desc" });
+  const [tvMode, setTvMode] = useState(false);
+  const tableScrollRef = useRef(null);
 
   useEffect(() => {
     let active = true;
 
-    async function load() {
+    async function load(initial = false) {
+      const pageScroll = window.scrollY;
+      const tableScroll = tableScrollRef.current?.scrollTop || 0;
       try {
         const [data, smartolt, mappings, smartEvents] = await Promise.all([
           getOfflineHistory(),
@@ -1044,14 +1060,23 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
             causa_fisica_detalhe: cause?.detail || (physical.raw ? `IXC • ${physical.raw}` : "Não confirmada no IXC/SmartOLT"),
           };
         });
-        if (active) setState({ loading: false, error: "", data: { ...data, eventos: enrichedEvents } });
+        if (active) {
+          setState((previous) => ({ loading: false, error: "", data: { ...data, eventos: enrichedEvents } }));
+          if (!initial) {
+            requestAnimationFrame(() => {
+              window.scrollTo({ top: pageScroll, behavior: "auto" });
+              if (tableScrollRef.current) tableScrollRef.current.scrollTop = tableScroll;
+            });
+          }
+        }
       } catch (error) {
-        if (active) setState({ loading: false, error: error.message, data: null });
+        if (active) setState((previous) => ({ ...previous, loading: false, error: error.message }));
       }
     }
 
-    load();
-    return () => { active = false; };
+    load(true);
+    const refreshTimer = window.setInterval(() => load(false), 30000);
+    return () => { active = false; window.clearInterval(refreshTimer); };
   }, []);
 
   const eventos = state.data?.eventos || [];
@@ -1181,6 +1206,99 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
     );
   }
 
+  async function entrarModoTv() {
+    setTvMode(true);
+    try {
+      await document.documentElement.requestFullscreen?.();
+    } catch {
+      // Alguns navegadores bloqueiam o fullscreen; o modo TV continua em tela cheia via CSS.
+    }
+  }
+
+  async function sairModoTv() {
+    setTvMode(false);
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen?.();
+    } catch {
+      // O fechamento visual do modo TV não depende do fullscreen nativo.
+    }
+  }
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) setTvMode(false);
+    };
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", onFullscreenChange);
+  }, []);
+
+  function renderHistoryTable(isTv = false) {
+    return (
+      <div className={classNames("table-scroll", isTv && "history-tv-table-scroll")} ref={tableScrollRef}>
+        <table>
+          <thead>
+            <tr>
+              {cabecalho("cliente_nome", "Cliente")}
+              {cabecalho("login", "Login")}
+              {cabecalho("inicio", "Caiu em")}
+              {cabecalho("fim", "Voltou em")}
+              {cabecalho("duracao", "Tempo offline")}
+              {cabecalho("causa_radius", "Causa Radius")}
+              {cabecalho("causa_fisica", "Causa física")}
+              {cabecalho("origem", "Origem")}
+              {cabecalho("concentrador", "PoP")}
+            </tr>
+          </thead>
+          <tbody>
+            {eventosVisiveis.map((evento) => (
+              <tr
+                className="offline-row"
+                key={evento.id}
+                onClick={() => evento.cliente_id && onSelect(evento.cliente_id)}
+              >
+                <td>
+                  <strong>{evento.cliente_nome || `Cliente #${evento.cliente_id}`}</strong>
+                  <small className="table-secondary">ID {evento.cliente_id}</small>
+                </td>
+                <td>{evento.login || "—"}</td>
+                <td>{evento.inicio_offline ? new Date(evento.inicio_offline).toLocaleString("pt-BR") : "—"}</td>
+                <td>{evento.fim_offline ? new Date(evento.fim_offline).toLocaleString("pt-BR") : "—"}</td>
+                <td>
+                  <span className={classNames("offline-duration", Number(evento.duracao_seg || 0) < 60 && "is-short")}>
+                    {formatDuration(evento.duracao_seg || 0)}
+                  </span>
+                </td>
+                <td>
+                  <strong>{translateRadiusCause(evento.causa_radius)}</strong>
+                  {evento.causa_radius && <small className="table-secondary">{evento.causa_radius}</small>}
+                </td>
+                <td>
+                  {evento.causa_fisica
+                    ? <><strong className="offline-cause offline-cause--confirmed">{evento.causa_fisica}</strong><small className="table-secondary">{evento.causa_fisica_detalhe}</small></>
+                    : <strong className="offline-cause offline-cause--unknown">Não confirmada</strong>}
+                </td>
+                <td>
+                  <span className={classNames("source-badge", evento.origem === "radacct" ? "is-radacct" : "is-polling")}>
+                    {evento.origem === "radacct" ? "Radacct" : "Monitor"}
+                  </span>
+                  {evento.origem === "radacct" && evento.radacct_anterior_id && evento.radacct_atual_id && (
+                    <small className="table-secondary">
+                      #{evento.radacct_anterior_id} → #{evento.radacct_atual_id}
+                    </small>
+                  )}
+                </td>
+                <td>{evento.concentrador || "—"}</td>
+              </tr>
+            ))}
+            {!eventosVisiveis.length && (
+              <tr><td colSpan="9">Nenhuma queda normalizada no período selecionado.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
   if (state.loading) {
     return (
       <div className="app-layout">
@@ -1189,6 +1307,26 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
           <div className="loader" />
           <strong>Carregando histórico de quedas...</strong>
         </div>
+      </div>
+    );
+  }
+
+  if (tvMode && !state.error) {
+    return (
+      <div className="history-tv-mode">
+        <header className="history-tv-toolbar">
+          <div>
+            <span className="panel-kicker">Ao vivo</span>
+            <h1>Quedas normalizadas</h1>
+          </div>
+          <div className="history-tv-toolbar__actions">
+            <span className="history-tv-live"><span /> Atualiza a cada 30s • {eventosVisiveis.length}</span>
+            <button type="button" className="history-tv-exit" onClick={sairModoTv}>
+              <Minimize2 size={16} /> Sair do MODO TV
+            </button>
+          </div>
+        </header>
+        {renderHistoryTable(true)}
       </div>
     );
   }
@@ -1247,7 +1385,12 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                     </button>
                   </div>
                 </div>
-                <span className="counter">{eventosVisiveis.length}</span>
+                <div className="history-panel-actions">
+                  <button type="button" className="history-tv-button" onClick={entrarModoTv} title="Abrir tabela em tela cheia">
+                    <Maximize2 size={15} /> MODO TV
+                  </button>
+                  <span className="counter counter--large">{eventosVisiveis.length}</span>
+                </div>
               </div>
 
               <div className="offline-filters">
@@ -1366,68 +1509,7 @@ function OfflineHistoryPage({ onBackToClients, onSelect, onNavigate }) {
                   </div>
                 </div>
               ) : (
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      {cabecalho("cliente_nome", "Cliente")}
-                      {cabecalho("login", "Login")}
-                      {cabecalho("inicio", "Caiu em")}
-                      {cabecalho("fim", "Voltou em")}
-                      {cabecalho("duracao", "Tempo offline")}
-                      {cabecalho("causa_radius", "Causa Radius")}
-                      {cabecalho("causa_fisica", "Causa física")}
-                      {cabecalho("origem", "Origem")}
-                      {cabecalho("concentrador", "PoP")}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {eventosVisiveis.map((evento) => (
-                      <tr
-                        className="offline-row"
-                        key={evento.id}
-                        onClick={() => evento.cliente_id && onSelect(evento.cliente_id)}
-                      >
-                        <td>
-                          <strong>{evento.cliente_nome || `Cliente #${evento.cliente_id}`}</strong>
-                          <small className="table-secondary">ID {evento.cliente_id}</small>
-                        </td>
-                        <td>{evento.login || "—"}</td>
-                        <td>{evento.inicio_offline ? new Date(evento.inicio_offline).toLocaleString("pt-BR") : "—"}</td>
-                        <td>{evento.fim_offline ? new Date(evento.fim_offline).toLocaleString("pt-BR") : "—"}</td>
-                        <td>
-                          <span className={classNames("offline-duration", Number(evento.duracao_seg || 0) < 60 && "is-short")}>
-                            {formatDuration(evento.duracao_seg || 0)}
-                          </span>
-                        </td>
-                        <td>
-                          <strong>{translateRadiusCause(evento.causa_radius)}</strong>
-                          {evento.causa_radius && <small className="table-secondary">{evento.causa_radius}</small>}
-                        </td>
-                        <td>
-                          {evento.causa_fisica
-                            ? <><strong className="offline-cause offline-cause--confirmed">{evento.causa_fisica}</strong><small className="table-secondary">{evento.causa_fisica_detalhe}</small></>
-                            : <strong className="offline-cause offline-cause--unknown">Não confirmada</strong>}
-                        </td>
-                        <td>
-                          <span className={classNames("source-badge", evento.origem === "radacct" ? "is-radacct" : "is-polling")}>
-                            {evento.origem === "radacct" ? "Radacct" : "Monitor"}
-                          </span>
-                          {evento.origem === "radacct" && evento.radacct_anterior_id && evento.radacct_atual_id && (
-                            <small className="table-secondary">
-                              #{evento.radacct_anterior_id} → #{evento.radacct_atual_id}
-                            </small>
-                          )}
-                        </td>
-                        <td>{evento.concentrador || "—"}</td>
-                      </tr>
-                    ))}
-                    {!eventosVisiveis.length && (
-                      <tr><td colSpan="8">Nenhuma queda normalizada no período selecionado.</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                renderHistoryTable()
               )}
             </article>
           </>
