@@ -147,25 +147,6 @@ async function handleSmartOLTMappingRoutes(req, res) {
   }
 
   try {
-    if (isSync && url.searchParams.get("debug") === "ixc-cto") {
-      const candidates = ["ftth_caixa", "ftth_caixa_atendimento", "ftth_caixas", "radpop_caixa", "radpop_caixa_ftth", "ftth_odb", "radpop_odb"];
-      const diagnostics = [];
-      for (const table of candidates) {
-        try {
-          const response = await requestIXC(table, {
-            qtype: `${table}.id`, query: "1", oper: ">=", page: "1", rp: "3",
-            sortname: `${table}.id`, sortorder: "asc"
-          });
-          const rows = response.registros || [];
-          diagnostics.push({ table, total: response.total || rows.length, keys: Object.keys(rows[0] || {}), samples: rows.map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => /caixa|cto|odb|porta|descricao|nome/i.test(key)))) });
-        } catch (error) {
-          diagnostics.push({ table, error: error.message });
-        }
-      }
-      send(res, 200, { ok: true, diagnostics });
-      return true;
-    }
-
     if (isList) {
       const rows = await withDb(async (client) => {
         await ensureMappingTable(client);
