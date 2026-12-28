@@ -112,6 +112,17 @@ async function ensureTables(client) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await client.query(`
+    ALTER TABLE smartolt_ixc_mapping
+      ADD COLUMN IF NOT EXISTS ixc_cto_id TEXT,
+      ADD COLUMN IF NOT EXISTS ixc_cto_name TEXT,
+      ADD COLUMN IF NOT EXISTS ixc_cto_port TEXT,
+      ADD COLUMN IF NOT EXISTS smartolt_cto_id TEXT,
+      ADD COLUMN IF NOT EXISTS smartolt_cto_name TEXT,
+      ADD COLUMN IF NOT EXISTS smartolt_cto_port TEXT,
+      ADD COLUMN IF NOT EXISTS cto_match_method TEXT,
+      ADD COLUMN IF NOT EXISTS cto_confidence NUMERIC
+  `);
   await client.query("CREATE INDEX IF NOT EXISTS idx_smartolt_onu_history_time ON smartolt_onu_status_history (observed_at DESC)");
   await client.query("CREATE INDEX IF NOT EXISTS idx_network_correlation_open ON network_correlation_incidents (status, last_seen_at DESC)");
 }
@@ -169,8 +180,13 @@ async function collectSmartOLTCorrelation() {
       const currentResult = await client.query("SELECT * FROM smartolt_onu_current");
       const current = new Map(currentResult.rows.map((row) => [row.external_id, row]));
       const ixcOfflineIds = await getIXCOfflineIds(client);
-      const mappingResult = await client.query("SELECT smartolt_external_id, ixc_cliente_id FROM smartolt_ixc_mapping WHERE smartolt_external_id IS NOT NULL");
-      const mappingByExternalId = new Map(mappingResult.rows.map((row) => [clean(row.smartolt_external_id), clean(row.ixc_cliente_id)]));
+      const mappingResult = await client.query(`
+        SELECT smartolt_external_id, ixc_cliente_id, ixc_cto_id, ixc_cto_name,
+               ixc_cto_port, smartolt_cto_id, smartolt_cto_name, smartolt_cto_port
+        FROM smartolt_ixc_mapping
+        WHERE smartolt_external_id IS NOT NULL
+      `);
+      const mappingByExternalId = new Map(mappingResult.rows.map((row) => [clean(row.smartolt_external_id), row]));
       let changed = 0;
 
       for (const onu of onus) {
@@ -213,8 +229,8 @@ async function collectSmartOLTCorrelation() {
         if (onu.status === "los") group.los += 1;
         if (onu.status === "power_fail") group.powerFail += 1;
         if (onu.status === "offline") group.offline += 1;
-        const ixcClienteId = mappingByExternalId.get(onu.externalId);
-        if (ixcClienteId && ixcOfflineIds.has(ixcClienteId)) group.ixcOffline += 1;
+        const mapping = mappingByExternalId.get(onu.externalId);
+        if (mapping?.ixc_cliente_id && ixcOfflineIds.has(clean(mapping.ixc_cliente_id))) group.ixcOffline += 1;
         groups.set(key, group);
       }
 
@@ -248,7 +264,18 @@ async function collectSmartOLTCorrelation() {
           ...group,
           details: {
             label: groupLabel(group),
-            affectedClients: group.onus.map((onu) => ({ externalId: onu.externalId, name: onu.name, status: onu.rawStatus, onu: onu.onuNumber })),
+            affectedClients: group.onus.map((onu) => {
+              const mapping = mappingByExternalId.get(onu.externalId);
+              return {
+                externalId: onu.externalId,
+                name: onu.name,
+                status: onu.rawStatus,
+                onu: onu.onuNumber,
+                cto: mapping?.smartolt_cto_name || mapping?.ixc_cto_name || null,
+                ctoId: mapping?.smartolt_cto_id || mapping?.ixc_cto_id || null,
+                ctoPort: mapping?.smartolt_cto_port || mapping?.ixc_cto_port || null
+              };
+            }),
             topology,
             rule: category === "optical_los_cluster"
               ? "Dois ou mais LOS na mesma OLT/placa/PON"
