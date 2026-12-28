@@ -58,7 +58,7 @@ function normalizeName(value) {
 }
 
 function classifyNode(name, icon) {
-  const nodeName = clean(name).toLowerCase();
+  const nodeName = clean(name).toLowerCase().replace(/\bct0\b/g, "cto");
   const value = `${nodeName} ${clean(icon).toLowerCase()}`;
   // BRT/HP are distribution boxes even when FiberDocs uses the generic
   // caixa-atendimento icon for them.
