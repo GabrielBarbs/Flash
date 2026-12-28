@@ -11,6 +11,7 @@ const { handleDudeLinkRoutes } = require("./routes/dudeLink.routes");
 const { handleSmartOLTRoutes } = require("./routes/smartolt.routes");
 const { handleSmartOLTMappingRoutes } = require("./routes/smartoltMapping.routes");
 const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
+const { handleSmartOLTCorrelationRoutes } = require("./routes/smartoltCorrelation.routes");
 const { handleFiberdocsRoutes } = require("./routes/fiberdocs.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { handleFinanceRoutes } = require("./routes/finance.routes");
@@ -28,6 +29,7 @@ const { startOfflineMonitor } = require("./services/offlineMonitor.service");
 const { processRadacctIncremental } = require("./services/radacctMonitor.service");
 const { backfillOfflineCauses } = require("./services/networkMetrics.service");
 const { startSmartOLTEventStream } = require("./services/smartoltEventStream.service");
+const { startSmartOLTCorrelation } = require("./services/smartoltCorrelation.service");
 
 validateEnv();
 
@@ -116,6 +118,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleSmartOLTRoutes(req, res)) return;
     if (await handleSmartOLTMappingRoutes(req, res)) return;
     if (await handleSmartOLTEventRoutes(req, res)) return;
+    if (await handleSmartOLTCorrelationRoutes(req, res)) return;
     if (await handleFiberdocsRoutes(req, res)) return;
     if (await handleIXCRoutes(req, res)) return;
     if (await handleOfflineHistoryRoutes(req, res)) return;
@@ -148,6 +151,7 @@ server.listen(port, "0.0.0.0", async () => {
   }
   startOfflineMonitor();
   startSmartOLTEventStream();
+  startSmartOLTCorrelation();
 
   const runRadacct = async () => {
     try {
