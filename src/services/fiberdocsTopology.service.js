@@ -310,7 +310,7 @@ async function importKml({ kml, fileName = "fiberdocs.kml", projectName = "", to
           (file_name, project_name, content_sha256, placemark_count, node_count, edge_count, warning_count, warnings)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
         RETURNING id, imported_at
-      `, [fileName, projectName || null, contentSha256, parsed.placemarkCount, parsed.nodes.length, parsed.edges.length, parsed.warnings.length, parsed.warnings]);
+      `, [fileName, projectName || null, contentSha256, parsed.placemarkCount, parsed.nodes.length, parsed.edges.length, parsed.warnings.length, JSON.stringify(parsed.warnings)]);
       const importId = importResult.rows[0].id;
       const nodeIds = new Map();
 
@@ -320,7 +320,7 @@ async function importKml({ kml, fileName = "fiberdocs.kml", projectName = "", to
             (import_id, node_key, name, type, description, address, longitude, latitude, confidence, match_method, raw_payload)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
           RETURNING id
-        `, [importId, node.nodeKey, node.name, node.type, node.description || null, node.address || null, node.longitude, node.latitude, node.confidence, node.matchMethod, node.raw]);
+        `, [importId, node.nodeKey, node.name, node.type, node.description || null, node.address || null, node.longitude, node.latitude, node.confidence, node.matchMethod, JSON.stringify(node.raw)]);
         nodeIds.set(node.nodeKey, result.rows[0].id);
       }
 
@@ -351,8 +351,8 @@ async function importKml({ kml, fileName = "fiberdocs.kml", projectName = "", to
           edge.targetMatchMethod,
           edge.sourceDistanceMeters,
           edge.targetDistanceMeters,
-          edge.coordinates,
-          edge.raw
+          JSON.stringify(edge.coordinates),
+          JSON.stringify(edge.raw)
         ]);
       }
       await client.query("COMMIT");
