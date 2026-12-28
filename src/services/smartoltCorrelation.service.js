@@ -1,5 +1,6 @@
 const { Client } = require("pg");
 const { db } = require("../config/env");
+const { tracePonTopology } = require("./ponTopology.service");
 
 let running = false;
 let lastRun = { at: null, ok: false, error: "", result: null };
@@ -234,6 +235,12 @@ async function collectSmartOLTCorrelation() {
         }
         if (!category) continue;
 
+        const topology = await tracePonTopology({
+          oltId: group.oltId,
+          board: group.board,
+          ponPort: group.port
+        }).catch((error) => ({ mapped: false, reason: error.message, nodes: [], edges: [] }));
+
         candidates.push({
           incidentKey: `${category}|${group.key}`,
           category,
@@ -242,6 +249,7 @@ async function collectSmartOLTCorrelation() {
           details: {
             label: groupLabel(group),
             affectedClients: group.onus.map((onu) => ({ externalId: onu.externalId, name: onu.name, status: onu.rawStatus, onu: onu.onuNumber })),
+            topology,
             rule: category === "optical_los_cluster"
               ? "Dois ou mais LOS na mesma OLT/placa/PON"
               : category === "power_cluster"
