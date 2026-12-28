@@ -43,8 +43,13 @@ function firstValue(row, keys) {
 }
 
 function ctoData(row) {
+  const directName = firstValue(row, ["odb_name", "odb", "cto_name", "cto", "caixa_ftth_nome", "nome_caixa_ftth", "descricao_caixa_ftth", "caixa_ftth_descricao", "caixa_nome"]);
+  const dynamicName = directName || Object.entries(row || {})
+    .filter(([key, value]) => /caixa|cto|odb/i.test(key) && value != null && String(value).trim() && !/^\d+$/.test(String(value).trim()))
+    .map(([, value]) => String(value).trim())
+    .find(Boolean) || "";
   return {
-    name: firstValue(row, ["odb_name", "odb", "cto_name", "cto", "caixa_ftth", "nome_caixa_ftth", "descricao_caixa_ftth"]),
+    name: dynamicName,
     id: firstValue(row, ["odb_id", "id_odb", "cto_id", "id_cto", "id_caixa_ftth"]),
     port: firstValue(row, ["odb_port", "porta_odb", "cto_port", "porta_cto", "porta_ftth"])
   };
@@ -222,8 +227,33 @@ async function handleSmartOLTMappingRoutes(req, res) {
         console.warn("SmartOLT mapping IXC fibra:", error.message);
       }
 
+      let contractRows = [];
+      try {
+        const clientIds = ixcs.rows.map((item) => String(item.cliente_id)).filter(Boolean);
+        if (clientIds.length) {
+          const contractsResponse = await requestIXC("cliente_contrato", {
+            qtype: "cliente_contrato.id_cliente",
+            query: clientIds.join(","),
+            oper: "IN",
+            page: "1",
+            rp: "1000",
+            sortname: "cliente_contrato.id",
+            sortorder: "asc"
+          });
+          contractRows = contractsResponse.registros || [];
+        }
+      } catch (error) {
+        console.warn("SmartOLT mapping contratos IXC:", error.message);
+      }
       const clientePorLogin = new Map(ixcs.rows.map((item) => [String(item.login_id || ""), item]));
       const fibraPorLogin = new Map(fibraRows.map((row) => [String(row.id_login || ""), row]));
+      const contratosPorCliente = new Map();
+      for (const contrato of contractRows) {
+        const key = String(contrato.id_cliente || "");
+        if (key && !contratosPorCliente.has(key)) contratosPorCliente.set(key, []);
+        if (key) contratosPorCliente.get(key).push(String(contrato.id));
+      }
+      const fibraPorContrato = new Map(fibraRows.map((row) => [String(row.id_contrato || ""), row]));
       const clientePorSerial = new Map();
       for (const fibra of fibraRows) {
         const serial = normalize(fibra.mac || fibra.serial || fibra.numero_serie);
@@ -260,7 +290,10 @@ async function handleSmartOLTMappingRoutes(req, res) {
           || detailsByName.get(normalize(firstValue(onu, ["name", "description"])))
           || onu;
         const smartoltCto = ctoData(richOnu);
-        const fibra = fibraPorLogin.get(String(item.login_id || "")) || {};
+        const contratoIds = contratosPorCliente.get(String(item.cliente_id)) || [];
+        const fibra = fibraPorLogin.get(String(item.login_id || ""))
+          || contratoIds.map((id) => fibraPorContrato.get(id)).find(Boolean)
+          || {};
         const ixcCto = ctoData(fibra);
         const sameCto = smartoltCto.name && ixcCto.name && normalize(smartoltCto.name) === normalize(ixcCto.name);
         const ctoMatchMethod = sameCto ? "smartolt_ixc_exact" : smartoltCto.name && ixcCto.name ? "smartolt_ixc_different" : smartoltCto.name || ixcCto.name ? "single_source" : "unavailable";
