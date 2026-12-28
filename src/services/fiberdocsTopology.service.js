@@ -215,10 +215,15 @@ function parseKml(kml, options = {}) {
     if (edge.status !== "inferred_connected") warnings.push(`Cabo com ponta não identificada: ${edge.name}`);
   }
 
+  // FiberDocs may export the same cable more than once when it belongs to
+  // multiple layers/projects. Keep one geometry per edge key so the database
+  // import remains idempotent instead of failing on a duplicate constraint.
+  const uniqueEdges = [...new Map(edges.map((edge) => [edge.edgeKey, edge])).values()];
+
   return {
     placemarkCount: placemarks.length,
     nodes: uniqueNodes,
-    edges,
+    edges: uniqueEdges,
     warnings,
     toleranceMeters
   };
