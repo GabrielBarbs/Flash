@@ -34,6 +34,37 @@ function nameTokens(value) {
   return new Set(normalize(value).split(" ").filter((token) => token.length >= 2));
 }
 
+function firstValue(row, keys) {
+  for (const key of keys) {
+    const value = row?.[key];
+    if (value != null && String(value).trim()) return String(value).trim();
+  }
+  return "";
+}
+
+function ctoData(row) {
+  return {
+    name: firstValue(row, ["odb_name", "odb", "cto_name", "cto", "caixa_ftth", "nome_caixa_ftth", "descricao_caixa_ftth"]),
+    id: firstValue(row, ["odb_id", "id_odb", "cto_id", "id_cto", "id_caixa_ftth"]),
+    port: firstValue(row, ["odb_port", "porta_odb", "cto_port", "porta_cto", "porta_ftth"])
+  };
+}
+
+async function fetchOnuDetails(baseUrl, apiKey) {
+  const details = [];
+  for (let page = 1; page <= 20; page += 1) {
+    const response = await fetch(`${baseUrl}/api/onu/get_all_onus_details?page=${page}&page_size=100`, {
+      headers: { "X-Token": apiKey, Accept: "application/json" }
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || body.status === false) break;
+    const rows = Array.isArray(body.onus) ? body.onus : Array.isArray(body.response) ? body.response : [];
+    details.push(...rows);
+    if (rows.length < 100) break;
+  }
+  return details;
+}
+
 function findNameMatch(name, onus, exactMap) {
   const normalized = normalize(name);
   if (!normalized) return null;
@@ -86,6 +117,17 @@ async function ensureMappingTable(client) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await client.query(`
+    ALTER TABLE smartolt_ixc_mapping
+      ADD COLUMN IF NOT EXISTS ixc_cto_id TEXT,
+      ADD COLUMN IF NOT EXISTS ixc_cto_name TEXT,
+      ADD COLUMN IF NOT EXISTS ixc_cto_port TEXT,
+      ADD COLUMN IF NOT EXISTS smartolt_cto_id TEXT,
+      ADD COLUMN IF NOT EXISTS smartolt_cto_name TEXT,
+      ADD COLUMN IF NOT EXISTS smartolt_cto_port TEXT,
+      ADD COLUMN IF NOT EXISTS cto_match_method TEXT,
+      ADD COLUMN IF NOT EXISTS cto_confidence NUMERIC
+  `);
 }
 
 async function handleSmartOLTMappingRoutes(req, res) {
@@ -110,7 +152,9 @@ async function handleSmartOLTMappingRoutes(req, res) {
         const result = await client.query(
           `SELECT ixc_cliente_id, ixc_nome, smartolt_external_id, smartolt_serial,
                   smartolt_name, smartolt_status, olt_id, board, pon_port,
-                  onu_number, match_method, confidence, updated_at
+                  onu_number, match_method, confidence, ixc_cto_id, ixc_cto_name,
+                  ixc_cto_port, smartolt_cto_id, smartolt_cto_name, smartolt_cto_port,
+                  cto_match_method, cto_confidence, updated_at
              FROM smartolt_ixc_mapping ${where}
              ORDER BY updated_at DESC`,
           params
@@ -137,7 +181,21 @@ async function handleSmartOLTMappingRoutes(req, res) {
       return true;
     }
 
-    const onus = Array.isArray(body.response) ? body.response : [];
+    const onus = Array.isArray(body.response) ? body.response : Array.isArray(body.onus) ? body.onus : [];
+    let detailedOnus = [];
+    try {
+      detailedOnus = await fetchOnuDetails(baseUrl, apiKey);
+    } catch (error) {
+      console.warn("SmartOLT mapping detalhes das ONUs:", error.message);
+    }
+    const detailsByExternalId = new Map();
+    const detailsByName = new Map();
+    for (const detail of detailedOnus) {
+      const externalId = firstValue(detail, ["unique_external_id", "uniqueExternalId", "sn", "serial_number"]);
+      const name = normalize(firstValue(detail, ["name", "description"]));
+      if (externalId) detailsByExternalId.set(externalId, detail);
+      if (name && !detailsByName.has(name)) detailsByName.set(name, detail);
+    }
     const result = await withDb(async (client) => {
       await ensureMappingTable(client);
       const ixcs = await client.query(`
@@ -165,6 +223,7 @@ async function handleSmartOLTMappingRoutes(req, res) {
       }
 
       const clientePorLogin = new Map(ixcs.rows.map((item) => [String(item.login_id || ""), item]));
+      const fibraPorLogin = new Map(fibraRows.map((row) => [String(row.id_login || ""), row]));
       const clientePorSerial = new Map();
       for (const fibra of fibraRows) {
         const serial = normalize(fibra.mac || fibra.serial || fibra.numero_serie);
@@ -196,13 +255,26 @@ async function handleSmartOLTMappingRoutes(req, res) {
         }
         if (onu) matched += 1;
 
+        const smartoltExternalId = firstValue(onu, ["unique_external_id", "uniqueExternalId", "sn", "serial_number"]);
+        const richOnu = detailsByExternalId.get(smartoltExternalId)
+          || detailsByName.get(normalize(firstValue(onu, ["name", "description"])))
+          || onu;
+        const smartoltCto = ctoData(richOnu);
+        const fibra = fibraPorLogin.get(String(item.login_id || "")) || {};
+        const ixcCto = ctoData(fibra);
+        const sameCto = smartoltCto.name && ixcCto.name && normalize(smartoltCto.name) === normalize(ixcCto.name);
+        const ctoMatchMethod = sameCto ? "smartolt_ixc_exact" : smartoltCto.name && ixcCto.name ? "smartolt_ixc_different" : smartoltCto.name || ixcCto.name ? "single_source" : "unavailable";
+        const ctoConfidence = sameCto ? 1 : smartoltCto.name && ixcCto.name ? 0 : smartoltCto.name || ixcCto.name ? 0.5 : 0;
+
         await client.query(`
           INSERT INTO smartolt_ixc_mapping (
             ixc_cliente_id, ixc_nome, smartolt_external_id, smartolt_serial,
             smartolt_name, smartolt_status, olt_id, board, pon_port,
-            onu_number, match_method, confidence, updated_at
+            onu_number, match_method, confidence, ixc_cto_id, ixc_cto_name,
+            ixc_cto_port, smartolt_cto_id, smartolt_cto_name, smartolt_cto_port,
+            cto_match_method, cto_confidence, updated_at
           )
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW())
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NOW())
           ON CONFLICT (ixc_cliente_id) DO UPDATE SET
             ixc_nome=EXCLUDED.ixc_nome,
             smartolt_external_id=EXCLUDED.smartolt_external_id,
@@ -215,6 +287,14 @@ async function handleSmartOLTMappingRoutes(req, res) {
             onu_number=EXCLUDED.onu_number,
             match_method=EXCLUDED.match_method,
             confidence=EXCLUDED.confidence,
+            ixc_cto_id=EXCLUDED.ixc_cto_id,
+            ixc_cto_name=EXCLUDED.ixc_cto_name,
+            ixc_cto_port=EXCLUDED.ixc_cto_port,
+            smartolt_cto_id=EXCLUDED.smartolt_cto_id,
+            smartolt_cto_name=EXCLUDED.smartolt_cto_name,
+            smartolt_cto_port=EXCLUDED.smartolt_cto_port,
+            cto_match_method=EXCLUDED.cto_match_method,
+            cto_confidence=EXCLUDED.cto_confidence,
             updated_at=NOW()
         `, [
           String(item.cliente_id),
@@ -228,15 +308,52 @@ async function handleSmartOLTMappingRoutes(req, res) {
           onu?.port || null,
           onu?.onu || null,
           match?.method || "unmatched",
-          match?.confidence || 0
+          match?.confidence || 0,
+          ixcCto.id || null,
+          ixcCto.name || null,
+          ixcCto.port || null,
+          smartoltCto.id || null,
+          smartoltCto.name || null,
+          smartoltCto.port || null,
+          ctoMatchMethod,
+          ctoConfidence
         ]);
+
+        if (onu && smartoltCto.name) {
+          const latestImport = await client.query("SELECT id FROM fiberdocs_topology_imports ORDER BY imported_at DESC, id DESC LIMIT 1");
+          if (latestImport.rows[0]) {
+            const topologyNode = await client.query(`
+              SELECT id FROM fiberdocs_topology_nodes
+              WHERE import_id=$1 AND lower(regexp_replace(name, '[^a-zA-Z0-9]+', '', 'g')) = lower(regexp_replace($2, '[^a-zA-Z0-9]+', '', 'g'))
+              LIMIT 1
+            `, [latestImport.rows[0].id, smartoltCto.name]);
+            if (topologyNode.rows[0]) {
+              await client.query(`
+                CREATE TABLE IF NOT EXISTS smartolt_pon_topology_links (
+                  id BIGSERIAL PRIMARY KEY, olt_id TEXT NOT NULL, board TEXT NOT NULL,
+                  pon_port TEXT NOT NULL, node_id BIGINT NOT NULL REFERENCES fiberdocs_topology_nodes(id) ON DELETE CASCADE,
+                  relationship TEXT NOT NULL DEFAULT 'serves', confidence NUMERIC NOT NULL DEFAULT 1,
+                  notes TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                  UNIQUE (olt_id, board, pon_port, node_id)
+                )
+              `);
+              await client.query(`
+                INSERT INTO smartolt_pon_topology_links (olt_id, board, pon_port, node_id, relationship, confidence, notes)
+                VALUES ($1,$2,$3,$4,'serves',$5,'vinculo automatico SmartOLT/IXC')
+                ON CONFLICT (olt_id, board, pon_port, node_id) DO UPDATE SET confidence=EXCLUDED.confidence, updated_at=NOW()
+              `, [onu.olt_id || "", onu.board || "", onu.port || "", topologyNode.rows[0].id, ctoConfidence || 0.5]);
+            }
+          }
+        }
       }
 
       return {
         ixc: ixcs.rows.length,
         smartolt: onus.length,
         matched,
-        unmatched: Math.max(0, ixcs.rows.length - matched)
+        unmatched: Math.max(0, ixcs.rows.length - matched),
+        detailedOnus: detailedOnus.length,
+        ctoMatched: ixcs.rows.filter((item) => item.login_id && fibraPorLogin.has(String(item.login_id))).length
       };
     });
 
