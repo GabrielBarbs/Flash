@@ -60,6 +60,9 @@ async function handleSmartOLTRoutes(req, res) {
         board: onu.board || null,
         port: onu.port || onu.pon_port || null,
         onu: onu.onu || onu.onu_number || null,
+        ctoId: onu.odb_id || onu.id_odb || onu.cto_id || onu.id_caixa_ftth || null,
+        ctoName: onu.odb_name || onu.odb || onu.cto_name || onu.cto || onu.caixa_ftth || onu.nome_caixa_ftth || null,
+        ctoPort: onu.odb_port || onu.porta_odb || onu.cto_port || onu.porta_cto || onu.porta_ftth || null,
         model: onu.model || onu.onu_type || onu.modelo || null,
         signalRx: onu.signal_rx ?? onu.rx_power ?? onu.rx ?? null,
         signalTx: onu.signal_tx ?? onu.tx_power ?? onu.tx ?? null
@@ -137,7 +140,7 @@ async function handleSmartOLTRoutes(req, res) {
         acc[status] = (acc[status] || 0) + 1;
         return acc;
       }, {});
-      const summarize = (onu) => ({ uniqueExternalId: onu.unique_external_id || null, serial: onu.sn || null, name: onu.name || null, status: onu.status || "Unknown", oltId: onu.olt_id || null, board: onu.board || null, port: onu.port || null, onu: onu.onu || null });
+      const summarize = (onu) => ({ uniqueExternalId: onu.unique_external_id || null, serial: onu.sn || null, name: onu.name || null, status: onu.status || "Unknown", oltId: onu.olt_id || null, board: onu.board || null, port: onu.port || null, onu: onu.onu || null, ctoId: onu.odb_id || onu.id_odb || onu.cto_id || onu.id_caixa_ftth || null, ctoName: onu.odb_name || onu.odb || onu.cto_name || onu.cto || onu.caixa_ftth || onu.nome_caixa_ftth || null, ctoPort: onu.odb_port || onu.porta_odb || onu.cto_port || onu.porta_cto || onu.porta_ftth || null });
       send(res, 200, { ok: true, provider: "smartolt", onus: onus.length, counts, sample: onus.slice(0, 5).map(summarize), problems: onus.filter((onu) => String(onu.status || "").toLowerCase() !== "online").map(summarize) });
       return true;
     }
