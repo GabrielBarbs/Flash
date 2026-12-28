@@ -59,7 +59,13 @@ function normalizeName(value) {
 
 function classifyNode(name, icon) {
   const nodeName = clean(name).toLowerCase().replace(/\bct0\b/g, "cto");
-  const value = `${nodeName} ${clean(icon).toLowerCase()}`;
+  const iconName = clean(icon).toLowerCase();
+  const value = `${nodeName} ${iconName}`;
+  // FiberDocs uses the icon color as the most reliable type marker for
+  // abbreviated names such as CLO-xxx, BRZ-xxx and EVG-xxx.
+  if (/caixa-verde/.test(iconName)) return "cto";
+  if (/caixa-amarela/.test(iconName)) return "distribution_box";
+  if (/caixa-subterranea/.test(iconName)) return "underground_box";
   // BRT/HP are distribution boxes even when FiberDocs uses the generic
   // caixa-atendimento icon for them.
   if (/\bbrt\b|\bhp[-\s]/.test(nodeName)) return "distribution_box";
