@@ -386,6 +386,8 @@ async function handleSmartOLTMappingRoutes(req, res) {
         matched,
         unmatched: Math.max(0, ixcs.rows.length - matched),
         detailedOnus: detailedOnus.length,
+        fibraRows: fibraRows.length,
+        contractRows: contractRows.length,
         ctoMatched: ixcs.rows.filter((item) => item.login_id && fibraPorLogin.has(String(item.login_id))).length
       };
     });
