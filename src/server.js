@@ -11,6 +11,7 @@ const { handleDudeLinkRoutes } = require("./routes/dudeLink.routes");
 const { handleSmartOLTRoutes } = require("./routes/smartolt.routes");
 const { handleSmartOLTMappingRoutes } = require("./routes/smartoltMapping.routes");
 const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
+const { handleFiberdocsRoutes } = require("./routes/fiberdocs.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { handleFinanceRoutes } = require("./routes/finance.routes");
 const { handleSpeedTestRoutes } = require("./routes/speedTest.routes");
@@ -115,6 +116,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleSmartOLTRoutes(req, res)) return;
     if (await handleSmartOLTMappingRoutes(req, res)) return;
     if (await handleSmartOLTEventRoutes(req, res)) return;
+    if (await handleFiberdocsRoutes(req, res)) return;
     if (await handleIXCRoutes(req, res)) return;
     if (await handleOfflineHistoryRoutes(req, res)) return;
     if (await handleFinanceRoutes(req, res)) return;
