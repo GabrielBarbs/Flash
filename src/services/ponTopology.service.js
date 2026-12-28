@@ -47,6 +47,7 @@ async function getLatestImportId(client) {
 async function listPonTopologyLinks() {
   return withDb(async (client) => {
     await ensurePonTopologyTables(client);
+    const importId = await getLatestImportId(client);
     const result = await client.query(`
       SELECT l.id, l.olt_id, l.board, l.pon_port, l.relationship,
              l.confidence, l.notes, l.created_at, l.updated_at,
@@ -54,8 +55,9 @@ async function listPonTopologyLinks() {
              n.latitude, n.longitude, n.import_id
       FROM smartolt_pon_topology_links l
       JOIN fiberdocs_topology_nodes n ON n.id = l.node_id
+      WHERE n.import_id = $1
       ORDER BY l.olt_id, l.board, l.pon_port, n.name
-    `);
+    `, [importId]);
     return { links: result.rows };
   });
 }
