@@ -12,6 +12,7 @@ const { handleSmartOLTRoutes } = require("./routes/smartolt.routes");
 const { handleSmartOLTMappingRoutes } = require("./routes/smartoltMapping.routes");
 const { handleSmartOLTEventRoutes } = require("./routes/smartoltEvents.routes");
 const { handleSmartOLTCorrelationRoutes } = require("./routes/smartoltCorrelation.routes");
+const { handlePonTopologyRoutes } = require("./routes/ponTopology.routes");
 const { handleFiberdocsRoutes } = require("./routes/fiberdocs.routes");
 const { handleOfflineHistoryRoutes } = require("./routes/offlineHistory.routes");
 const { handleFinanceRoutes } = require("./routes/finance.routes");
@@ -119,6 +120,7 @@ const server = http.createServer(async (req, res) => {
     if (await handleSmartOLTMappingRoutes(req, res)) return;
     if (await handleSmartOLTEventRoutes(req, res)) return;
     if (await handleSmartOLTCorrelationRoutes(req, res)) return;
+    if (await handlePonTopologyRoutes(req, res)) return;
     if (await handleFiberdocsRoutes(req, res)) return;
     if (await handleIXCRoutes(req, res)) return;
     if (await handleOfflineHistoryRoutes(req, res)) return;
