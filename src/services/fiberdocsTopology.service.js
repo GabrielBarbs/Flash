@@ -141,7 +141,8 @@ function parseKml(kml, options = {}) {
       const coordinates = pointCoordinates;
       const explicitSource = getExplicitEndpoint(values, ["origem", "source", "from", "inicio"]);
       const explicitTarget = getExplicitEndpoint(values, ["destino", "target", "to", "fim"]);
-      const edgeKey = `${normalizeName(name)}:${coordinates.map((item) => `${item.longitude.toFixed(6)},${item.latitude.toFixed(6)}`).join(";")}`;
+      const edgeIdentity = `${normalizeName(name)}:${coordinates.map((item) => `${item.longitude.toFixed(6)},${item.latitude.toFixed(6)}`).join(";")}`;
+      const edgeKey = crypto.createHash("sha256").update(edgeIdentity).digest("hex");
       rawEdges.push({
         edgeKey,
         name,
