@@ -107,8 +107,11 @@ async function handleSmartOLTRoutes(req, res) {
           const response = await fetch(`${baseUrl}/api/system/get_olt_pon_ports_details/${encodeURIComponent(id)}`, { headers: { "X-Token": apiKey, Accept: "application/json" } });
           const body = await response.json().catch(() => ({}));
           const pons = Array.isArray(body.response) ? body.response : Array.isArray(body.pons) ? body.pons : [];
-          const down = pons.filter((pon) => !String(pon.status || pon.operational_status || "").toLowerCase().includes("up")).length;
-          return { id, name, status: down ? "alerta" : "saudavel", totalPons: pons.length, downPons: down, pons };
+          const isDown = (pon) => !String(pon.status || pon.operational_status || "").toLowerCase().includes("up");
+          const hasOnus = (pon) => Number(pon.onus_count ?? pon.onusCount ?? 0) > 0;
+          const down = pons.filter((pon) => isDown(pon) && hasOnus(pon)).length;
+          const inactiveDown = pons.filter((pon) => isDown(pon) && !hasOnus(pon)).length;
+          return { id, name, status: down ? "alerta" : "saudavel", totalPons: pons.length, downPons: down, inactiveDownPons: inactiveDown, pons };
         } catch (error) {
           return { id, name, status: "indisponivel", totalPons: 0, downPons: 0, pons: [], error: error.message };
         }
