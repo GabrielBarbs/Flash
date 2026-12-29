@@ -3,6 +3,7 @@ const { Pool } = require("pg");
 const { db } = require("../config/env");
 const { authUser, createToken } = require("./auth.service");
 const { sendCommercialInviteEmail } = require("./email.service");
+const { openOpaAction } = require("./opa.service");
 
 const pool = new Pool(db);
 const COMMERCIAL_ROLES = new Set(["admin", "gestor", "vendedor"]);
@@ -42,7 +43,7 @@ function numberValue(value) {
 
 function userSummary(row) { return { id: String(row.id), pontoId: clean(row.ponto_id), nome: clean(row.nome), email: clean(row.email), perfil: normalizeRole(row.perfil), ativo: Boolean(row.ativo), senhaCriada: Boolean(row.senha_hash), conviteEnviadoEm: row.convite_enviado_em || null }; }
 function stageSummary(row) { return { id: String(row.id), funilId: String(row.funil_id), nome: clean(row.nome), cor: clean(row.cor), posicao: Number(row.posicao) || 0 }; }
-function leadSummary(row) { return { id: String(row.id), nome: clean(row.nome), empresa: clean(row.empresa), telefone: clean(row.telefone), email: clean(row.email), origem: clean(row.origem), campos: row.campos || {}, criadoEm: row.criado_em }; }
+function leadSummary(row) { return { id: String(row.id), nome: clean(row.nome), empresa: clean(row.empresa), telefone: clean(row.telefone), email: clean(row.email), origem: clean(row.origem), opaContactId: clean(row.opa_contact_id), opaAtendimentoId: clean(row.opa_atendimento_id), opaClienteId: clean(row.opa_cliente_id), campos: row.campos || {}, criadoEm: row.criado_em }; }
 function dealSummary(row) { return { id: String(row.id), leadId: String(row.lead_id), funilId: String(row.funil_id), etapaId: String(row.etapa_id), titulo: clean(row.titulo), valor: Number(row.valor) || 0, prioridade: clean(row.prioridade) || "normal", responsavelId: row.responsavel_id ? String(row.responsavel_id) : "", responsavelNome: clean(row.responsavel_nome), leadNome: clean(row.lead_nome), leadEmpresa: clean(row.lead_empresa), etapaNome: clean(row.etapa_nome), opaResumo: clean(row.opa_resumo), proximaAcao: clean(row.proxima_acao), campos: row.campos || {}, criadoEm: row.criado_em, atualizadoEm: row.atualizado_em }; }
 function activitySummary(row) { return { id: String(row.id), negocioId: row.negocio_id ? String(row.negocio_id) : "", leadId: row.lead_id ? String(row.lead_id) : "", usuarioId: row.usuario_id ? String(row.usuario_id) : "", usuarioNome: clean(row.usuario_nome), negocioTitulo: clean(row.negocio_titulo), tipo: clean(row.tipo), titulo: clean(row.titulo), resumo: clean(row.resumo), prazo: row.prazo, concluida: Boolean(row.concluida), criadoEm: row.criado_em, dados: row.dados || {} }; }
 
@@ -71,6 +72,9 @@ async function ensureCommercialSchema() {
       ADD COLUMN IF NOT EXISTS convite_expira_em TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS convite_enviado_em TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS senha_criada_em TIMESTAMPTZ;
+     ALTER TABLE public.comercial_leads
+       ADD COLUMN IF NOT EXISTS opa_atendimento_id TEXT,
+       ADD COLUMN IF NOT EXISTS opa_cliente_id TEXT;
     CREATE TABLE IF NOT EXISTS public.comercial_funis (
       id BIGSERIAL PRIMARY KEY,
       nome TEXT NOT NULL,
@@ -94,6 +98,8 @@ async function ensureCommercialSchema() {
       email TEXT NOT NULL DEFAULT '',
       origem TEXT NOT NULL DEFAULT 'manual',
       opa_contact_id TEXT UNIQUE,
+      opa_atendimento_id TEXT,
+      opa_cliente_id TEXT,
       campos JSONB NOT NULL DEFAULT '{}'::jsonb,
       criado_por BIGINT,
       criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -267,9 +273,18 @@ async function registerOpaEvent(input = {}) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const contactId = clean(input.contactId || input.contatoId || input.lead?.id);
+    const contactId = clean(input.contactId || input.contatoId || input.contact?.id || input.contato?.id || input.lead?.id);
+    const opaAtendimentoId = clean(input.atendimentoId || input.customerServiceId || input.idAtendimento || input.id_atendimento || input.atendimento?.id || input.atendimento?._id);
+    const opaClienteId = clean(input.clienteId || input.id_cliente || input.idCliente || input.cliente?.id || input.lead?.clienteId || input.lead?.idCliente);
+    const eventFields = { ...jsonValue(input.campos || input.lead?.campos) };
+    if (opaAtendimentoId) eventFields.opaAtendimentoId = opaAtendimentoId;
+    if (opaClienteId) eventFields.opaClienteId = opaClienteId;
     let lead = contactId ? (await client.query(`SELECT * FROM public.comercial_leads WHERE opa_contact_id = $1 LIMIT 1`, [contactId])).rows[0] : null;
-    if (!lead) lead = (await client.query(`INSERT INTO public.comercial_leads (nome, empresa, telefone, email, origem, opa_contact_id, campos) VALUES ($1, $2, $3, $4, 'OPA WhatsApp', $5, $6::jsonb) RETURNING *`, [clean(input.nome || input.lead?.nome) || "Lead do OPA", clean(input.empresa || input.lead?.empresa), clean(input.telefone || input.lead?.telefone), clean(input.email || input.lead?.email), contactId || null, JSON.stringify(jsonValue(input.campos || input.lead?.campos))])).rows[0];
+    if (!lead) {
+      lead = (await client.query(`INSERT INTO public.comercial_leads (nome, empresa, telefone, email, origem, opa_contact_id, opa_atendimento_id, opa_cliente_id, campos) VALUES ($1, $2, $3, $4, 'OPA WhatsApp', $5, $6, $7, $8::jsonb) RETURNING *`, [clean(input.nome || input.lead?.nome) || "Lead do OPA", clean(input.empresa || input.lead?.empresa), clean(input.telefone || input.lead?.telefone), clean(input.email || input.lead?.email), contactId || null, opaAtendimentoId || null, opaClienteId || null, JSON.stringify(eventFields)])).rows[0];
+    } else if (opaAtendimentoId || opaClienteId) {
+      lead = (await client.query(`UPDATE public.comercial_leads SET opa_atendimento_id = COALESCE(NULLIF($2, ''), opa_atendimento_id), opa_cliente_id = COALESCE(NULLIF($3, ''), opa_cliente_id), campos = campos || $4::jsonb, atualizado_em = NOW() WHERE id = $1 RETURNING *`, [lead.id, opaAtendimentoId, opaClienteId, JSON.stringify(eventFields)])).rows[0];
+    }
     const funnel = (await client.query(`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`)).rows[0];
     const stage = (await client.query(`SELECT id FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao LIMIT 1`, [funnel.id])).rows[0];
     let deal = (await client.query(`SELECT * FROM public.comercial_negocios WHERE lead_id = $1 AND etapa_id <> (SELECT id FROM public.comercial_etapas WHERE funil_id = $2 AND nome = 'Fechado ganho' LIMIT 1) ORDER BY atualizado_em DESC LIMIT 1`, [lead.id, funnel.id])).rows[0];
@@ -277,9 +292,14 @@ async function registerOpaEvent(input = {}) {
     await client.query(`UPDATE public.comercial_negocios SET opa_resumo = $2, atualizado_em = NOW() WHERE id = $1`, [deal.id, clean(input.resumo || input.mensagem)]);
     await client.query(`INSERT INTO public.comercial_atividades (negocio_id, lead_id, tipo, titulo, resumo, dados) VALUES ($1, $2, 'opa_message', 'Conversa recebida pelo OPA', $3, $4::jsonb)`, [deal.id, lead.id, clean(input.resumo || input.mensagem), JSON.stringify(jsonValue(input))]);
     await client.query("COMMIT");
-    return { leadId: String(lead.id), negocioId: String(deal.id) };
+    return { leadId: String(lead.id), negocioId: String(deal.id), opaAtendimentoId: opaAtendimentoId || clean(lead.opa_atendimento_id) };
   } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; } finally { client.release(); }
 }
 
-module.exports = { ensureCommercialSchema, authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent };
+async function getCommercialOpaAction(leadId, channel) {
+  const result = await pool.query(`SELECT * FROM public.comercial_leads WHERE id = $1 LIMIT 1`, [String(leadId)]);
+  if (!result.rows[0]) { const error = new Error("lead_comercial_nao_encontrado"); error.statusCode = 404; throw error; }
+  return openOpaAction({ lead: leadSummary(result.rows[0]), channel });
+}
+module.exports = { ensureCommercialSchema, authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent, getCommercialOpaAction };
 
