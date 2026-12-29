@@ -12,7 +12,7 @@ function clean(value) { return value == null ? "" : String(value).trim(); }
 function passwordHash(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(String(password), salt, 64, { N: 16384, r: 8, p: 1 });
-  return `scrypt${salt}${derived.toString("hex")}`;
+  return "scrypt$" + salt + "$" + derived.toString("hex");
 }
 function passwordMatches(password, stored) {
   const [algorithm, salt, expected] = String(stored || "").split("$");
@@ -28,7 +28,7 @@ function inviteTtlHours() {
   const value = Number(process.env.COMMERCIAL_INVITE_TTL_HOURS || 48);
   return Number.isFinite(value) && value > 0 ? Math.min(value, 168) : 48;
 }
-function validEmail(value) {
+function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean(value)); }
   return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(clean(value));
 }
 function jsonValue(value) { return value && typeof value === "object" ? value : {}; }
@@ -151,8 +151,8 @@ async function ensureCommercialSchema() {
   const funnel = await pool.query(`INSERT INTO public.comercial_funis (nome, slug) VALUES ('Pipeline de vendas', 'pipeline-vendas') ON CONFLICT (slug) DO UPDATE SET ativo = TRUE RETURNING id`);
   const funnelId = funnel.rows[0]?.id || (await pool.query(`SELECT id FROM public.comercial_funis WHERE slug = 'pipeline-vendas' LIMIT 1`)).rows[0]?.id;
   const defaults = [["Novo lead", "#2563eb", 1], ["Qualificação", "#7c3aed", 2], ["Proposta enviada", "#d97706", 3], ["Negociação", "#059669", 4], ["Fechado ganho", "#64748b", 5]];
-  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Qualifica%o')`, ["Qualificação", funnelId, "Qualifica\uFFFD\uFFFDo"]);
-  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Negocia%o')`, ["Negociação", funnelId, "Negocia\uFFFD\uFFFDo"]);
+  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Qualifica%')`, ["Qualificação", funnelId, "Qualificacao"]);
+  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Negocia%')`, ["Negociação", funnelId, "Negociacao"]);
   for (const [nome, cor, posicao] of defaults) await pool.query(`INSERT INTO public.comercial_etapas (funil_id, nome, cor, posicao) SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM public.comercial_etapas WHERE funil_id = $1 AND nome = $2)`, [funnelId, nome, cor, posicao]);
 
   const duplicateStages = await pool.query(`
@@ -222,7 +222,7 @@ async function resendCommercialInvite(userId) {
   if (!clean(row.email) || !validEmail(row.email)) { const error = new Error("usuario_sem_email_valido"); error.statusCode = 400; throw error; }
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = inviteTokenHash(token);
-  const updated = await pool.query(`UPDATE public.comercial_usuarios SET convite_token_hash = $2, convite_expira_em = NOW() + ($3 * INTERVAL '1 hour'), convite_enviado_em = NULL, atualizado_em = NOW() WHERE id = $1 RETURNING *`, [String(userId), tokenHash, inviteTtlHours()]);
+  const updated = await pool.query(`UPDATE public.comercial_usuarios SET senha_hash = NULL, senha_criada_em = NULL, convite_token_hash = $2, convite_expira_em = NOW() + ($3 * INTERVAL '1 hour'), convite_enviado_em = NULL, atualizado_em = NOW() WHERE id = $1 RETURNING *`, [String(userId), tokenHash, inviteTtlHours()]);
   await sendCommercialInviteEmail({ email: row.email, nome: row.nome, token, idempotencyKey: `flash-comercial-invite-${tokenHash}` });
   const sent = await pool.query(`UPDATE public.comercial_usuarios SET convite_enviado_em = NOW(), atualizado_em = NOW() WHERE id = $1 RETURNING *`, [String(userId)]);
   return userSummary(sent.rows[0] || updated.rows[0]);
