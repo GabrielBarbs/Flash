@@ -72,9 +72,6 @@ async function ensureCommercialSchema() {
       ADD COLUMN IF NOT EXISTS convite_expira_em TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS convite_enviado_em TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS senha_criada_em TIMESTAMPTZ;
-     ALTER TABLE public.comercial_leads
-       ADD COLUMN IF NOT EXISTS opa_atendimento_id TEXT,
-       ADD COLUMN IF NOT EXISTS opa_cliente_id TEXT;
     CREATE TABLE IF NOT EXISTS public.comercial_funis (
       id BIGSERIAL PRIMARY KEY,
       nome TEXT NOT NULL,
@@ -105,6 +102,9 @@ async function ensureCommercialSchema() {
       criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ALTER TABLE public.comercial_leads
+      ADD COLUMN IF NOT EXISTS opa_atendimento_id TEXT,
+      ADD COLUMN IF NOT EXISTS opa_cliente_id TEXT;
     CREATE TABLE IF NOT EXISTS public.comercial_negocios (
       id BIGSERIAL PRIMARY KEY,
       lead_id BIGINT NOT NULL REFERENCES public.comercial_leads(id) ON DELETE CASCADE,
