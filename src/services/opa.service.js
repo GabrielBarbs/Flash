@@ -17,28 +17,45 @@ function errorWithCode(code, message, statusCode = 503) {
   return error;
 }
 
-function requireConfiguration() {
+function urlTemplate() {
+  return clean(process.env.OPA_ATTENDANCE_URL_TEMPLATE);
+}
+
+function requireBaseConfiguration() {
   if (!enabled()) {
     throw errorWithCode("opa_integracao_desativada", "A integração com o OPA ainda está desativada.");
   }
+  if (!urlTemplate()) {
+    throw errorWithCode("opa_rota_ausente", "A rota direta no OPA ainda não foi configurada.");
+  }
+}
+
+function requireAttendanceConfiguration() {
+  requireBaseConfiguration();
   if (!clean(process.env.OPA_API_TOKEN)) {
     throw errorWithCode("opa_api_token_ausente", "A integração com o OPA está sem token de API.");
   }
-  if (!clean(process.env.OPA_ATTENDANCE_URL_TEMPLATE)) {
-    throw errorWithCode("opa_rota_atendimento_ausente", "A rota direta do atendimento no OPA ainda não foi configurada.");
-  }
 }
 
-function attendanceUrl(id) {
-  const template = clean(process.env.OPA_ATTENDANCE_URL_TEMPLATE);
-  const encodedId = encodeURIComponent(String(id));
+function usesCustomerIdTemplate() {
+  return urlTemplate().includes("{customerId}");
+}
+
+function directUrl({ attendanceId, customerId }) {
+  const template = urlTemplate();
+  const usesCustomerId = usesCustomerIdTemplate();
+  const encodedAttendanceId = attendanceId ? encodeURIComponent(String(attendanceId)) : "";
+  const encodedCustomerId = customerId ? encodeURIComponent(String(customerId)) : "";
+  const genericId = usesCustomerId ? encodedCustomerId : encodedAttendanceId;
+
   return template
-    .replace(/\{id\}/g, encodedId)
-    .replace(/\{attendanceId\}/g, encodedId);
+    .replace(/\{customerId\}/g, encodedCustomerId)
+    .replace(/\{attendanceId\}/g, encodedAttendanceId)
+    .replace(/\{id\}/g, genericId);
 }
 
 async function getOpaAttendance(id) {
-  requireConfiguration();
+  requireAttendanceConfiguration();
   const attendanceId = clean(id);
   if (!attendanceId) {
     throw errorWithCode("opa_atendimento_ausente", "Este lead ainda não possui um atendimento vinculado no OPA.", 404);
@@ -64,7 +81,7 @@ async function getOpaAttendance(id) {
 }
 
 async function openOpaAction({ lead, channel }) {
-  requireConfiguration();
+  requireBaseConfiguration();
   const campos = lead?.campos && typeof lead.campos === "object" ? lead.campos : {};
   const attendanceId = clean(
     lead?.opaAtendimentoId ||
@@ -72,13 +89,26 @@ async function openOpaAction({ lead, channel }) {
     campos.customerServiceId ||
     campos.atendimentoOpaId
   );
+  const customerId = clean(
+    lead?.opaClienteId ||
+    campos.opaClienteId ||
+    campos.clienteId ||
+    campos.customerId
+  );
 
-  await getOpaAttendance(attendanceId);
+  if (usesCustomerIdTemplate()) {
+    if (!customerId) {
+      throw errorWithCode("opa_cliente_ausente", "Este lead ainda não possui um cliente vinculado no OPA.", 404);
+    }
+  } else {
+    await getOpaAttendance(attendanceId);
+  }
 
   return {
     channel: clean(channel) || "whatsapp",
-    atendimentoId,
-    url: attendanceUrl(attendanceId),
+    atendimentoId: attendanceId,
+    clienteId: customerId,
+    url: directUrl({ attendanceId, customerId }),
   };
 }
 
