@@ -365,11 +365,14 @@ async function commercialRequestWithBody(path, method, body) {
   return data;
 }
 
-export function loginCommercial(pontoId) { return requestWithBody("/api/comercial/login", "POST", { pontoId }); }
+export function loginCommercial(pontoId, senha = "") { return requestWithBody("/api/comercial/login", "POST", { pontoId, senha }); }
+export function getCommercialInvite(token) { return commercialRequest("/api/comercial/convite?token=" + encodeURIComponent(token)); }
+export function activateCommercialInvite(token, senha) { return requestWithBody("/api/comercial/convite/ativar", "POST", { token, senha }); }
 export function getCommercialBoard() { return commercialRequest("/api/comercial/board"); }
 export function createCommercialLead(payload) { return commercialRequestWithBody("/api/comercial/leads", "POST", payload); }
 export function createCommercialDeal(payload) { return commercialRequestWithBody("/api/comercial/negocios", "POST", payload); }
 export function createCommercialActivity(payload) { return commercialRequestWithBody("/api/comercial/atividades", "POST", payload); }
 export function createCommercialStage(payload) { return commercialRequestWithBody("/api/comercial/etapas", "POST", payload); }
 export function createCommercialUser(payload) { return commercialRequestWithBody("/api/comercial/usuarios", "POST", payload); }
+export function resendCommercialInvite(id) { return commercialRequestWithBody("/api/comercial/usuarios/" + encodeURIComponent(id) + "/convite", "POST", {}); }
 export function moveCommercialDeal(id, etapaId) { return commercialRequestWithBody("/api/comercial/negocios/" + encodeURIComponent(id) + "/etapa", "PATCH", { etapaId }); }

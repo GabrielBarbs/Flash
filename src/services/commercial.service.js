@@ -1,11 +1,34 @@
+const crypto = require("crypto");
 const { Pool } = require("pg");
 const { db } = require("../config/env");
 const { authUser, createToken } = require("./auth.service");
+const { sendCommercialInviteEmail } = require("./email.service");
 
 const pool = new Pool(db);
 const COMMERCIAL_ROLES = new Set(["admin", "gestor", "vendedor"]);
 
 function clean(value) { return value == null ? "" : String(value).trim(); }
+
+function passwordHash(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(String(password), salt, 64, { N: 16384, r: 8, p: 1 });
+  return "scrypt$" + salt + "$" + derived.toString("hex");
+}
+function passwordMatches(password, stored) {
+  const [algorithm, salt, expected] = String(stored || "").split("$");
+  if (algorithm !== "scrypt" || !salt || !expected) return false;
+  const actual = crypto.scryptSync(String(password), salt, 64, { N: 16384, r: 8, p: 1 });
+  const expectedBuffer = Buffer.from(expected, "hex");
+  return expectedBuffer.length === actual.length && crypto.timingSafeEqual(expectedBuffer, actual);
+}
+function inviteTokenHash(token) {
+  return crypto.createHash("sha256").update(String(token || "")).digest("hex");
+}
+function inviteTtlHours() {
+  const value = Number(process.env.COMMERCIAL_INVITE_TTL_HOURS || 48);
+  return Number.isFinite(value) && value > 0 ? Math.min(value, 168) : 48;
+}
+function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean(value)); }
 function jsonValue(value) { return value && typeof value === "object" ? value : {}; }
 function normalizeRole(value) { const role = clean(value).toLowerCase(); return COMMERCIAL_ROLES.has(role) ? role : "vendedor"; }
 function numberValue(value) {
@@ -17,7 +40,7 @@ function numberValue(value) {
   return Number.isFinite(result) ? result : 0;
 }
 
-function userSummary(row) { return { id: String(row.id), pontoId: clean(row.ponto_id), nome: clean(row.nome), perfil: normalizeRole(row.perfil), ativo: Boolean(row.ativo) }; }
+function userSummary(row) { return { id: String(row.id), pontoId: clean(row.ponto_id), nome: clean(row.nome), email: clean(row.email), perfil: normalizeRole(row.perfil), ativo: Boolean(row.ativo), senhaCriada: Boolean(row.senha_hash), conviteEnviadoEm: row.convite_enviado_em || null }; }
 function stageSummary(row) { return { id: String(row.id), funilId: String(row.funil_id), nome: clean(row.nome), cor: clean(row.cor), posicao: Number(row.posicao) || 0 }; }
 function leadSummary(row) { return { id: String(row.id), nome: clean(row.nome), empresa: clean(row.empresa), telefone: clean(row.telefone), email: clean(row.email), origem: clean(row.origem), campos: row.campos || {}, criadoEm: row.criado_em }; }
 function dealSummary(row) { return { id: String(row.id), leadId: String(row.lead_id), funilId: String(row.funil_id), etapaId: String(row.etapa_id), titulo: clean(row.titulo), valor: Number(row.valor) || 0, prioridade: clean(row.prioridade) || "normal", responsavelId: row.responsavel_id ? String(row.responsavel_id) : "", responsavelNome: clean(row.responsavel_nome), leadNome: clean(row.lead_nome), leadEmpresa: clean(row.lead_empresa), etapaNome: clean(row.etapa_nome), opaResumo: clean(row.opa_resumo), proximaAcao: clean(row.proxima_acao), campos: row.campos || {}, criadoEm: row.criado_em, atualizadoEm: row.atualizado_em }; }
@@ -31,10 +54,23 @@ async function ensureCommercialSchema() {
       nome TEXT NOT NULL DEFAULT '',
       perfil TEXT NOT NULL DEFAULT 'vendedor',
       ativo BOOLEAN NOT NULL DEFAULT TRUE,
+      email TEXT NOT NULL DEFAULT '',
+      senha_hash TEXT,
+      convite_token_hash TEXT,
+      convite_expira_em TIMESTAMPTZ,
+      convite_enviado_em TIMESTAMPTZ,
+      senha_criada_em TIMESTAMPTZ,
       criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       CONSTRAINT comercial_usuarios_perfil_check CHECK (perfil IN ('admin', 'gestor', 'vendedor'))
     );
+    ALTER TABLE public.comercial_usuarios
+      ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS senha_hash TEXT,
+      ADD COLUMN IF NOT EXISTS convite_token_hash TEXT,
+      ADD COLUMN IF NOT EXISTS convite_expira_em TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS convite_enviado_em TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS senha_criada_em TIMESTAMPTZ;
     CREATE TABLE IF NOT EXISTS public.comercial_funis (
       id BIGSERIAL PRIMARY KEY,
       nome TEXT NOT NULL,
@@ -113,8 +149,8 @@ async function ensureCommercialSchema() {
   const funnel = await pool.query(`INSERT INTO public.comercial_funis (nome, slug) VALUES ('Pipeline de vendas', 'pipeline-vendas') ON CONFLICT (slug) DO UPDATE SET ativo = TRUE RETURNING id`);
   const funnelId = funnel.rows[0]?.id || (await pool.query(`SELECT id FROM public.comercial_funis WHERE slug = 'pipeline-vendas' LIMIT 1`)).rows[0]?.id;
   const defaults = [["Novo lead", "#2563eb", 1], ["Qualificação", "#7c3aed", 2], ["Proposta enviada", "#d97706", 3], ["Negociação", "#059669", 4], ["Fechado ganho", "#64748b", 5]];
-  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Qualifica%o')`, ["Qualificação", funnelId, "Qualifica\uFFFD\uFFFDo"]);
-  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Negocia%o')`, ["Negociação", funnelId, "Negocia\uFFFD\uFFFDo"]);
+  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Qualifica%')`, ["Qualificação", funnelId, "Qualificacao"]);
+  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Negocia%')`, ["Negociação", funnelId, "Negociacao"]);
   for (const [nome, cor, posicao] of defaults) await pool.query(`INSERT INTO public.comercial_etapas (funil_id, nome, cor, posicao) SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM public.comercial_etapas WHERE funil_id = $1 AND nome = $2)`, [funnelId, nome, cor, posicao]);
 
   const duplicateStages = await pool.query(`
@@ -130,13 +166,81 @@ async function ensureCommercialSchema() {
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_comercial_etapas_funil_nome ON public.comercial_etapas(funil_id, nome)`);
 }
 
-async function getCommercialUserByPointId(pontoId) { const result = await pool.query(`SELECT * FROM public.comercial_usuarios WHERE ponto_id = $1 AND ativo = TRUE LIMIT 1`, [clean(pontoId)]); return result.rows[0] ? userSummary(result.rows[0]) : null; }
+async function getCommercialUserRowByPointId(pontoId) {
+  const result = await pool.query(`SELECT * FROM public.comercial_usuarios WHERE ponto_id = $1 AND ativo = TRUE LIMIT 1`, [clean(pontoId)]);
+  return result.rows[0] || null;
+}
+async function getCommercialUserByPointId(pontoId) {
+  const row = await getCommercialUserRowByPointId(pontoId);
+  return row ? userSummary(row) : null;
+}
 async function authCommercial(req) { const tokenUser = authUser(req); if (!tokenUser) return null; return getCommercialUserByPointId(tokenUser.pontoId); }
 function commercialToken(user) { return createToken({ id: user.id, pontoId: user.pontoId, nome: user.nome, perfil: user.perfil }); }
-async function loginCommercial(pontoId) { const user = await getCommercialUserByPointId(pontoId); if (!user) { const error = new Error("id_comercial_nao_cadastrado"); error.statusCode = 401; throw error; } return { user, token: commercialToken(user) }; }
+async function loginCommercial(pontoId, senha = "") {
+  const row = await getCommercialUserRowByPointId(pontoId);
+  if (!row) { const error = new Error("id_comercial_nao_cadastrado"); error.statusCode = 401; throw error; }
+  if (row.senha_hash && !passwordMatches(senha, row.senha_hash)) {
+    const error = new Error("senha_comercial_invalida");
+    error.statusCode = 401;
+    throw error;
+  }
+  const user = userSummary(row);
+  return { user, token: commercialToken(user) };
+}
 
 async function listCommercialUsers() { const result = await pool.query(`SELECT * FROM public.comercial_usuarios ORDER BY ativo DESC, nome ASC`); return result.rows.map(userSummary); }
-async function createCommercialUser(input = {}) { const pontoId = clean(input.pontoId); const nome = clean(input.nome); const perfil = normalizeRole(input.perfil); if (!pontoId || !nome) { const error = new Error("ponto_id_e_nome_obrigatorios"); error.statusCode = 400; throw error; } try { const result = await pool.query(`INSERT INTO public.comercial_usuarios (ponto_id, nome, perfil) VALUES ($1, $2, $3) RETURNING *`, [pontoId, nome, perfil]); return userSummary(result.rows[0]); } catch (error) { if (error.code === "23505") { const duplicate = new Error("id_comercial_ja_cadastrado"); duplicate.statusCode = 409; throw duplicate; } throw error; } }
+async function createCommercialUser(input = {}) {
+  const pontoId = clean(input.pontoId);
+  const nome = clean(input.nome);
+  const email = clean(input.email).toLowerCase();
+  const perfil = normalizeRole(input.perfil);
+  if (!pontoId || !nome || !email) { const error = new Error("id_nome_e_email_obrigatorios"); error.statusCode = 400; throw error; }
+  if (!validEmail(email)) { const error = new Error("email_comercial_invalido"); error.statusCode = 400; throw error; }
+
+  const token = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = inviteTokenHash(token);
+  const result = await pool.query(
+    `INSERT INTO public.comercial_usuarios (ponto_id, nome, email, perfil, convite_token_hash, convite_expira_em)
+     VALUES ($1, $2, $3, $4, $5, NOW() + ($6 * INTERVAL '1 hour')) RETURNING *`,
+    [pontoId, nome, email, perfil, tokenHash, inviteTtlHours()]
+  );
+  try {
+    await sendCommercialInviteEmail({ email, nome, token, idempotencyKey: `flash-comercial-invite-${tokenHash}` });
+    const updated = await pool.query(`UPDATE public.comercial_usuarios SET convite_enviado_em = NOW(), atualizado_em = NOW() WHERE id = $1 RETURNING *`, [result.rows[0].id]);
+    return userSummary(updated.rows[0]);
+  } catch (error) {
+    error.inviteUserId = String(result.rows[0].id);
+    throw error;
+  }
+}
+async function resendCommercialInvite(userId) {
+  const current = await pool.query(`SELECT * FROM public.comercial_usuarios WHERE id = $1 AND ativo = TRUE LIMIT 1`, [String(userId)]);
+  const row = current.rows[0];
+  if (!row) { const error = new Error("usuario_comercial_nao_encontrado"); error.statusCode = 404; throw error; }
+  if (!clean(row.email) || !validEmail(row.email)) { const error = new Error("usuario_sem_email_valido"); error.statusCode = 400; throw error; }
+  const token = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = inviteTokenHash(token);
+  const updated = await pool.query(`UPDATE public.comercial_usuarios SET senha_hash = NULL, senha_criada_em = NULL, convite_token_hash = $2, convite_expira_em = NOW() + ($3 * INTERVAL '1 hour'), convite_enviado_em = NULL, atualizado_em = NOW() WHERE id = $1 RETURNING *`, [String(userId), tokenHash, inviteTtlHours()]);
+  await sendCommercialInviteEmail({ email: row.email, nome: row.nome, token, idempotencyKey: `flash-comercial-invite-${tokenHash}` });
+  const sent = await pool.query(`UPDATE public.comercial_usuarios SET convite_enviado_em = NOW(), atualizado_em = NOW() WHERE id = $1 RETURNING *`, [String(userId)]);
+  return userSummary(sent.rows[0] || updated.rows[0]);
+}
+async function getCommercialInvite(token) {
+  const tokenHash = inviteTokenHash(token);
+  const result = await pool.query(`SELECT id, nome, email, convite_expira_em FROM public.comercial_usuarios WHERE convite_token_hash = $1 AND ativo = TRUE AND convite_expira_em > NOW() LIMIT 1`, [tokenHash]);
+  if (!result.rows[0]) return null;
+  return { nome: clean(result.rows[0].nome), email: clean(result.rows[0].email), expiraEm: result.rows[0].convite_expira_em };
+}
+async function activateCommercialInvite(token, senha) {
+  const normalizedToken = clean(token);
+  const password = String(senha || "");
+  if (password.length < 8) { const error = new Error("senha_deve_ter_8_caracteres"); error.statusCode = 400; throw error; }
+  const tokenHash = inviteTokenHash(normalizedToken);
+  const current = await pool.query(`SELECT * FROM public.comercial_usuarios WHERE convite_token_hash = $1 AND ativo = TRUE AND convite_expira_em > NOW() LIMIT 1`, [tokenHash]);
+  if (!current.rows[0]) { const error = new Error("convite_invalido_ou_expirado"); error.statusCode = 400; throw error; }
+  const result = await pool.query(`UPDATE public.comercial_usuarios SET senha_hash = $2, senha_criada_em = NOW(), convite_token_hash = NULL, convite_expira_em = NULL, atualizado_em = NOW() WHERE id = $1 RETURNING *`, [current.rows[0].id, passwordHash(password)]);
+  return userSummary(result.rows[0]);
+}
 
 async function boardData() {
   const funnel = await pool.query(`SELECT * FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`);
@@ -177,5 +281,5 @@ async function registerOpaEvent(input = {}) {
   } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; } finally { client.release(); }
 }
 
-module.exports = { ensureCommercialSchema, authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent };
+module.exports = { ensureCommercialSchema, authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent };
 

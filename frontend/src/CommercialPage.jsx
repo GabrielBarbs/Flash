@@ -33,10 +33,13 @@ import {
   createCommercialDeal,
   createCommercialLead,
   createCommercialStage,
+  activateCommercialInvite,
   createCommercialUser,
   getCommercialBoard,
+  getCommercialInvite,
   loginCommercial,
   moveCommercialDeal,
+  resendCommercialInvite,
 } from "./api";
 import "./commercial.css";
 
@@ -110,8 +113,71 @@ function MoveStageIcon(props) {
   return <ArrowLeft {...props} className="commercial-stage-icon" />;
 }
 
+function CommercialInvitePage({ token }) {
+  const [invite, setInvite] = useState(null);
+  const [form, setForm] = useState({ senha: "", confirmacao: "" });
+  const [state, setState] = useState({ loading: true, submitting: false, error: "", done: false });
+
+  useEffect(() => {
+    let active = true;
+    getCommercialInvite(token)
+      .then((data) => { if (active) setInvite(data.convite); })
+      .catch((error) => { if (active) setState({ loading: false, submitting: false, error: error.message || "Convite inválido ou expirado.", done: false }); })
+      .finally(() => { if (active) setState((current) => ({ ...current, loading: false })); });
+    return () => { active = false; };
+  }, [token]);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (form.senha.length < 8) {
+      setState((current) => ({ ...current, error: "A senha precisa ter pelo menos 8 caracteres." }));
+      return;
+    }
+    if (form.senha !== form.confirmacao) {
+      setState((current) => ({ ...current, error: "As senhas não coincidem." }));
+      return;
+    }
+    setState((current) => ({ ...current, submitting: true, error: "" }));
+    try {
+      await activateCommercialInvite(token, form.senha);
+      setState((current) => ({ ...current, submitting: false, done: true }));
+    } catch (error) {
+      setState((current) => ({ ...current, submitting: false, error: error.message || "Não foi possível criar sua senha." }));
+    }
+  }
+
+  function goToLogin() {
+    window.history.replaceState({}, "", "/index.html?area=comercial");
+    window.localStorage.setItem("flash_active_module", "comercial");
+    window.location.reload();
+  }
+
+  if (state.loading) return <div className="commercial-auth-page"><div className="commercial-auth-card"><span className="commercial-kicker">Convite comercial</span><h1>Validando convite...</h1></div></div>;
+  if (state.done) return <div className="commercial-auth-page"><div className="commercial-auth-card"><div className="commercial-auth-icon"><Check size={25} /></div><span className="commercial-kicker">Acesso ativado</span><h1>Senha criada com sucesso</h1><p>Agora você já pode entrar no Flash Comercial com seu ID e sua senha.</p><button type="button" className="commercial-primary-button" onClick={goToLogin}>Ir para o login</button></div></div>;
+
+  return (
+    <div className="commercial-auth-page">
+      <div className="commercial-auth-card">
+        <div className="commercial-auth-brand"><FlashLogo /></div>
+        <div className="commercial-auth-icon"><ShieldCheck size={25} /></div>
+        <span className="commercial-kicker">Convite comercial</span>
+        <h1>Criar sua senha</h1>
+        {invite && <p>Olá, <strong>{invite.nome}</strong>. Crie a senha para acessar o Flash Comercial pelo e-mail <strong>{invite.email}</strong>.</p>}
+        {!invite && <div className="commercial-error" role="alert">{state.error || "Convite inválido ou expirado."}</div>}
+        {invite && <form onSubmit={submit}>
+          <label className="commercial-field"><span>Nova senha *</span><input autoFocus type="password" autoComplete="new-password" value={form.senha} onChange={(event) => setForm({ ...form, senha: event.target.value })} placeholder="Mínimo de 8 caracteres" /></label>
+          <label className="commercial-field"><span>Confirmar senha *</span><input type="password" autoComplete="new-password" value={form.confirmacao} onChange={(event) => setForm({ ...form, confirmacao: event.target.value })} /></label>
+          {state.error && <div className="commercial-error" role="alert">{state.error}</div>}
+          <button className="commercial-primary-button" disabled={state.submitting}>{state.submitting ? "Ativando acesso..." : "Criar senha e ativar acesso"}</button>
+        </form>}
+      </div>
+    </div>
+  );
+}
+
 function CommercialLogin({ onLogin }) {
   const [pontoId, setPontoId] = useState("");
+  const [senha, setSenha] = useState("");
   const [state, setState] = useState({ loading: false, error: "" });
 
   async function submit(event) {
@@ -122,7 +188,7 @@ function CommercialLogin({ onLogin }) {
     }
     setState({ loading: true, error: "" });
     try {
-      const data = await loginCommercial(pontoId.trim());
+      const data = await loginCommercial(pontoId.trim(), senha);
       window.localStorage.setItem(SESSION_KEY, JSON.stringify(data.user));
       window.localStorage.setItem(TOKEN_KEY, data.token);
       onLogin({ user: data.user, token: data.token });
@@ -141,10 +207,11 @@ function CommercialLogin({ onLogin }) {
         <p>Organize os leads, negócios e conversas do OPA em um único lugar.</p>
         <form onSubmit={submit}>
           <label className="commercial-field"><span>ID do usuário comercial</span><input autoFocus inputMode="numeric" value={pontoId} onChange={(event) => setPontoId(event.target.value)} placeholder="Digite seu ID" /></label>
+          <label className="commercial-field"><span>Senha</span><input type="password" autoComplete="current-password" value={senha} onChange={(event) => setSenha(event.target.value)} placeholder="Digite sua senha" /></label>
           {state.error && <div className="commercial-error" role="alert">{state.error}</div>}
           <button className="commercial-primary-button" disabled={state.loading}>{state.loading ? "Validando..." : "Entrar no Comercial"}</button>
         </form>
-        <small>Seu acesso · separado da Área técnica, mas vinculado ao ambiente interno da Flash.</small>
+        <small>Seu acesso é separado da Área técnica. Usuários convidados criam a senha pelo link recebido no e-mail.</small>
       </div>
     </div>
   );
@@ -230,7 +297,26 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
     await loadBoard();
   }
   async function submitCreateStage(payload) { await createCommercialStage(payload); setModal(null); setFeedback("Etapa criada."); await loadBoard(); }
-  async function submitCreateUser(payload) { await createCommercialUser(payload); setModal(null); setFeedback("Usuário comercial criado."); await loadBoard(); }
+  async function submitCreateUser(payload) {
+    try {
+      await createCommercialUser(payload);
+      setModal(null);
+      setFeedback("Usuário criado. O convite foi enviado por e-mail.");
+      await loadBoard();
+    } catch (error) {
+      setFeedback(error.message || "Usuário criado, mas não foi possível enviar o convite. Verifique a configuração do Resend.");
+      await loadBoard();
+    }
+  }
+  async function submitResendInvite(userId) {
+    try {
+      await resendCommercialInvite(userId);
+      setFeedback("Convite reenviado por e-mail.");
+      await loadBoard();
+    } catch (error) {
+      setFeedback(error.message || "Não foi possível reenviar o convite. Verifique a configuração do Resend.");
+    }
+  }
 
   async function moveDeal(dealId, etapaId) {
     try { await moveCommercialDeal(dealId, etapaId); setFeedback("Negócio movido e mudança registrada no histórico."); await loadBoard(); } catch (error) { setFeedback(error.message || "Não foi possível mover o negócio."); }
@@ -271,7 +357,7 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
         <div className="commercial-page">
           <div className="commercial-heading"><div><span className="commercial-kicker"><i />Operação comercial</span><h1>Pipeline de vendas</h1><p>Gerencie oportunidades, atividades e histórico comercial em um só lugar.</p></div><div className="commercial-heading-actions"><button type="button" className="commercial-secondary-button" onClick={() => setModal("lead")}><UserPlus size={16} />Novo lead</button><button type="button" className="commercial-secondary-button" onClick={() => setModal("team")}><Users size={16} />Equipe</button><button type="button" className="commercial-primary-button" onClick={() => setModal("deal")}><Plus size={16} />Novo negócio</button></div></div>
           <section className="commercial-kpis" aria-label="Resumo comercial"><Kpi icon={BriefcaseBusiness} label="Negócios ativos" value={board.negocios.length} helper="no pipeline" tone="blue" /><Kpi icon={CircleDollarSign} label="Valor em potencial" value={money(pipelineValue)} helper="todos os negócios" tone="green" /><Kpi icon={CalendarClock} label="Atividades hoje" value={activitiesToday} helper={`${board.atividades.length} no total`} tone="amber" /><Kpi icon={Clock3} label="Ações pendentes" value={board.atividades.filter((item) => !item.concluida).length} helper="acompanhar equipe" tone="red" /></section>
-          <div className="commercial-toolbar"><div className="commercial-tabs"><button type="button" className={view === "pipeline" ? "is-active" : ""} onClick={() => setView("pipeline")}>Pipeline</button><button type="button" className={view === "activities" ? "is-active" : ""} onClick={() => setView("activities")}>Atividades <b>{board.atividades.length}</b></button><button type="button" className={view === "leads" ? "is-active" : ""} onClick={() => setView("leads")}>Leads</button></div><div className="commercial-toolbar-actions"><label className="commercial-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar negócio ou lead" /></label><select className="commercial-filter" value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)} aria-label="Filtrar por responsável"><option value="todos">Todos responsóveis</option>{board.usuarios.map((user) => <option key={user.id} value={user.id}>{user.nome}</option>)}</select><button type="button" className={`commercial-icon-button bordered ${filterOpen ? "is-active" : ""}`} aria-label="Filtros" onClick={() => setFilterOpen((current) => !current)}><SlidersHorizontal size={16} /></button></div></div>
+          <div className="commercial-toolbar"><div className="commercial-tabs"><button type="button" className={view === "pipeline" ? "is-active" : ""} onClick={() => setView("pipeline")}>Pipeline</button><button type="button" className={view === "activities" ? "is-active" : ""} onClick={() => setView("activities")}>Atividades <b>{board.atividades.length}</b></button><button type="button" className={view === "leads" ? "is-active" : ""} onClick={() => setView("leads")}>Leads</button></div><div className="commercial-toolbar-actions"><label className="commercial-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar negócio ou lead" /></label><select className="commercial-filter" value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)} aria-label="Filtrar por responsável"><option value="todos">Todos responsáveis</option>{board.usuarios.map((user) => <option key={user.id} value={user.id}>{user.nome}</option>)}</select><button type="button" className={`commercial-icon-button bordered ${filterOpen ? "is-active" : ""}`} aria-label="Filtros" onClick={() => setFilterOpen((current) => !current)}><SlidersHorizontal size={16} /></button></div></div>
           {filterOpen && <div className="commercial-filter-panel"><label><span>Etapa</span><select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="todos">Todas as etapas</option>{board.etapas.map((stage) => <option key={stage.id} value={stage.id}>{stage.nome}</option>)}</select></label><label><span>Prioridade</span><select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}><option value="todos">Todas</option><option value="alta">Quente</option><option value="media">Morno</option><option value="normal">Normal</option></select></label><label><span>Origem</span><select value={originFilter} onChange={(event) => setOriginFilter(event.target.value)}><option value="todos">Todas as origens</option>{[...new Set(board.leads.map((lead) => lead.origem).filter(Boolean))].map((origin) => <option key={origin} value={origin}>{origin}</option>)}</select></label><button type="button" className="commercial-text-button" onClick={resetFilters}>Limpar filtros</button></div>}
           {loading ? <div className="commercial-loading">Carregando dados comerciais...</div> : view === "pipeline" ? <section className="commercial-pipeline"><div className="commercial-pipeline-head"><span><i />{board.funil?.nome || "Pipeline de vendas"} <small>Dados atuais</small></span><button type="button" className="commercial-text-button" onClick={() => setModal("stage")}><Plus size={14} />Nova etapa</button></div>{!board.negocios.length && <div className="commercial-empty-board"><div className="commercial-empty-board-icon"><ClipboardList size={20} /></div><div><strong>Seu pipeline começa com um lead qualificado.</strong><p>Cadastre o contato, registre a origem e transforme-o em negócio quando houver uma oportunidade.</p></div><div className="commercial-empty-board-actions"><button type="button" className="commercial-secondary-button" onClick={() => setModal("lead")}><UserPlus size={15} />Cadastrar lead</button><button type="button" className="commercial-primary-button" onClick={() => setModal("deal")}><Plus size={15} />Criar negócio</button></div></div>}<div className="commercial-kanban">{board.etapas.map((stage) => { const deals = filteredDeals.filter((deal) => String(deal.etapaId) === String(stage.id)); return <section className="commercial-column" key={stage.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => handleDrop(event, stage.id)}><header><div><i style={{ background: stage.cor || "#2563eb" }} />{stage.nome}<b>{deals.length}</b></div><small>{money(deals.reduce((sum, item) => sum + Number(item.valor || 0), 0))}</small></header><div className="commercial-deal-stack">{deals.map((deal) => <DealCard key={deal.id} deal={deal} selected={String(selected?.id) === String(deal.id)} onSelect={openDeal} onDragStart={(event, id) => event.dataTransfer.setData("text/plain", id)} />)}</div><button type="button" className="commercial-column-add" onClick={() => setModal("deal")}><Plus size={14} />Adicionar negócio</button></section>; })}</div></section> : view === "activities" ? <ActivitiesView activities={board.atividades} /> : <LeadsView leads={filteredLeads} onCreate={() => setModal("lead")} />}
         </div>
@@ -284,7 +370,7 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
       {modal === "lead" && <LeadModal onClose={() => setModal(null)} onSubmit={submitCreateLead} />}
       {modal === "activity" && <ActivityModal leads={board.leads} negocios={board.negocios} defaultNegocioId={selected?.id || ""} defaultLeadId={selected?.leadId || ""} onClose={() => setModal(null)} onSubmit={submitCreateActivity} />}
       {modal === "stage" && <StageModal onClose={() => setModal(null)} onSubmit={submitCreateStage} />}
-      {modal === "team" && <TeamModal usuarios={board.usuarios} onClose={() => setModal(null)} onSubmit={submitCreateUser} />}
+      {modal === "team" && <TeamModal usuarios={board.usuarios} onClose={() => setModal(null)} onSubmit={submitCreateUser} onResend={submitResendInvite} />}
     </div>
   );
 }
@@ -338,7 +424,7 @@ function ActivityModal({ leads = [], negocios = [], defaultNegocioId = "", defau
   return <Modal title="Registrar atividade" kicker="Histórico comercial" onClose={onClose}><form className="commercial-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}>{!contextLocked && <><FormField label="Vincular a negócio"><select value={form.negocioId} onChange={(event) => selectDeal(event.target.value)}><option value="">Somente no lead ou na equipe</option>{negocios.map((deal) => <option key={deal.id} value={deal.id}>{deal.titulo || deal.leadNome}</option>)}</select></FormField>{!linkedDeal && <FormField label="Vincular a lead"><select value={form.leadId} onChange={(event) => setForm({ ...form, leadId: event.target.value })}><option value="">Sem lead vinculado</option>{leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.nome}</option>)}</select></FormField>}</>}<FormField label="Tipo de ação"><select value={form.tipo} onChange={(event) => setForm({ ...form, tipo: event.target.value })}><option value="call">Ligação</option><option value="opa_message">Conversa OPA</option><option value="task">Tarefa</option><option value="meeting">Reunião</option><option value="note">Nota</option></select></FormField><FormField label="Título da ação *"><input required value={form.titulo} onChange={(event) => setForm({ ...form, titulo: event.target.value })} placeholder="Ex.: Ligar para confirmar a instalação" /></FormField><FormField label="Resumo"><textarea rows="4" value={form.resumo} onChange={(event) => setForm({ ...form, resumo: event.target.value })} placeholder="O que aconteceu ou qual é o próximo passo?" /></FormField><FormField label="Prazo"><input type="datetime-local" value={form.prazo} onChange={(event) => setForm({ ...form, prazo: event.target.value })} /></FormField><ModalFooter onClose={onClose} label="Salvar atividade" /></form></Modal>;
 }
 function StageModal({ onClose, onSubmit }) { const [form, setForm] = useState({ nome: "", cor: "#2563eb" }); return <Modal title="Nova etapa" kicker="Pipeline" onClose={onClose}><form className="commercial-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><FormField label="Nome da etapa *"><input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} placeholder="Ex.: Visita técnica" /></FormField><FormField label="Cor"><input type="color" value={form.cor} onChange={(event) => setForm({ ...form, cor: event.target.value })} /></FormField><ModalFooter onClose={onClose} label="Adicionar etapa" /></form></Modal>; }
-function TeamModal({ usuarios, onClose, onSubmit }) { const [form, setForm] = useState({ pontoId: "", nome: "", perfil: "vendedor" }); return <Modal title="Equipe e permissões" kicker="Acesso comercial" onClose={onClose}><div className="commercial-team-list">{usuarios.map((user) => <div key={user.id}><span className="commercial-avatar">{initials(user.nome)}</span><div><strong>{user.nome}</strong><small>{roleLabel(user.perfil)} · ID {user.pontoId}</small></div><span className="commercial-team-active">Ativo</span></div>)}</div><form className="commercial-form commercial-team-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><strong className="commercial-form-heading">Criar novo usuário</strong><FormField label="ID do usuário *"><input required inputMode="numeric" value={form.pontoId} onChange={(event) => setForm({ ...form, pontoId: event.target.value })} /></FormField><FormField label="Nome completo *"><input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} /></FormField><FormField label="Papel"><select value={form.perfil} onChange={(event) => setForm({ ...form, perfil: event.target.value })}><option value="vendedor">Vendedor</option><option value="gestor">Gestor</option><option value="admin">Administrador</option></select></FormField><ModalFooter onClose={onClose} label="Criar usuário" /></form></Modal>; }
+function TeamModal({ usuarios, onClose, onSubmit, onResend }) { const [form, setForm] = useState({ pontoId: "", nome: "", email: "", perfil: "vendedor" }); return <Modal title="Equipe e permissões" kicker="Acesso comercial" onClose={onClose}><div className="commercial-team-list">{usuarios.map((user) => <div key={user.id}><span className="commercial-avatar">{initials(user.nome)}</span><div><strong>{user.nome}</strong><small>{roleLabel(user.perfil)} · ID {user.pontoId} · {user.email || "Sem e-mail"}</small></div><span className={user.senhaCriada ? "commercial-team-active" : "commercial-team-pending"}>{user.senhaCriada ? "Ativo" : "Convite pendente"}</span>{!user.senhaCriada && user.email && <button type="button" className="commercial-text-button" onClick={() => onResend?.(user.id)}>Reenviar</button>}</div>)}</div><form className="commercial-form commercial-team-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><strong className="commercial-form-heading">Criar novo usuário</strong><FormField label="ID do usuário *"><input required inputMode="numeric" value={form.pontoId} onChange={(event) => setForm({ ...form, pontoId: event.target.value })} /></FormField><FormField label="Nome completo *"><input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} /></FormField><FormField label="E-mail de convite *"><input required type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="nome@empresa.com" /></FormField><FormField label="Papel"><select value={form.perfil} onChange={(event) => setForm({ ...form, perfil: event.target.value })}><option value="vendedor">Vendedor</option><option value="gestor">Gestor</option><option value="admin">Administrador</option></select></FormField><ModalFooter onClose={onClose} label="Criar e enviar convite" /></form></Modal>; }
 function ModalFooter({ onClose, label }) { return <div className="commercial-modal-footer"><button type="button" className="commercial-secondary-button" onClick={onClose}>Cancelar</button><button type="submit" className="commercial-primary-button">{label}</button></div>; }
 function ActivitiesView({ activities }) {
   const [filter, setFilter] = useState("open");
@@ -356,7 +442,9 @@ function LeadsView({ leads, onCreate }) {
   return <section className="commercial-list-view"><header><div><h2>Leads</h2><p>Contatos com origem, tags, localização e dados para o próximo contato.</p></div><button type="button" className="commercial-primary-button" onClick={onCreate}><Plus size={15} />Novo lead</button></header>{leads.length ? <div className="commercial-lead-table"><div className="commercial-lead-table-head"><span>Contato</span><span>Origem e canal</span><span>Localização</span><span>Tags</span><span>Cadastro</span></div>{leads.map((lead) => <article className="commercial-lead-row" key={lead.id}><span className="commercial-lead-person"><span className="commercial-avatar avatar-purple">{initials(lead.nome)}</span><span><strong>{lead.nome}</strong><small>{lead.empresa || "Pessoa física"} · {lead.telefone || "Sem telefone"}</small></span></span><span><strong>{lead.origem || "Manual"}</strong><small>{lead.email || "Sem e-mail"}</small></span><span><strong>{leadField(lead, "cidade") || "Não informada"}</strong><small>{leadField(lead, "bairro") || "Sem bairro"}</small></span><span className="commercial-tag-list">{leadTags(lead).length ? leadTags(lead).slice(0, 3).map((tag) => <em key={tag}><Tag size={10} />{tag}</em>) : <small>Sem tags</small>}</span><span><strong>{shortDate(lead.criadoEm)}</strong><small>Ficha disponível</small></span></article>)}</div> : <div className="commercial-empty-list"><Users size={22} /><strong>Nenhum lead encontrado.</strong><span>Cadastre o primeiro contato ou ajuste a busca para continuar.</span><button type="button" className="commercial-primary-button" onClick={onCreate}><UserPlus size={15} />Cadastrar lead</button></div>}</section>;
 }
 export default function CommercialPage({ onNavigate }) {
+  const inviteToken = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("convite") : "";
   const [session, setSession] = useState(readSession);
+  if (inviteToken) return <CommercialInvitePage token={inviteToken} />;
   if (!session) return <CommercialLogin onLogin={setSession} />;
   return <CommercialWorkspace session={session} onNavigate={onNavigate} onLogout={() => setSession(null)} />;
 }
