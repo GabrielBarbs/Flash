@@ -1,0 +1,167 @@
+const { Pool } = require("pg");
+const { db } = require("../config/env");
+const { authUser, createToken } = require("./auth.service");
+
+const pool = new Pool(db);
+const COMMERCIAL_ROLES = new Set(["admin", "gestor", "vendedor"]);
+
+function clean(value) { return value == null ? "" : String(value).trim(); }
+function jsonValue(value) { return value && typeof value === "object" ? value : {}; }
+function normalizeRole(value) { const role = clean(value).toLowerCase(); return COMMERCIAL_ROLES.has(role) ? role : "vendedor"; }
+function numberValue(value) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  const raw = clean(value).replace(/\s/g, "");
+  if (!raw) return 0;
+  const normalized = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
+  const result = Number(normalized);
+  return Number.isFinite(result) ? result : 0;
+}
+
+function userSummary(row) { return { id: String(row.id), pontoId: clean(row.ponto_id), nome: clean(row.nome), perfil: normalizeRole(row.perfil), ativo: Boolean(row.ativo) }; }
+function stageSummary(row) { return { id: String(row.id), funilId: String(row.funil_id), nome: clean(row.nome), cor: clean(row.cor), posicao: Number(row.posicao) || 0 }; }
+function leadSummary(row) { return { id: String(row.id), nome: clean(row.nome), empresa: clean(row.empresa), telefone: clean(row.telefone), email: clean(row.email), origem: clean(row.origem), campos: row.campos || {}, criadoEm: row.criado_em }; }
+function dealSummary(row) { return { id: String(row.id), leadId: String(row.lead_id), funilId: String(row.funil_id), etapaId: String(row.etapa_id), titulo: clean(row.titulo), valor: Number(row.valor) || 0, prioridade: clean(row.prioridade) || "normal", responsavelId: row.responsavel_id ? String(row.responsavel_id) : "", responsavelNome: clean(row.responsavel_nome), leadNome: clean(row.lead_nome), leadEmpresa: clean(row.lead_empresa), etapaNome: clean(row.etapa_nome), opaResumo: clean(row.opa_resumo), proximaAcao: clean(row.proxima_acao), campos: row.campos || {}, criadoEm: row.criado_em, atualizadoEm: row.atualizado_em }; }
+function activitySummary(row) { return { id: String(row.id), negocioId: row.negocio_id ? String(row.negocio_id) : "", leadId: row.lead_id ? String(row.lead_id) : "", usuarioId: row.usuario_id ? String(row.usuario_id) : "", usuarioNome: clean(row.usuario_nome), negocioTitulo: clean(row.negocio_titulo), tipo: clean(row.tipo), titulo: clean(row.titulo), resumo: clean(row.resumo), prazo: row.prazo, concluida: Boolean(row.concluida), criadoEm: row.criado_em, dados: row.dados || {} }; }
+
+async function ensureCommercialSchema() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS public.comercial_usuarios (
+      id BIGSERIAL PRIMARY KEY,
+      ponto_id TEXT NOT NULL UNIQUE,
+      nome TEXT NOT NULL DEFAULT '',
+      perfil TEXT NOT NULL DEFAULT 'vendedor',
+      ativo BOOLEAN NOT NULL DEFAULT TRUE,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CONSTRAINT comercial_usuarios_perfil_check CHECK (perfil IN ('admin', 'gestor', 'vendedor'))
+    );
+    CREATE TABLE IF NOT EXISTS public.comercial_funis (
+      id BIGSERIAL PRIMARY KEY,
+      nome TEXT NOT NULL,
+      slug TEXT NOT NULL UNIQUE,
+      ativo BOOLEAN NOT NULL DEFAULT TRUE,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.comercial_etapas (
+      id BIGSERIAL PRIMARY KEY,
+      funil_id BIGINT NOT NULL REFERENCES public.comercial_funis(id) ON DELETE CASCADE,
+      nome TEXT NOT NULL,
+      cor TEXT NOT NULL DEFAULT '#2563eb',
+      posicao INTEGER NOT NULL DEFAULT 0,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.comercial_leads (
+      id BIGSERIAL PRIMARY KEY,
+      nome TEXT NOT NULL DEFAULT '',
+      empresa TEXT NOT NULL DEFAULT '',
+      telefone TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      origem TEXT NOT NULL DEFAULT 'manual',
+      opa_contact_id TEXT UNIQUE,
+      campos JSONB NOT NULL DEFAULT '{}'::jsonb,
+      criado_por BIGINT,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.comercial_negocios (
+      id BIGSERIAL PRIMARY KEY,
+      lead_id BIGINT NOT NULL REFERENCES public.comercial_leads(id) ON DELETE CASCADE,
+      funil_id BIGINT NOT NULL REFERENCES public.comercial_funis(id) ON DELETE RESTRICT,
+      etapa_id BIGINT NOT NULL REFERENCES public.comercial_etapas(id) ON DELETE RESTRICT,
+      titulo TEXT NOT NULL DEFAULT '',
+      valor NUMERIC(14,2) NOT NULL DEFAULT 0,
+      prioridade TEXT NOT NULL DEFAULT 'normal',
+      responsavel_id BIGINT REFERENCES public.comercial_usuarios(id) ON DELETE SET NULL,
+      opa_resumo TEXT NOT NULL DEFAULT '',
+      proxima_acao TEXT NOT NULL DEFAULT '',
+      campos JSONB NOT NULL DEFAULT '{}'::jsonb,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.comercial_atividades (
+      id BIGSERIAL PRIMARY KEY,
+      negocio_id BIGINT REFERENCES public.comercial_negocios(id) ON DELETE CASCADE,
+      lead_id BIGINT REFERENCES public.comercial_leads(id) ON DELETE CASCADE,
+      usuario_id BIGINT REFERENCES public.comercial_usuarios(id) ON DELETE SET NULL,
+      tipo TEXT NOT NULL DEFAULT 'note',
+      titulo TEXT NOT NULL DEFAULT '',
+      resumo TEXT NOT NULL DEFAULT '',
+      prazo TIMESTAMPTZ,
+      concluida BOOLEAN NOT NULL DEFAULT FALSE,
+      dados JSONB NOT NULL DEFAULT '{}'::jsonb,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS public.comercial_auditoria (
+      id BIGSERIAL PRIMARY KEY,
+      entidade TEXT NOT NULL,
+      entidade_id TEXT NOT NULL,
+      acao TEXT NOT NULL,
+      usuario_id BIGINT REFERENCES public.comercial_usuarios(id) ON DELETE SET NULL,
+      antes JSONB NOT NULL DEFAULT '{}'::jsonb,
+      depois JSONB NOT NULL DEFAULT '{}'::jsonb,
+      origem TEXT NOT NULL DEFAULT 'comercial',
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_comercial_etapas_funil ON public.comercial_etapas(funil_id, posicao);
+    CREATE INDEX IF NOT EXISTS idx_comercial_negocios_etapa ON public.comercial_negocios(etapa_id, atualizado_em DESC);
+    CREATE INDEX IF NOT EXISTS idx_comercial_atividades_negocio ON public.comercial_atividades(negocio_id, criado_em DESC);
+    CREATE INDEX IF NOT EXISTS idx_comercial_atividades_prazo ON public.comercial_atividades(prazo, concluida);
+    CREATE INDEX IF NOT EXISTS idx_comercial_auditoria_entidade ON public.comercial_auditoria(entidade, entidade_id, criado_em DESC);
+  `);
+
+  await pool.query(`INSERT INTO public.comercial_usuarios (ponto_id, nome, perfil, ativo) VALUES ('2020', 'Administrador Comercial', 'admin', TRUE) ON CONFLICT (ponto_id) DO UPDATE SET perfil = 'admin', ativo = TRUE`);
+  const funnel = await pool.query(`INSERT INTO public.comercial_funis (nome, slug) VALUES ('Pipeline de vendas', 'pipeline-vendas') ON CONFLICT (slug) DO UPDATE SET ativo = TRUE RETURNING id`);
+  const funnelId = funnel.rows[0]?.id || (await pool.query(`SELECT id FROM public.comercial_funis WHERE slug = 'pipeline-vendas' LIMIT 1`)).rows[0]?.id;
+  const defaults = [["Novo lead", "#2563eb", 1], ["Qualifica��o", "#7c3aed", 2], ["Proposta enviada", "#d97706", 3], ["Negocia��o", "#059669", 4], ["Fechado ganho", "#64748b", 5]];
+  for (const [nome, cor, posicao] of defaults) await pool.query(`INSERT INTO public.comercial_etapas (funil_id, nome, cor, posicao) SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM public.comercial_etapas WHERE funil_id = $1 AND nome = $2)`, [funnelId, nome, cor, posicao]);
+}
+
+async function getCommercialUserByPointId(pontoId) { const result = await pool.query(`SELECT * FROM public.comercial_usuarios WHERE ponto_id = $1 AND ativo = TRUE LIMIT 1`, [clean(pontoId)]); return result.rows[0] ? userSummary(result.rows[0]) : null; }
+async function authCommercial(req) { const tokenUser = authUser(req); if (!tokenUser) return null; return getCommercialUserByPointId(tokenUser.pontoId); }
+function commercialToken(user) { return createToken({ id: user.id, pontoId: user.pontoId, nome: user.nome, perfil: user.perfil }); }
+async function loginCommercial(pontoId) { const user = await getCommercialUserByPointId(pontoId); if (!user) { const error = new Error("id_comercial_nao_cadastrado"); error.statusCode = 401; throw error; } return { user, token: commercialToken(user) }; }
+
+async function listCommercialUsers() { const result = await pool.query(`SELECT * FROM public.comercial_usuarios ORDER BY ativo DESC, nome ASC`); return result.rows.map(userSummary); }
+async function createCommercialUser(input = {}) { const pontoId = clean(input.pontoId); const nome = clean(input.nome); const perfil = normalizeRole(input.perfil); if (!pontoId || !nome) { const error = new Error("ponto_id_e_nome_obrigatorios"); error.statusCode = 400; throw error; } try { const result = await pool.query(`INSERT INTO public.comercial_usuarios (ponto_id, nome, perfil) VALUES ($1, $2, $3) RETURNING *`, [pontoId, nome, perfil]); return userSummary(result.rows[0]); } catch (error) { if (error.code === "23505") { const duplicate = new Error("id_comercial_ja_cadastrado"); duplicate.statusCode = 409; throw duplicate; } throw error; } }
+
+async function boardData() {
+  const funnel = await pool.query(`SELECT * FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`);
+  const funil = funnel.rows[0] || null;
+  if (!funil) return { funil: null, etapas: [], negocios: [], leads: [], atividades: [], usuarios: [] };
+  const [stages, leads, deals, activities, users] = await Promise.all([
+    pool.query(`SELECT * FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao, id`, [funil.id]),
+    pool.query(`SELECT * FROM public.comercial_leads ORDER BY atualizado_em DESC, id DESC LIMIT 500`),
+    pool.query(`SELECT n.*, l.nome AS lead_nome, l.empresa AS lead_empresa, e.nome AS etapa_nome, u.nome AS responsavel_nome FROM public.comercial_negocios n JOIN public.comercial_leads l ON l.id = n.lead_id JOIN public.comercial_etapas e ON e.id = n.etapa_id LEFT JOIN public.comercial_usuarios u ON u.id = n.responsavel_id WHERE n.funil_id = $1 ORDER BY n.atualizado_em DESC, n.id DESC`, [funil.id]),
+    pool.query(`SELECT a.*, u.nome AS usuario_nome, n.titulo AS negocio_titulo FROM public.comercial_atividades a LEFT JOIN public.comercial_usuarios u ON u.id = a.usuario_id LEFT JOIN public.comercial_negocios n ON n.id = a.negocio_id ORDER BY a.criado_em DESC, a.id DESC LIMIT 500`),
+    pool.query(`SELECT * FROM public.comercial_usuarios WHERE ativo = TRUE ORDER BY nome`)
+  ]);
+  return { funil: { id: String(funil.id), nome: funil.nome }, etapas: stages.rows.map(stageSummary), leads: leads.rows.map(leadSummary), negocios: deals.rows.map(dealSummary), atividades: activities.rows.map(activitySummary), usuarios: users.rows.map(userSummary) };
+}
+
+async function audit(client, entity, entityId, action, userId, before = {}, after = {}, origin = "comercial") { await client.query(`INSERT INTO public.comercial_auditoria (entidade, entidade_id, acao, usuario_id, antes, depois, origem) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)`, [entity, String(entityId), action, userId || null, JSON.stringify(jsonValue(before)), JSON.stringify(jsonValue(after)), origin]); }
+async function createLead(input, user) { const result = await pool.query(`INSERT INTO public.comercial_leads (nome, empresa, telefone, email, origem, opa_contact_id, campos, criado_por) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8) RETURNING *`, [clean(input.nome), clean(input.empresa), clean(input.telefone), clean(input.email), clean(input.origem) || "manual", clean(input.opaContactId) || null, JSON.stringify(jsonValue(input.campos)), user.id]); return leadSummary(result.rows[0]); }
+async function createDeal(input, user) { const leadId = clean(input.leadId); const funnel = await pool.query(`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`); const funilId = input.funilId || funnel.rows[0]?.id; if (!leadId || !funilId) { const error = new Error("lead_e_funil_obrigatorios"); error.statusCode = 400; throw error; } const stage = input.etapaId || (await pool.query(`SELECT id FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao LIMIT 1`, [funilId])).rows[0]?.id; const result = await pool.query(`INSERT INTO public.comercial_negocios (lead_id, funil_id, etapa_id, titulo, valor, prioridade, responsavel_id, campos) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) RETURNING *`, [leadId, funilId, stage, clean(input.titulo), numberValue(input.valor), clean(input.prioridade) || "normal", input.responsavelId || user.id, JSON.stringify(jsonValue(input.campos))]); await pool.query(`INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, dados) VALUES ($1, $2, $3, 'stage_change', 'Neg�cio criado', 'Neg�cio criado no pipeline', '{}'::jsonb)`, [result.rows[0].id, leadId, user.id]); await audit(pool, "negocio", result.rows[0].id, "criado", user.id, {}, result.rows[0]); return result.rows[0]; }
+async function createActivity(input, user) { const result = await pool.query(`INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, prazo, concluida, dados) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb) RETURNING *`, [input.negocioId || null, input.leadId || null, user.id, clean(input.tipo) || "note", clean(input.titulo), clean(input.resumo), input.prazo || null, Boolean(input.concluida), JSON.stringify(jsonValue(input.dados))]); return activitySummary(result.rows[0]); }
+async function createStage(input, user) { const funnel = await pool.query(`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`); const position = await pool.query(`SELECT COALESCE(MAX(posicao), 0) + 1 AS posicao FROM public.comercial_etapas WHERE funil_id = $1`, [funnel.rows[0].id]); const result = await pool.query(`INSERT INTO public.comercial_etapas (funil_id, nome, cor, posicao) VALUES ($1, $2, $3, $4) RETURNING *`, [funnel.rows[0].id, clean(input.nome), clean(input.cor) || "#2563eb", position.rows[0].posicao]); await audit(pool, "etapa", result.rows[0].id, "criada", user.id, {}, result.rows[0]); return stageSummary(result.rows[0]); }
+async function moveDeal(dealId, etapaId, user) { const current = await pool.query(`SELECT * FROM public.comercial_negocios WHERE id = $1`, [dealId]); if (!current.rows[0]) return null; const result = await pool.query(`UPDATE public.comercial_negocios SET etapa_id = $2, atualizado_em = NOW() WHERE id = $1 RETURNING *`, [dealId, etapaId]); const stage = await pool.query(`SELECT nome FROM public.comercial_etapas WHERE id = $1`, [etapaId]); await pool.query(`INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, dados) VALUES ($1, $2, $3, 'stage_change', $4, $5, '{}'::jsonb)`, [dealId, current.rows[0].lead_id, user.id, `Movido para ${stage.rows[0]?.nome || "nova etapa"}`, `Mudan�a de etapa registrada por ${user.nome}`]); await audit(pool, "negocio", dealId, "mudanca_de_etapa", user.id, { etapaId: current.rows[0].etapa_id }, { etapaId }, "kanban"); return result.rows[0]; }
+
+async function registerOpaEvent(input = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const contactId = clean(input.contactId || input.contatoId || input.lead?.id);
+    let lead = contactId ? (await client.query(`SELECT * FROM public.comercial_leads WHERE opa_contact_id = $1 LIMIT 1`, [contactId])).rows[0] : null;
+    if (!lead) lead = (await client.query(`INSERT INTO public.comercial_leads (nome, empresa, telefone, email, origem, opa_contact_id, campos) VALUES ($1, $2, $3, $4, 'OPA WhatsApp', $5, $6::jsonb) RETURNING *`, [clean(input.nome || input.lead?.nome) || "Lead do OPA", clean(input.empresa || input.lead?.empresa), clean(input.telefone || input.lead?.telefone), clean(input.email || input.lead?.email), contactId || null, JSON.stringify(jsonValue(input.campos || input.lead?.campos))])).rows[0];
+    const funnel = (await client.query(`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`)).rows[0];
+    const stage = (await client.query(`SELECT id FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao LIMIT 1`, [funnel.id])).rows[0];
+    let deal = (await client.query(`SELECT * FROM public.comercial_negocios WHERE lead_id = $1 AND etapa_id <> (SELECT id FROM public.comercial_etapas WHERE funil_id = $2 AND nome = 'Fechado ganho' LIMIT 1) ORDER BY atualizado_em DESC LIMIT 1`, [lead.id, funnel.id])).rows[0];
+    if (!deal) deal = (await client.query(`INSERT INTO public.comercial_negocios (lead_id, funil_id, etapa_id, titulo, opa_resumo) VALUES ($1, $2, $3, $4, $5) RETURNING *`, [lead.id, funnel.id, stage.id, clean(input.titulo) || "Oportunidade do OPA", clean(input.resumo || input.mensagem)])).rows[0];
+    await client.query(`UPDATE public.comercial_negocios SET opa_resumo = $2, atualizado_em = NOW() WHERE id = $1`, [deal.id, clean(input.resumo || input.mensagem)]);
+    await client.query(`INSERT INTO public.comercial_atividades (negocio_id, lead_id, tipo, titulo, resumo, dados) VALUES ($1, $2, 'opa_message', 'Conversa recebida pelo OPA', $3, $4::jsonb)`, [deal.id, lead.id, clean(input.resumo || input.mensagem), JSON.stringify(jsonValue(input))]);
+    await client.query("COMMIT");
+    return { leadId: String(lead.id), negocioId: String(deal.id) };
+  } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; } finally { client.release(); }
+}
+
+module.exports = { ensureCommercialSchema, authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent };
+
