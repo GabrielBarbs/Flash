@@ -334,3 +334,42 @@ export function getInvoiceBoleto(invoiceId, clienteId) {
 export function getCustomerFiscalNotes(clienteId) {
   return request(`/api/clientes/${encodeURIComponent(clienteId)}/notas-fiscais`);
 }
+
+
+// Comercial CRM
+function commercialToken() {
+  return typeof window === "undefined" ? "" : window.localStorage.getItem("flash_comercial_token") || "";
+}
+
+async function commercialRequest(path) {
+  const url = API_URL ? API_URL + path : path;
+  const headers = { Accept: "application/json" };
+  const token = commercialToken();
+  if (token) headers.Authorization = "Bearer " + token;
+  const response = await fetch(url, { headers });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || `Erro HTTP ${response.status}`);
+  return data;
+}
+
+async function commercialRequestWithBody(path, method, body) {
+  const url = API_URL ? API_URL + path : path;
+  const token = commercialToken();
+  const response = await fetch(url, {
+    method,
+    headers: { Accept: "application/json", "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || `Erro HTTP ${response.status}`);
+  return data;
+}
+
+export function loginCommercial(pontoId) { return requestWithBody("/api/comercial/login", "POST", { pontoId }); }
+export function getCommercialBoard() { return commercialRequest("/api/comercial/board"); }
+export function createCommercialLead(payload) { return commercialRequestWithBody("/api/comercial/leads", "POST", payload); }
+export function createCommercialDeal(payload) { return commercialRequestWithBody("/api/comercial/negocios", "POST", payload); }
+export function createCommercialActivity(payload) { return commercialRequestWithBody("/api/comercial/atividades", "POST", payload); }
+export function createCommercialStage(payload) { return commercialRequestWithBody("/api/comercial/etapas", "POST", payload); }
+export function createCommercialUser(payload) { return commercialRequestWithBody("/api/comercial/usuarios", "POST", payload); }
+export function moveCommercialDeal(id, etapaId) { return commercialRequestWithBody("/api/comercial/negocios/" + encodeURIComponent(id) + "/etapa", "PATCH", { etapaId }); }
