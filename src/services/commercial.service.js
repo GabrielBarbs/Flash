@@ -113,8 +113,8 @@ async function ensureCommercialSchema() {
   const funnel = await pool.query(`INSERT INTO public.comercial_funis (nome, slug) VALUES ('Pipeline de vendas', 'pipeline-vendas') ON CONFLICT (slug) DO UPDATE SET ativo = TRUE RETURNING id`);
   const funnelId = funnel.rows[0]?.id || (await pool.query(`SELECT id FROM public.comercial_funis WHERE slug = 'pipeline-vendas' LIMIT 1`)).rows[0]?.id;
   const defaults = [["Novo lead", "#2563eb", 1], ["Qualificação", "#7c3aed", 2], ["Proposta enviada", "#d97706", 3], ["Negociação", "#059669", 4], ["Fechado ganho", "#64748b", 5]];
-  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Qualifica%o')`, ["Qualificação", funnelId, "Qualifica\\uFFFD\\uFFFDo"]);
-  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Negocia%o')`, ["Negociação", funnelId, "Negocia\\uFFFD\\FFFDo"]);
+  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Qualifica%o')`, ["Qualificação", funnelId, "Qualifica\uFFFD\uFFFDo"]);
+  await pool.query(`UPDATE public.comercial_etapas SET nome = $1 WHERE funil_id = $2 AND (nome = $3 OR nome LIKE 'Negocia%o')`, ["Negociação", funnelId, "Negocia\uFFFD\uFFFDo"]);
   for (const [nome, cor, posicao] of defaults) await pool.query(`INSERT INTO public.comercial_etapas (funil_id, nome, cor, posicao) SELECT $1, $2, $3, $4 WHERE NOT EXISTS (SELECT 1 FROM public.comercial_etapas WHERE funil_id = $1 AND nome = $2)`, [funnelId, nome, cor, posicao]);
 
   const duplicateStages = await pool.query(`
