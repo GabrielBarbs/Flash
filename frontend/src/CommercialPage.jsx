@@ -40,6 +40,7 @@ import {
   loginCommercial,
   moveCommercialDeal,
   resendCommercialInvite,
+  getCommercialOpaAction,
 } from "./api";
 import "./commercial.css";
 
@@ -322,6 +323,29 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
     try { await moveCommercialDeal(dealId, etapaId); setFeedback("Negócio movido e mudança registrada no histórico."); await loadBoard(); } catch (error) { setFeedback(error.message || "Não foi possível mover o negócio."); }
   }
 
+  async function openLeadChannel(channel) {
+    const phone = phoneDigits(selectedLead?.telefone);
+    if (!phone || !selected?.leadId) { setFeedback("Este lead ainda não possui um telefone válido."); return; }
+    const fallbackUrl = channel === "call" ? `tel:${phone}` : `https://wa.me/${phone}`;
+    let openedInOpa = false;
+    try {
+      const result = await getCommercialOpaAction(selectedLead.id, channel);
+      if (result?.acao?.url) { window.open(result.acao.url, "_blank", "noopener,noreferrer"); openedInOpa = true; }
+    } catch {
+      // OPA é opcional: mantém o comportamento atual enquanto a integração não estiver configurada.
+    }
+    if (!openedInOpa) {
+      if (channel === "call") window.location.href = fallbackUrl;
+      else window.open(fallbackUrl, "_blank", "noopener,noreferrer");
+    }
+    try {
+      await createCommercialActivity({ negocioId: selected.id, leadId: selected.leadId, tipo: channel === "call" ? "call" : "opa_message", titulo: openedInOpa ? (channel === "call" ? "Ligação aberta no OPA" : "WhatsApp aberto no OPA") : (channel === "call" ? "Ligação iniciada" : "WhatsApp aberto"), resumo: openedInOpa ? "Ação aberta pelo atendimento integrado do OPA." : "Ação aberta pelo canal padrão enquanto o OPA não está configurado." });
+      await loadBoard();
+    } catch {
+      setFeedback("O canal foi aberto, mas não foi possível registrar a ação no histórico.");
+    }
+  }
+
   function handleDrop(event, etapaId) { event.preventDefault(); const dealId = event.dataTransfer.getData("text/plain"); if (dealId) moveDeal(dealId, etapaId); }
   function openDeal(id) { setSelectedId(id); setDetailOpen(true); }
   function closeDetail() { setSelectedId(null); setDetailOpen(false); }
@@ -363,7 +387,7 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
         </div>
       </main>
 
-      <aside className={`commercial-detail ${detailOpen ? "is-open" : "is-closed"}`} aria-label="Detalhes do negócio"><div className="commercial-detail-head"><span>Detalhes do negócio</span><button type="button" className="commercial-icon-button" aria-label="Fechar painel" onClick={closeDetail}><X size={16} /></button></div>{selected ? <><div className="commercial-contact-head"><span className="commercial-avatar large avatar-purple">{initials(selected.leadNome)}</span><div><h2>{selected.leadNome}</h2><p>{selected.leadEmpresa || "Sem empresa informada"}</p><span className="commercial-badge hot">{selected.prioridade === "alta" ? "Lead quente" : "Em andamento"}</span></div></div><div className="commercial-detail-actions"><button type="button" className="commercial-primary-button" onClick={() => setModal("activity")}><Plus size={15} />Atividade</button></div><div className="commercial-deal-summary"><div><span>Valor do negócio</span><strong>{money(selected.valor)}</strong></div><div><span>Etapa atual</span><strong>{selectedStage?.nome || "-"}</strong></div></div><div className="commercial-detail-contact-actions"><a className="commercial-secondary-button" href={phoneDigits(selectedLead?.telefone) ? `tel:${phoneDigits(selectedLead.telefone)}` : undefined} aria-disabled={!phoneDigits(selectedLead?.telefone)} onClick={(event) => { if (!phoneDigits(selectedLead?.telefone)) event.preventDefault(); }}><Phone size={14} />Ligar</a><a className="commercial-secondary-button" href={phoneDigits(selectedLead?.telefone) ? `https://wa.me/${phoneDigits(selectedLead.telefone)}` : undefined} target="_blank" rel="noreferrer" aria-disabled={!phoneDigits(selectedLead?.telefone)} onClick={(event) => { if (!phoneDigits(selectedLead?.telefone)) event.preventDefault(); }}><MessageCircle size={14} />WhatsApp</a></div><div className="commercial-detail-section"><header><h3>Contexto do OPA</h3>{selected.opaResumo && <span className="commercial-sync-badge">Registrado</span>}</header><p>{selected.opaResumo || "Nenhum contexto do OPA registrado neste negócio."}</p></div><div className="commercial-detail-section"><header><h3>Histórico de ações</h3><button type="button" className="commercial-text-button">Ver tudo</button></header><div className="commercial-timeline">{board.atividades.filter((item) => String(item.negocioId) === String(selected.id)).slice(0, 5).map((item) => { const Icon = activityIcon(item.tipo); return <div key={item.id} className="commercial-timeline-item"><span><Icon size={11} /></span><div><strong>{item.titulo || item.resumo}</strong><small>{shortDate(item.criadoEm)}</small><p>{item.resumo}</p></div></div>; }) || <p>Nenhuma ação registrada.</p>}</div></div></> : <div className="commercial-empty-detail">Selecione um negócio para ver o histórico.</div>}</aside>
+      <aside className={`commercial-detail ${detailOpen ? "is-open" : "is-closed"}`} aria-label="Detalhes do negócio"><div className="commercial-detail-head"><span>Detalhes do negócio</span><button type="button" className="commercial-icon-button" aria-label="Fechar painel" onClick={closeDetail}><X size={16} /></button></div>{selected ? <><div className="commercial-contact-head"><span className="commercial-avatar large avatar-purple">{initials(selected.leadNome)}</span><div><h2>{selected.leadNome}</h2><p>{selected.leadEmpresa || "Sem empresa informada"}</p><span className="commercial-badge hot">{selected.prioridade === "alta" ? "Lead quente" : "Em andamento"}</span></div></div><div className="commercial-detail-actions"><button type="button" className="commercial-primary-button" onClick={() => setModal("activity")}><Plus size={15} />Atividade</button></div><div className="commercial-deal-summary"><div><span>Valor do negócio</span><strong>{money(selected.valor)}</strong></div><div><span>Etapa atual</span><strong>{selectedStage?.nome || "-"}</strong></div></div><div className="commercial-detail-contact-actions"><button type="button" className="commercial-secondary-button" disabled={!phoneDigits(selectedLead?.telefone)} onClick={() => openLeadChannel("call")}><Phone size={14} />Ligar</button><button type="button" className="commercial-secondary-button" disabled={!phoneDigits(selectedLead?.telefone)} onClick={() => openLeadChannel("whatsapp")}><MessageCircle size={14} />WhatsApp</button></div><div className="commercial-detail-section"><header><h3>Contexto do OPA</h3>{selected.opaResumo && <span className="commercial-sync-badge">Registrado</span>}</header><p>{selected.opaResumo || "Nenhum contexto do OPA registrado neste negócio."}</p></div><div className="commercial-detail-section"><header><h3>Histórico de ações</h3><button type="button" className="commercial-text-button">Ver tudo</button></header><div className="commercial-timeline">{board.atividades.filter((item) => String(item.negocioId) === String(selected.id)).slice(0, 5).map((item) => { const Icon = activityIcon(item.tipo); return <div key={item.id} className="commercial-timeline-item"><span><Icon size={11} /></span><div><strong>{item.titulo || item.resumo}</strong><small>{shortDate(item.criadoEm)}</small><p>{item.resumo}</p></div></div>; }) || <p>Nenhuma ação registrada.</p>}</div></div></> : <div className="commercial-empty-detail">Selecione um negócio para ver o histórico.</div>}</aside>
 
       {feedback && <div className="commercial-toast" role="status">{feedback}</div>}
       {modal === "deal" && <DealModal leads={board.leads} usuarios={board.usuarios} etapas={board.etapas} onClose={() => setModal(null)} onSubmit={submitCreateDeal} onCreateLead={() => setModal("lead")} />}

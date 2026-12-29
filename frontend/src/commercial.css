@@ -15,7 +15,7 @@
 .commercial-empty-board-actions{display:flex;gap:7px}
 .commercial-detail-contact-actions{display:flex;gap:7px;margin-top:12px}
 .commercial-detail-contact-actions>*{flex:1}
-.commercial-detail-contact-actions a[aria-disabled="true"]{opacity:.5;pointer-events:none}
+.commercial-detail-contact-actions a[aria-disabled="true"],.commercial-detail-contact-actions button:disabled{opacity:.5;pointer-events:none;cursor:not-allowed}
 .commercial-form-section{display:flex;align-items:start;justify-content:space-between;gap:10px;margin:5px 0 12px;padding-top:7px;border-top:1px solid #edf1f5}
 .commercial-form-section strong{display:flex;align-items:center;gap:6px;color:#334155;font-size:11px}
 .commercial-form-section strong svg{color:var(--c-blue)}
