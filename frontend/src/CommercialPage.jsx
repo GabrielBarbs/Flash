@@ -1,0 +1,247 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Activity,
+  ArrowLeft,
+  BriefcaseBusiness,
+  CalendarClock,
+  Check,
+  ChevronDown,
+  CircleDollarSign,
+  Clock3,
+  Filter,
+  Gauge,
+  ListFilter,
+  MessageCircle,
+  MoreHorizontal,
+  Phone,
+  Plus,
+  Search,
+  Settings2,
+  ShieldCheck,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
+import { FlashLogo } from "./FlashLogo";
+import {
+  createCommercialActivity,
+  createCommercialDeal,
+  createCommercialLead,
+  createCommercialStage,
+  createCommercialUser,
+  getCommercialBoard,
+  loginCommercial,
+  moveCommercialDeal,
+} from "./api";
+import "./commercial.css";
+
+const SESSION_KEY = "flash_comercial_user";
+const TOKEN_KEY = "flash_comercial_token";
+
+function readSession() {
+  try {
+    const user = JSON.parse(window.localStorage.getItem(SESSION_KEY) || "null");
+    const token = window.localStorage.getItem(TOKEN_KEY);
+    return user && token ? { user, token } : null;
+  } catch {
+    return null;
+  }
+}
+
+function initials(value) {
+  return String(value || "U")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+}
+
+function money(value) {
+  return Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function shortDate(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+
+function roleLabel(role) {
+  return { admin: "Administrador", gestor: "Gestor", vendedor: "Vendedor" }[role] || role;
+}
+
+function activityIcon(type) {
+  if (type === "call") return Phone;
+  if (type === "opa_message") return MessageCircle;
+  if (type === "stage_change") return MoveStageIcon;
+  if (type === "meeting") return CalendarClock;
+  return Activity;
+}
+
+function MoveStageIcon(props) {
+  return <ArrowLeft {...props} className="commercial-stage-icon" />;
+}
+
+function CommercialLogin({ onLogin }) {
+  const [pontoId, setPontoId] = useState("");
+  const [state, setState] = useState({ loading: false, error: "" });
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!pontoId.trim()) {
+      setState({ loading: false, error: "Informe o ID do usu�rio comercial." });
+      return;
+    }
+    setState({ loading: true, error: "" });
+    try {
+      const data = await loginCommercial(pontoId.trim());
+      window.localStorage.setItem(SESSION_KEY, JSON.stringify(data.user));
+      window.localStorage.setItem(TOKEN_KEY, data.token);
+      onLogin({ user: data.user, token: data.token });
+    } catch (error) {
+      setState({ loading: false, error: error.message || "Acesso n�o autorizado." });
+    }
+  }
+
+  return (
+    <div className="commercial-auth-page">
+      <div className="commercial-auth-card">
+        <div className="commercial-auth-brand"><FlashLogo /></div>
+        <div className="commercial-auth-icon"><BriefcaseBusiness size={25} /></div>
+        <span className="commercial-kicker">�rea restrita do Comercial</span>
+        <h1>Flash Comercial</h1>
+        <p>Organize os leads, neg�cios e conversas do OPA em um �nico lugar.</p>
+        <form onSubmit={submit}>
+          <label className="commercial-field"><span>ID do usu�rio comercial</span><input autoFocus inputMode="numeric" value={pontoId} onChange={(event) => setPontoId(event.target.value)} placeholder="Digite seu ID" /></label>
+          {state.error && <div className="commercial-error" role="alert">{state.error}</div>}
+          <button className="commercial-primary-button" disabled={state.loading}>{state.loading ? "Validando..." : "Entrar no Comercial"}</button>
+        </form>
+        <small>Seu acesso � separado da �rea t�cnica, mas vinculado ao ambiente interno da Flash.</small>
+      </div>
+    </div>
+  );
+}
+
+function Kpi({ icon: Icon, label, value, helper, tone }) {
+  return <div className={`commercial-kpi tone-${tone}`}><div className="commercial-kpi-icon"><Icon size={17} /></div><div><span>{label}</span><strong>{value}</strong><small>{helper}</small></div></div>;
+}
+
+function DealCard({ deal, selected, onSelect, onDragStart }) {
+  return (
+    <article className={`commercial-deal-card ${selected ? "is-selected" : ""}`} draggable onDragStart={(event) => onDragStart(event, deal.id)} onClick={() => onSelect(deal.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onSelect(deal.id); }} tabIndex={0} role="button" aria-label={`Abrir neg�cio ${deal.leadNome}`}>
+      <div className="commercial-deal-top"><div><strong>{deal.leadNome || "Lead sem nome"}</strong><span>{deal.leadEmpresa || "Sem empresa informada"}</span></div><span className={`commercial-badge ${deal.prioridade || "normal"}`}>{deal.prioridade === "alta" ? "Quente" : deal.prioridade === "media" ? "Morno" : "Novo"}</span></div>
+      <strong className="commercial-deal-value">{money(deal.valor)}</strong>
+      <div className="commercial-deal-bottom"><span className="commercial-owner"><span className="commercial-avatar tiny">{initials(deal.responsavelNome)}</span>{deal.responsavelNome || "Sem respons�vel"}</span><span className="commercial-next-action"><Clock3 size={12} />{deal.proximaAcao || "Sem pr�xima a��o"}</span></div>
+    </article>
+  );
+}
+
+function CommercialWorkspace({ session, onNavigate, onLogout }) {
+  const [board, setBoard] = useState({ funil: null, etapas: [], negocios: [], leads: [], atividades: [], usuarios: [] });
+  const [selectedId, setSelectedId] = useState(null);
+  const [view, setView] = useState("pipeline");
+  const [search, setSearch] = useState("");
+  const [ownerFilter, setOwnerFilter] = useState("todos");
+  const [modal, setModal] = useState(null);
+  const [feedback, setFeedback] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const selected = board.negocios.find((item) => String(item.id) === String(selectedId)) || board.negocios[0] || null;
+  const selectedStage = board.etapas.find((item) => String(item.id) === String(selected?.etapaId));
+
+  async function loadBoard() {
+    setLoading(true);
+    try {
+      const data = await getCommercialBoard();
+      setBoard(data);
+      setSelectedId((current) => current || data.negocios?.[0]?.id || null);
+    } catch (error) {
+      setFeedback(error.message || "N�o foi poss�vel carregar o Comercial.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { loadBoard(); }, []);
+  useEffect(() => { if (!feedback) return undefined; const timer = setTimeout(() => setFeedback(""), 3500); return () => clearTimeout(timer); }, [feedback]);
+
+  const filteredDeals = useMemo(() => board.negocios.filter((deal) => {
+    const query = search.trim().toLowerCase();
+    const matchesSearch = !query || `${deal.leadNome} ${deal.leadEmpresa} ${deal.titulo}`.toLowerCase().includes(query);
+    const matchesOwner = ownerFilter === "todos" || String(deal.responsavelId) === String(ownerFilter);
+    return matchesSearch && matchesOwner;
+  }), [board.negocios, search, ownerFilter]);
+
+  const pipelineValue = board.negocios.reduce((sum, deal) => sum + Number(deal.valor || 0), 0);
+  const activitiesToday = board.atividades.filter((item) => shortDate(item.criadoEm) === shortDate(new Date())).length;
+
+  async function submitCreateLead(payload) { await createCommercialLead(payload); setModal(null); setFeedback("Lead cadastrado com sucesso."); await loadBoard(); }
+  async function submitCreateDeal(payload) { await createCommercialDeal(payload); setModal(null); setFeedback("Neg�cio criado no pipeline."); await loadBoard(); }
+  async function submitCreateActivity(payload) { await createCommercialActivity({ ...payload, negocioId: selected?.id, leadId: selected?.leadId }); setModal(null); setFeedback("Atividade registrada no hist�rico."); await loadBoard(); }
+  async function submitCreateStage(payload) { await createCommercialStage(payload); setModal(null); setFeedback("Etapa criada."); await loadBoard(); }
+  async function submitCreateUser(payload) { await createCommercialUser(payload); setModal(null); setFeedback("Usu�rio comercial criado."); await loadBoard(); }
+
+  async function moveDeal(dealId, etapaId) {
+    try { await moveCommercialDeal(dealId, etapaId); setFeedback("Neg�cio movido e mudan�a registrada no hist�rico."); await loadBoard(); } catch (error) { setFeedback(error.message || "N�o foi poss�vel mover o neg�cio."); }
+  }
+
+  function handleDrop(event, etapaId) { event.preventDefault(); const dealId = event.dataTransfer.getData("text/plain"); if (dealId) moveDeal(dealId, etapaId); }
+  function logout() { window.localStorage.removeItem(SESSION_KEY); window.localStorage.removeItem(TOKEN_KEY); onLogout(); }
+
+  return (
+    <div className="commercial-shell">
+      <aside className="commercial-sidebar" aria-label="Navega��o comercial">
+        <div className="commercial-brand"><FlashLogo /></div>
+        <div className="commercial-workspace"><span className="commercial-workspace-avatar">FC</span><div><strong>Flash Comercial</strong><small>Ambiente interno</small></div></div>
+        <nav className="commercial-nav">
+          <span>Opera��o</span>
+          <button type="button" onClick={() => onNavigate?.("monitoramento")}><Gauge size={16} />Monitoramento</button>
+          <button type="button" className="is-active"><BriefcaseBusiness size={16} />Comercial <b>CRM</b></button>
+          <button type="button" onClick={() => setView("activities")}><Activity size={16} />Atividades <b>{board.atividades.length}</b></button>
+          <button type="button" onClick={() => setView("leads")}><Users size={16} />Leads</button>
+        </nav>
+        <nav className="commercial-nav commercial-nav-secondary"><span>Gest�o</span><button type="button" onClick={() => setModal("stage")}><Settings2 size={16} />Configurar funil</button><button type="button" onClick={() => setModal("team")}><UserPlus size={16} />Equipe</button></nav>
+        <div className="commercial-sidebar-footer"><div className="commercial-opa-status"><MessageCircle size={15} /><div><strong>OPA conectado</strong><small>Conversas sincronizadas</small></div><i /></div><button className="commercial-profile" type="button" onClick={logout}><span className="commercial-avatar">{initials(session.user.nome)}</span><div><strong>{session.user.nome}</strong><small>{roleLabel(session.user.perfil)} � Sair</small></div><ChevronDown size={14} /></button></div>
+      </aside>
+
+      <main className="commercial-main">
+        <header className="commercial-topbar"><div className="commercial-breadcrumb"><button type="button" onClick={() => onNavigate?.("monitoramento")}><ArrowLeft size={14} />Monitoramento</button><span>/</span><strong>Comercial</strong></div><div className="commercial-topbar-actions"><span className="commercial-live"><i />Sincronizado com OPA</span><button type="button" className="commercial-icon-button" aria-label="Notifica��es"><Activity size={17} /></button><span className="commercial-avatar avatar-blue">{initials(session.user.nome)}</span></div></header>
+        <div className="commercial-page">
+          <div className="commercial-heading"><div><span className="commercial-kicker"><i />Opera��o comercial</span><h1>Pipeline de vendas</h1><p>Gerencie oportunidades, atividades e conversas do OPA em um s� lugar.</p></div><div className="commercial-heading-actions"><button type="button" className="commercial-secondary-button" onClick={() => setModal("team")}><Users size={16} />Equipe</button><button type="button" className="commercial-primary-button" onClick={() => setModal("deal")}><Plus size={16} />Novo neg�cio</button></div></div>
+          <section className="commercial-kpis" aria-label="Resumo comercial"><Kpi icon={BriefcaseBusiness} label="Neg�cios ativos" value={board.negocios.length} helper="no pipeline" tone="blue" /><Kpi icon={CircleDollarSign} label="Valor em potencial" value={money(pipelineValue)} helper="todos os neg�cios" tone="green" /><Kpi icon={CalendarClock} label="Atividades hoje" value={activitiesToday} helper={`${board.atividades.length} no total`} tone="amber" /><Kpi icon={Clock3} label="A��es pendentes" value={board.atividades.filter((item) => !item.concluida).length} helper="acompanhar equipe" tone="red" /></section>
+          <div className="commercial-toolbar"><div className="commercial-tabs"><button type="button" className={view === "pipeline" ? "is-active" : ""} onClick={() => setView("pipeline")}>Pipeline</button><button type="button" className={view === "activities" ? "is-active" : ""} onClick={() => setView("activities")}>Atividades <b>{board.atividades.length}</b></button><button type="button" className={view === "leads" ? "is-active" : ""} onClick={() => setView("leads")}>Leads</button></div><div className="commercial-toolbar-actions"><label className="commercial-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar neg�cio ou lead" /></label><select className="commercial-filter" value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)} aria-label="Filtrar por respons�vel"><option value="todos">Todos respons�veis</option>{board.usuarios.map((user) => <option key={user.id} value={user.id}>{user.nome}</option>)}</select><button type="button" className="commercial-icon-button bordered" aria-label="Filtros"><Filter size={16} /></button></div></div>
+          {loading ? <div className="commercial-loading">Carregando dados comerciais...</div> : view === "pipeline" ? <section className="commercial-pipeline"><div className="commercial-pipeline-head"><span><i />{board.funil?.nome || "Pipeline de vendas"} <small>Atualizado agora</small></span><button type="button" className="commercial-text-button" onClick={() => setModal("stage")}><Plus size={14} />Nova etapa</button></div><div className="commercial-kanban">{board.etapas.map((stage) => { const deals = filteredDeals.filter((deal) => String(deal.etapaId) === String(stage.id)); return <section className="commercial-column" key={stage.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => handleDrop(event, stage.id)}><header><div><i style={{ background: stage.cor || "#2563eb" }} />{stage.nome}<b>{deals.length}</b></div><small>{money(deals.reduce((sum, item) => sum + Number(item.valor || 0), 0))}</small></header><div className="commercial-deal-stack">{deals.map((deal) => <DealCard key={deal.id} deal={deal} selected={String(selected?.id) === String(deal.id)} onSelect={setSelectedId} onDragStart={(event, id) => event.dataTransfer.setData("text/plain", id)} />)}</div><button type="button" className="commercial-column-add" onClick={() => setModal("deal")}><Plus size={14} />Adicionar neg�cio</button></section>; })}</div></section> : view === "activities" ? <ActivitiesView activities={board.atividades} /> : <LeadsView leads={board.leads} />}
+        </div>
+      </main>
+
+      <aside className="commercial-detail" aria-label="Detalhes do neg�cio"><div className="commercial-detail-head"><span>Detalhes do neg�cio</span><button type="button" className="commercial-icon-button" aria-label="Fechar painel" onClick={() => setSelectedId(null)}><X size={16} /></button></div>{selected ? <><div className="commercial-contact-head"><span className="commercial-avatar large avatar-purple">{initials(selected.leadNome)}</span><div><h2>{selected.leadNome}</h2><p>{selected.leadEmpresa || "Sem empresa informada"}</p><span className="commercial-badge hot">{selected.prioridade === "alta" ? "Lead quente" : "Em andamento"}</span></div></div><div className="commercial-detail-actions"><button type="button" className="commercial-primary-button" onClick={() => setModal("activity")}><Plus size={15} />Atividade</button><button type="button" className="commercial-secondary-button" onClick={() => setFeedback("A conversa ser� aberta pelo contexto do OPA.")}><MessageCircle size={15} />Abrir OPA</button></div><div className="commercial-deal-summary"><div><span>Valor do neg�cio</span><strong>{money(selected.valor)}</strong></div><div><span>Etapa atual</span><strong>{selectedStage?.nome || "-"}</strong></div></div><div className="commercial-detail-section"><header><h3>Contexto do OPA</h3><span className="commercial-sync-badge">Sincronizado</span></header><p>{selected.opaResumo || "Nenhuma conversa do OPA vinculada a este neg�cio ainda."}</p><button type="button" className="commercial-text-button" onClick={() => setFeedback("Conversa completa do OPA vinculada a este neg�cio.")}>Ver conversa completa <ArrowLeft size={13} /></button></div><div className="commercial-detail-section"><header><h3>Hist�rico de a��es</h3><button type="button" className="commercial-text-button">Ver tudo</button></header><div className="commercial-timeline">{board.atividades.filter((item) => String(item.negocioId) === String(selected.id)).slice(0, 5).map((item) => { const Icon = activityIcon(item.tipo); return <div key={item.id} className="commercial-timeline-item"><span><Icon size={11} /></span><div><strong>{item.titulo || item.resumo}</strong><small>{shortDate(item.criadoEm)}</small><p>{item.resumo}</p></div></div>; }) || <p>Nenhuma a��o registrada.</p>}</div></div></> : <div className="commercial-empty-detail">Selecione um neg�cio para ver o hist�rico.</div>}</aside>
+
+      {feedback && <div className="commercial-toast" role="status">{feedback}</div>}
+      {modal === "deal" && <DealModal leads={board.leads} usuarios={board.usuarios} etapas={board.etapas} onClose={() => setModal(null)} onSubmit={submitCreateDeal} />}
+      {modal === "lead" && <LeadModal onClose={() => setModal(null)} onSubmit={submitCreateLead} />}
+      {modal === "activity" && <ActivityModal onClose={() => setModal(null)} onSubmit={submitCreateActivity} />}
+      {modal === "stage" && <StageModal onClose={() => setModal(null)} onSubmit={submitCreateStage} />}
+      {modal === "team" && <TeamModal usuarios={board.usuarios} onClose={() => setModal(null)} onSubmit={submitCreateUser} />}
+    </div>
+  );
+}
+
+function Modal({ title, kicker, onClose, children }) { return <div className="commercial-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="commercial-modal" role="dialog" aria-modal="true" aria-label={title}><header><div><span className="commercial-kicker">{kicker}</span><h2>{title}</h2></div><button type="button" className="commercial-icon-button" onClick={onClose} aria-label="Fechar"><X size={17} /></button></header>{children}</section></div>; }
+function FormField({ label, children }) { return <label className="commercial-field"><span>{label}</span>{children}</label>; }
+function LeadModal({ onClose, onSubmit }) { const [form, setForm] = useState({ nome: "", empresa: "", telefone: "", email: "", origem: "manual" }); return <Modal title="Cadastrar lead" kicker="Novo contato" onClose={onClose}><form className="commercial-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><FormField label="Nome completo *"><input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} /></FormField><FormField label="Empresa ou propriedade"><input value={form.empresa} onChange={(event) => setForm({ ...form, empresa: event.target.value })} /></FormField><FormField label="Telefone"><input inputMode="tel" value={form.telefone} onChange={(event) => setForm({ ...form, telefone: event.target.value })} /></FormField><FormField label="E-mail"><input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></FormField><ModalFooter onClose={onClose} label="Salvar lead" /></form></Modal>; }
+function DealModal({ leads, usuarios, etapas, onClose, onSubmit }) { const [form, setForm] = useState({ leadId: leads[0]?.id || "", titulo: "", valor: "", etapaId: etapas[0]?.id || "", responsavelId: usuarios[0]?.id || "", prioridade: "normal" }); return <Modal title="Criar novo neg�cio" kicker="Oportunidade" onClose={onClose}><form className="commercial-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><FormField label="Lead ou contato *"><select required value={form.leadId} onChange={(event) => setForm({ ...form, leadId: event.target.value })}>{leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.nome}</option>)}</select><button type="button" className="commercial-text-button" onClick={() => onSubmit({ ...form, createLead: true })}><UserPlus size={14} />Cadastrar novo lead</button></FormField><FormField label="Nome do neg�cio *"><input required value={form.titulo} onChange={(event) => setForm({ ...form, titulo: event.target.value })} placeholder="Ex.: Plano empresarial 500 Mega" /></FormField><div className="commercial-form-grid"><FormField label="Valor estimado"><input inputMode="decimal" value={form.valor} onChange={(event) => setForm({ ...form, valor: event.target.value })} placeholder="0,00" /></FormField><FormField label="Prioridade"><select value={form.prioridade} onChange={(event) => setForm({ ...form, prioridade: event.target.value })}><option value="normal">Normal</option><option value="media">M�dia</option><option value="alta">Alta</option></select></FormField><FormField label="Etapa inicial"><select value={form.etapaId} onChange={(event) => setForm({ ...form, etapaId: event.target.value })}>{etapas.map((stage) => <option key={stage.id} value={stage.id}>{stage.nome}</option>)}</select></FormField><FormField label="Respons�vel"><select value={form.responsavelId} onChange={(event) => setForm({ ...form, responsavelId: event.target.value })}>{usuarios.map((user) => <option key={user.id} value={user.id}>{user.nome}</option>)}</select></FormField></div><ModalFooter onClose={onClose} label="Criar neg�cio" /></form></Modal>; }
+function ActivityModal({ onClose, onSubmit }) { const [form, setForm] = useState({ tipo: "call", titulo: "", resumo: "", prazo: "" }); return <Modal title="Registrar atividade" kicker="Hist�rico" onClose={onClose}><form className="commercial-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><FormField label="Tipo de a��o"><select value={form.tipo} onChange={(event) => setForm({ ...form, tipo: event.target.value })}><option value="call">Liga��o</option><option value="task">Tarefa</option><option value="meeting">Reuni�o</option><option value="note">Nota</option></select></FormField><FormField label="T�tulo da a��o *"><input required value={form.titulo} onChange={(event) => setForm({ ...form, titulo: event.target.value })} placeholder="Ex.: Ligar para confirmar instala��o" /></FormField><FormField label="Resumo"><textarea rows="4" value={form.resumo} onChange={(event) => setForm({ ...form, resumo: event.target.value })} /></FormField><FormField label="Prazo"><input type="datetime-local" value={form.prazo} onChange={(event) => setForm({ ...form, prazo: event.target.value })} /></FormField><ModalFooter onClose={onClose} label="Salvar atividade" /></form></Modal>; }
+function StageModal({ onClose, onSubmit }) { const [form, setForm] = useState({ nome: "", cor: "#2563eb" }); return <Modal title="Nova etapa" kicker="Pipeline" onClose={onClose}><form className="commercial-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><FormField label="Nome da etapa *"><input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} placeholder="Ex.: Visita t�cnica" /></FormField><FormField label="Cor"><input type="color" value={form.cor} onChange={(event) => setForm({ ...form, cor: event.target.value })} /></FormField><ModalFooter onClose={onClose} label="Adicionar etapa" /></form></Modal>; }
+function TeamModal({ usuarios, onClose, onSubmit }) { const [form, setForm] = useState({ pontoId: "", nome: "", perfil: "vendedor" }); return <Modal title="Equipe e permiss�es" kicker="Acesso comercial" onClose={onClose}><div className="commercial-team-list">{usuarios.map((user) => <div key={user.id}><span className="commercial-avatar">{initials(user.nome)}</span><div><strong>{user.nome}</strong><small>{roleLabel(user.perfil)} � ID {user.pontoId}</small></div><span className="commercial-team-active">Ativo</span></div>)}</div><form className="commercial-form commercial-team-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><strong className="commercial-form-heading">Criar novo usu�rio</strong><FormField label="ID do usu�rio *"><input required inputMode="numeric" value={form.pontoId} onChange={(event) => setForm({ ...form, pontoId: event.target.value })} /></FormField><FormField label="Nome completo *"><input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} /></FormField><FormField label="Papel"><select value={form.perfil} onChange={(event) => setForm({ ...form, perfil: event.target.value })}><option value="vendedor">Vendedor</option><option value="gestor">Gestor</option><option value="admin">Administrador</option></select></FormField><ModalFooter onClose={onClose} label="Criar usu�rio" /></form></Modal>; }
+function ModalFooter({ onClose, label }) { return <div className="commercial-modal-footer"><button type="button" className="commercial-secondary-button" onClick={onClose}>Cancelar</button><button type="submit" className="commercial-primary-button">{label}</button></div>; }
+function ActivitiesView({ activities }) { return <section className="commercial-list-view"><header><div><h2>Atividades da equipe</h2><p>Pr�ximos contatos, tarefas atrasadas e a��es conclu�das.</p></div></header><div className="commercial-activity-table"><div className="commercial-activity-row head"><span>Atividade</span><span>Neg�cio</span><span>Respons�vel</span><span>Prazo</span><span>Status</span></div>{activities.map((item) => <div className="commercial-activity-row" key={item.id}><span><strong>{item.titulo}</strong><small>{item.tipo === "opa_message" ? "Sincronizado pelo OPA" : "A��o registrada"}</small></span><span>{item.negocioTitulo || "-"}</span><span>{item.usuarioNome || "-"}</span><span>{shortDate(item.prazo || item.criadoEm)}</span><span className={`commercial-status ${item.concluida ? "done" : "pending"}`}>{item.concluida ? "Conclu�da" : "Pendente"}</span></div>)}</div></section>; }
+function LeadsView({ leads }) { return <section className="commercial-list-view"><header><div><h2>Leads</h2><p>Contatos capturados pelo OPA e pelas demais origens comerciais.</p></div></header><div className="commercial-lead-grid">{leads.map((lead) => <article key={lead.id}><span className="commercial-avatar avatar-purple">{initials(lead.nome)}</span><div><strong>{lead.nome}</strong><small>{lead.empresa || "Sem empresa informada"}</small></div><span className="commercial-source">{lead.origem || "Manual"}</span></article>)}</div></section>; }
+
+export default function CommercialPage({ onNavigate }) {
+  const [session, setSession] = useState(readSession);
+  if (!session) return <CommercialLogin onLogin={setSession} />;
+  return <CommercialWorkspace session={session} onNavigate={onNavigate} onLogout={() => setSession(null)} />;
+}
+
