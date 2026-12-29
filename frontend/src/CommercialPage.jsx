@@ -182,6 +182,7 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
 
   const selected = selectedId ? board.negocios.find((item) => String(item.id) === String(selectedId)) || null : null;
   const selectedStage = board.etapas.find((item) => String(item.id) === String(selected?.etapaId));
+  const selectedLead = board.leads.find((item) => String(item.id) === String(selected?.leadId)) || null;
 
   async function loadBoard() {
     setLoading(true);
