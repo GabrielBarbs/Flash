@@ -27,3 +27,18 @@ COMMERCIAL_INVITE_TTL_HOURS=48
 ```
 
 O domínio usado em `RESEND_FROM_EMAIL` precisa estar verificado no Resend e com os registros DNS solicitados por ele. A chave deve ficar somente nas variáveis de ambiente do Dokploy; não deve ser commitada no repositório.
+
+## Integração opcional do Comercial com o Opa! Suite
+
+A integração começa desligada para preservar o ambiente atual. Quando habilitada, o CRM pode validar um atendimento do Opa! Suite e abrir o link direto configurado para ele. Se a integração estiver desativada, os botões continuam usando os canais atuais de telefone e WhatsApp.
+
+Variáveis do backend:
+
+```env
+OPA_INTEGRATION_ENABLED=false
+OPA_BASE_URL=https://opa.flashbarretos.com.br
+OPA_API_TOKEN=
+OPA_ATTENDANCE_URL_TEMPLATE=
+```
+
+O token deve ser criado em um usuário com permissões de API no Opa! Suite e configurado somente no Dokploy. A rota de atendimento deve ser confirmada no próprio Opa! antes de preencher `OPA_ATTENDANCE_URL_TEMPLATE`. Nenhuma mensagem é enviada automaticamente por essa integração.
