@@ -15,7 +15,9 @@ async function handleCommercialRoutes(req, res) {
     if (req.method === "POST" && url.pathname === "/api/comercial/convite/ativar") { const body = await readJsonBody(req); send(res, 200, { ok: true, usuario: await activateCommercialInvite(body.token, body.senha) }); return true; }
     if (req.method === "POST" && url.pathname === "/api/comercial/opa/eventos") { if (!developerToken(req) && !(await authCommercial(req))) { send(res, 401, { error: "webhook_comercial_nao_autorizado" }); return true; } send(res, 200, { ok: true, ...(await registerOpaEvent(await readJsonBody(req))) }); return true; }
     const user = await requireCommercial(req, res); if (!user) return true;
-    const opaAction = url.pathname.match(/^\/api\/comercial\/leads\/(\d+)\/opa$/);\n    if (opaAction && req.method === "GET") { send(res, 200, { acao: await getCommercialOpaAction(opaAction[1], url.searchParams.get("canal") || "whatsapp") }); return true; }\n    if (req.method === "GET" && url.pathname === "/api/comercial/board") { send(res, 200, await boardData()); return true; }
+    const opaAction = url.pathname.match(/^\/api\/comercial\/leads\/(\d+)\/opa$/);
+    if (opaAction && req.method === "GET") { send(res, 200, { acao: await getCommercialOpaAction(opaAction[1], url.searchParams.get("canal") || "whatsapp") }); return true; }
+    if (req.method === "GET" && url.pathname === "/api/comercial/board") { send(res, 200, await boardData()); return true; }
     if (req.method === "GET" && url.pathname === "/api/comercial/usuarios") { send(res, 200, { usuarios: await listCommercialUsers() }); return true; }
     if (req.method === "POST" && url.pathname === "/api/comercial/usuarios") { if (user.perfil === "vendedor") { send(res, 403, { error: "permissao_insuficiente" }); return true; } send(res, 201, { usuario: await createCommercialUser(await readJsonBody(req)) }); return true; }
     const resendInvite = url.pathname.match(/^\/api\/comercial\/usuarios\/(\d+)\/convite$/);
