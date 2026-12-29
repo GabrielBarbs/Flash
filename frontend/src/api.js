@@ -376,3 +376,5 @@ export function createCommercialStage(payload) { return commercialRequestWithBod
 export function createCommercialUser(payload) { return commercialRequestWithBody("/api/comercial/usuarios", "POST", payload); }
 export function resendCommercialInvite(id) { return commercialRequestWithBody("/api/comercial/usuarios/" + encodeURIComponent(id) + "/convite", "POST", {}); }
 export function moveCommercialDeal(id, etapaId) { return commercialRequestWithBody("/api/comercial/negocios/" + encodeURIComponent(id) + "/etapa", "PATCH", { etapaId }); }
+
+export function getCommercialOpaAction(leadId, channel = "whatsapp") { return commercialRequest("/api/comercial/leads/" + encodeURIComponent(leadId) + "/opa?canal=" + encodeURIComponent(channel)); }
