@@ -30,7 +30,7 @@ O domínio usado em `RESEND_FROM_EMAIL` precisa estar verificado no Resend e com
 
 ## Integração opcional do Comercial com o Opa! Suite
 
-A integração começa desligada para preservar o ambiente atual. Quando habilitada, o CRM pode validar um atendimento do Opa! Suite e abrir o link direto configurado para ele. Se a integração estiver desativada, os botões continuam usando os canais atuais de telefone e WhatsApp.
+A integração começa desligada para preservar o ambiente atual. Com a URL de cliente configurada, o CRM abre o painel correspondente do Opa! em uma nova aba, sem enviar mensagens ou alterar atendimentos. O token de API só é necessário no modo alternativo de validação por ID de atendimento.
 
 Variáveis do backend:
 
@@ -38,7 +38,7 @@ Variáveis do backend:
 OPA_INTEGRATION_ENABLED=false
 OPA_BASE_URL=https://opa.flashbarretos.com.br
 OPA_API_TOKEN=
-OPA_ATTENDANCE_URL_TEMPLATE=
+OPA_ATTENDANCE_URL_TEMPLATE=https://opa.flashbarretos.com.br/dashboards/customer/{customerId}
 ```
 
-O token deve ser criado em um usuário com permissões de API no Opa! Suite e configurado somente no Dokploy. A rota de atendimento deve ser confirmada no próprio Opa! antes de preencher `OPA_ATTENDANCE_URL_TEMPLATE`. Nenhuma mensagem é enviada automaticamente por essa integração.
+O `{customerId}` deve corresponder ao ID do cliente salvo no lead pelo vínculo/evento do Opa!. O token, quando usado para validação de atendimento, deve ficar somente no Dokploy. Nenhuma mensagem é enviada automaticamente por essa integração.
