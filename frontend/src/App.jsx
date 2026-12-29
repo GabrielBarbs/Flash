@@ -30,6 +30,7 @@ import {
 import { getCustomerDashboard, getOfflineCustomers, getOfflineHistory, getDudeMetrics, getDudeEvents, getDudeInterfaces, getDudeLinks, getSmartOLTStatusProblems, getSmartOLTMappings, getSmartOLTEvents, getSmartOLTHealth, searchCustomers, getFinancialDiscountReport } from "./api";
 import { FlashLogo, FlashMark } from "./FlashLogo";
 import TechnicalAccessPage from "./TechnicalAccessPage";
+import CommercialPage from "./CommercialPage";
 
 function parseMoney(value) {
   if (typeof value === "number") {
@@ -390,6 +391,7 @@ function Sidebar({ activeModule = "clientes", onModuleChange }) {
     { key: "rede", label: "Clientes offline", icon: Network },
     { key: "historico", label: "Histórico de quedas", icon: Activity },
     { key: "monitoramento", label: "Monitoramento", icon: Gauge },
+    { key: "comercial", label: "Comercial", icon: Boxes },
     { key: "financeiro", label: "Financeiro", icon: CircleDollarSign },
   ];
 
@@ -2625,6 +2627,8 @@ export default function App() {
     content = <OfflineCustomersPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
   } else if (module === "monitoramento") {
     content = <DudeMonitoringPage onNavigate={setModule} />;
+  } else if (module === "comercial") {
+    content = <CommercialPage onNavigate={setModule} />;
   } else if (module === "historico") {
     content = <OfflineHistoryPage onBackToClients={() => setModule("clientes")} onSelect={(id) => { setCustomerId(id); setModule("clientes"); }} onNavigate={setModule} />;
   } else if (module === "financeiro") {
