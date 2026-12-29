@@ -147,7 +147,7 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
   const [modal, setModal] = useState(null);
   const [feedback, setFeedback] = useState("");
   const [loading, setLoading] = useState(true);
-  const [detailOpen, setDetailOpen] = useState(true);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
 
   const selected = selectedId ? board.negocios.find((item) => String(item.id) === String(selectedId)) || null : null;
@@ -158,7 +158,7 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
     try {
       const data = await getCommercialBoard();
       setBoard(data);
-      setSelectedId((current) => current || data.negocios?.[0]?.id || null);
+      setSelectedId((current) => current && data.negocios?.some((item) => String(item.id) === String(current)) ? current : null);
     } catch (error) {
       setFeedback(error.message || "Não foi possível carregar o Comercial.");
     } finally {
