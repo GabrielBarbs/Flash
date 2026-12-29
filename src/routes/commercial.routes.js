@@ -1,0 +1,30 @@
+const { URL } = require("url");
+const { authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent } = require("../services/commercial.service");
+
+function send(res, status, body) { res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(body)); }
+function readJsonBody(req) { return new Promise((resolve, reject) => { let body = ""; req.on("data", (chunk) => { body += chunk; if (Buffer.byteLength(body) > 1024 * 1024) { reject(new Error("payload_too_large")); req.destroy(); } }); req.on("end", () => { if (!body.trim()) return resolve({}); try { resolve(JSON.parse(body)); } catch { reject(new Error("invalid_json")); } }); req.on("error", reject); }); }
+function requireCommercial(req, res) { return authCommercial(req).then((user) => { if (!user) send(res, 401, { error: "autenticacao_comercial_necessaria" }); return user; }); }
+function developerToken(req) { const expected = String(process.env.DUDE_WEBHOOK_TOKEN || "").trim(); return expected && String(req.headers["x-dude-token"] || "").trim() === expected; }
+
+async function handleCommercialRoutes(req, res) {
+  const url = new URL(req.url, "http://localhost");
+  if (!url.pathname.startsWith("/api/comercial/")) return false;
+  try {
+    if (req.method === "POST" && url.pathname === "/api/comercial/login") { const body = await readJsonBody(req); send(res, 200, { ok: true, ...(await loginCommercial(body.pontoId || body.id)) }); return true; }
+    if (req.method === "POST" && url.pathname === "/api/comercial/opa/eventos") { if (!developerToken(req) && !(await authCommercial(req))) { send(res, 401, { error: "webhook_comercial_nao_autorizado" }); return true; } send(res, 200, { ok: true, ...(await registerOpaEvent(await readJsonBody(req))) }); return true; }
+    const user = await requireCommercial(req, res); if (!user) return true;
+    if (req.method === "GET" && url.pathname === "/api/comercial/board") { send(res, 200, await boardData()); return true; }
+    if (req.method === "GET" && url.pathname === "/api/comercial/usuarios") { send(res, 200, { usuarios: await listCommercialUsers() }); return true; }
+    if (req.method === "POST" && url.pathname === "/api/comercial/usuarios") { if (user.perfil === "vendedor") { send(res, 403, { error: "permissao_insuficiente" }); return true; } send(res, 201, { usuario: await createCommercialUser(await readJsonBody(req)) }); return true; }
+    if (req.method === "POST" && url.pathname === "/api/comercial/leads") { send(res, 201, { lead: await createLead(await readJsonBody(req), user) }); return true; }
+    if (req.method === "POST" && url.pathname === "/api/comercial/negocios") { send(res, 201, { negocio: await createDeal(await readJsonBody(req), user) }); return true; }
+    if (req.method === "POST" && url.pathname === "/api/comercial/atividades") { send(res, 201, { atividade: await createActivity(await readJsonBody(req), user) }); return true; }
+    if (req.method === "POST" && url.pathname === "/api/comercial/etapas") { if (user.perfil === "vendedor") { send(res, 403, { error: "permissao_insuficiente" }); return true; } send(res, 201, { etapa: await createStage(await readJsonBody(req), user) }); return true; }
+    const move = url.pathname.match(/^\/api\/comercial\/negocios\/(\d+)\/etapa$/);
+    if (move && req.method === "PATCH") { send(res, 200, { negocio: await moveDeal(move[1], (await readJsonBody(req)).etapaId, user) }); return true; }
+    send(res, 404, { error: "rota_comercial_nao_encontrada" }); return true;
+  } catch (error) { console.error("Comercial:", error.message); const status = error.statusCode || (error.message === "invalid_json" ? 400 : error.message === "payload_too_large" ? 413 : 500); send(res, status, { error: status === 400 ? "JSON inv�lido" : status === 413 ? "Payload muito grande" : error.message || "falha_no_comercial" }); return true; }
+}
+
+module.exports = { handleCommercialRoutes };
+
