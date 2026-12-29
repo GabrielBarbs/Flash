@@ -29,8 +29,6 @@ function inviteTtlHours() {
   return Number.isFinite(value) && value > 0 ? Math.min(value, 168) : 48;
 }
 function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean(value)); }
-  return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(clean(value));
-}
 function jsonValue(value) { return value && typeof value === "object" ? value : {}; }
 function normalizeRole(value) { const role = clean(value).toLowerCase(); return COMMERCIAL_ROLES.has(role) ? role : "vendedor"; }
 function numberValue(value) {
