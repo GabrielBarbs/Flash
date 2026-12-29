@@ -2,21 +2,26 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   ArrowLeft,
+  Building2,
   BriefcaseBusiness,
   CalendarClock,
   Check,
   ChevronDown,
   CircleDollarSign,
+  ClipboardList,
   Clock3,
   Filter,
   Gauge,
   ListFilter,
+  MapPin,
   MessageCircle,
   MoreHorizontal,
   Phone,
   Plus,
   Search,
   Settings2,
+  SlidersHorizontal,
+  Tag,
   ShieldCheck,
   UserPlus,
   Users,
@@ -70,6 +75,27 @@ function shortDate(value) {
 
 function roleLabel(role) {
   return { admin: "Administrador", gestor: "Gestor", vendedor: "Vendedor" }[role] || role;
+}
+
+function fullDate(value) {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+function phoneDigits(value) {
+  return String(value || "").replace(/\D/g, "");
+}
+
+function leadTags(lead) {
+  const tags = lead?.campos?.tags;
+  if (Array.isArray(tags)) return tags.filter(Boolean);
+  return String(tags || "").split(",").map((tag) => tag.trim()).filter(Boolean);
+}
+
+function leadField(lead, key) {
+  return String(lead?.campos?.[key] || "").trim();
 }
 
 function activityIcon(type) {
@@ -149,6 +175,10 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
   const [loading, setLoading] = useState(true);
   const [detailOpen, setDetailOpen] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [stageFilter, setStageFilter] = useState("todos");
+  const [priorityFilter, setPriorityFilter] = useState("todos");
+  const [originFilter, setOriginFilter] = useState("todos");
 
   const selected = selectedId ? board.negocios.find((item) => String(item.id) === String(selectedId)) || null : null;
   const selectedStage = board.etapas.find((item) => String(item.id) === String(selected?.etapaId));
@@ -173,15 +203,31 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
     const query = search.trim().toLowerCase();
     const matchesSearch = !query || `${deal.leadNome} ${deal.leadEmpresa} ${deal.titulo}`.toLowerCase().includes(query);
     const matchesOwner = ownerFilter === "todos" || String(deal.responsavelId) === String(ownerFilter);
-    return matchesSearch && matchesOwner;
-  }), [board.negocios, search, ownerFilter]);
+    const matchesStage = stageFilter === "todos" || String(deal.etapaId) === String(stageFilter);
+    const matchesPriority = priorityFilter === "todos" || String(deal.prioridade || "normal") === String(priorityFilter);
+    const matchesOrigin = originFilter === "todos" || board.leads.find((lead) => String(lead.id) === String(deal.leadId))?.origem === originFilter;
+    return matchesSearch && matchesOwner && matchesStage && matchesPriority && matchesOrigin;
+  }), [board.negocios, board.leads, search, ownerFilter, stageFilter, priorityFilter, originFilter]);
+
+  const filteredLeads = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return board.leads.filter((lead) => {
+      const haystack = `${lead.nome} ${lead.empresa} ${lead.telefone} ${lead.email} ${lead.origem} ${leadField(lead, "cidade")} ${leadTags(lead).join(" ")}`.toLowerCase();
+      return !query || haystack.includes(query);
+    });
+  }, [board.leads, search]);
 
   const pipelineValue = board.negocios.reduce((sum, deal) => sum + Number(deal.valor || 0), 0);
   const activitiesToday = board.atividades.filter((item) => shortDate(item.criadoEm) === shortDate(new Date())).length;
 
   async function submitCreateLead(payload) { await createCommercialLead(payload); setModal(null); setFeedback("Lead cadastrado com sucesso."); await loadBoard(); }
   async function submitCreateDeal(payload) { await createCommercialDeal(payload); setModal(null); setFeedback("Negócio criado no pipeline."); await loadBoard(); }
-  async function submitCreateActivity(payload) { await createCommercialActivity({ ...payload, negocioId: selected?.id, leadId: selected?.leadId }); setModal(null); setFeedback("Atividade registrada no histórico."); await loadBoard(); }
+  async function submitCreateActivity(payload) {
+    await createCommercialActivity({ ...payload, negocioId: selected?.id || payload.negocioId || null, leadId: selected?.leadId || payload.leadId || null });
+    setModal(null);
+    setFeedback("Atividade registrada no histórico.");
+    await loadBoard();
+  }
   async function submitCreateStage(payload) { await createCommercialStage(payload); setModal(null); setFeedback("Etapa criada."); await loadBoard(); }
   async function submitCreateUser(payload) { await createCommercialUser(payload); setModal(null); setFeedback("Usuário comercial criado."); await loadBoard(); }
 
@@ -193,6 +239,7 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
   function openDeal(id) { setSelectedId(id); setDetailOpen(true); }
   function closeDetail() { setSelectedId(null); setDetailOpen(false); }
   function chooseWorkspace(workspace) { setWorkspaceMenuOpen(false); if (workspace === "operacional") onNavigate?.("monitoramento"); else setView("pipeline"); }
+  function resetFilters() { setStageFilter("todos"); setPriorityFilter("todos"); setOriginFilter("todos"); setOwnerFilter("todos"); }
   function logout() { window.localStorage.removeItem(SESSION_KEY); window.localStorage.removeItem(TOKEN_KEY); onLogout(); }
 
   return (
@@ -221,19 +268,20 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
       <main className="commercial-main">
         <header className="commercial-topbar"><div className="commercial-breadcrumb"><strong>Flash Comercial</strong><span>/</span><strong>Comercial</strong></div><div className="commercial-topbar-actions"><span className="commercial-environment-label">Ambiente comercial</span><button type="button" className="commercial-icon-button" aria-label="Notificações"><Activity size={17} /></button><span className="commercial-avatar avatar-blue">{initials(session.user.nome)}</span></div></header>
         <div className="commercial-page">
-          <div className="commercial-heading"><div><span className="commercial-kicker"><i />Operação comercial</span><h1>Pipeline de vendas</h1><p>Gerencie oportunidades, atividades e histórico comercial em um só lugar.</p></div><div className="commercial-heading-actions"><button type="button" className="commercial-secondary-button" onClick={() => setModal("team")}><Users size={16} />Equipe</button><button type="button" className="commercial-primary-button" onClick={() => setModal("deal")}><Plus size={16} />Novo negócio</button></div></div>
+          <div className="commercial-heading"><div><span className="commercial-kicker"><i />Operação comercial</span><h1>Pipeline de vendas</h1><p>Gerencie oportunidades, atividades e histórico comercial em um só lugar.</p></div><div className="commercial-heading-actions"><button type="button" className="commercial-secondary-button" onClick={() => setModal("lead")}><UserPlus size={16} />Novo lead</button><button type="button" className="commercial-secondary-button" onClick={() => setModal("team")}><Users size={16} />Equipe</button><button type="button" className="commercial-primary-button" onClick={() => setModal("deal")}><Plus size={16} />Novo negócio</button></div></div>
           <section className="commercial-kpis" aria-label="Resumo comercial"><Kpi icon={BriefcaseBusiness} label="Negócios ativos" value={board.negocios.length} helper="no pipeline" tone="blue" /><Kpi icon={CircleDollarSign} label="Valor em potencial" value={money(pipelineValue)} helper="todos os negócios" tone="green" /><Kpi icon={CalendarClock} label="Atividades hoje" value={activitiesToday} helper={`${board.atividades.length} no total`} tone="amber" /><Kpi icon={Clock3} label="Ações pendentes" value={board.atividades.filter((item) => !item.concluida).length} helper="acompanhar equipe" tone="red" /></section>
-          <div className="commercial-toolbar"><div className="commercial-tabs"><button type="button" className={view === "pipeline" ? "is-active" : ""} onClick={() => setView("pipeline")}>Pipeline</button><button type="button" className={view === "activities" ? "is-active" : ""} onClick={() => setView("activities")}>Atividades <b>{board.atividades.length}</b></button><button type="button" className={view === "leads" ? "is-active" : ""} onClick={() => setView("leads")}>Leads</button></div><div className="commercial-toolbar-actions"><label className="commercial-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar negócio ou lead" /></label><select className="commercial-filter" value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)} aria-label="Filtrar por responsável"><option value="todos">Todos responsóveis</option>{board.usuarios.map((user) => <option key={user.id} value={user.id}>{user.nome}</option>)}</select><button type="button" className="commercial-icon-button bordered" aria-label="Filtros"><Filter size={16} /></button></div></div>
-          {loading ? <div className="commercial-loading">Carregando dados comerciais...</div> : view === "pipeline" ? <section className="commercial-pipeline"><div className="commercial-pipeline-head"><span><i />{board.funil?.nome || "Pipeline de vendas"} <small>Dados atuais</small></span><button type="button" className="commercial-text-button" onClick={() => setModal("stage")}><Plus size={14} />Nova etapa</button></div><div className="commercial-kanban">{board.etapas.map((stage) => { const deals = filteredDeals.filter((deal) => String(deal.etapaId) === String(stage.id)); return <section className="commercial-column" key={stage.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => handleDrop(event, stage.id)}><header><div><i style={{ background: stage.cor || "#2563eb" }} />{stage.nome}<b>{deals.length}</b></div><small>{money(deals.reduce((sum, item) => sum + Number(item.valor || 0), 0))}</small></header><div className="commercial-deal-stack">{deals.map((deal) => <DealCard key={deal.id} deal={deal} selected={String(selected?.id) === String(deal.id)} onSelect={openDeal} onDragStart={(event, id) => event.dataTransfer.setData("text/plain", id)} />)}</div><button type="button" className="commercial-column-add" onClick={() => setModal("deal")}><Plus size={14} />Adicionar negócio</button></section>; })}</div></section> : view === "activities" ? <ActivitiesView activities={board.atividades} /> : <LeadsView leads={board.leads} onCreate={() => setModal("lead")} />}
+          <div className="commercial-toolbar"><div className="commercial-tabs"><button type="button" className={view === "pipeline" ? "is-active" : ""} onClick={() => setView("pipeline")}>Pipeline</button><button type="button" className={view === "activities" ? "is-active" : ""} onClick={() => setView("activities")}>Atividades <b>{board.atividades.length}</b></button><button type="button" className={view === "leads" ? "is-active" : ""} onClick={() => setView("leads")}>Leads</button></div><div className="commercial-toolbar-actions"><label className="commercial-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar negócio ou lead" /></label><select className="commercial-filter" value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)} aria-label="Filtrar por responsável"><option value="todos">Todos responsóveis</option>{board.usuarios.map((user) => <option key={user.id} value={user.id}>{user.nome}</option>)}</select><button type="button" className={`commercial-icon-button bordered ${filterOpen ? "is-active" : ""}`} aria-label="Filtros" onClick={() => setFilterOpen((current) => !current)}><SlidersHorizontal size={16} /></button></div></div>
+          {filterOpen && <div className="commercial-filter-panel"><label><span>Etapa</span><select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}><option value="todos">Todas as etapas</option>{board.etapas.map((stage) => <option key={stage.id} value={stage.id}>{stage.nome}</option>)}</select></label><label><span>Prioridade</span><select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}><option value="todos">Todas</option><option value="alta">Quente</option><option value="media">Morno</option><option value="normal">Normal</option></select></label><label><span>Origem</span><select value={originFilter} onChange={(event) => setOriginFilter(event.target.value)}><option value="todos">Todas as origens</option>{[...new Set(board.leads.map((lead) => lead.origem).filter(Boolean))].map((origin) => <option key={origin} value={origin}>{origin}</option>)}</select></label><button type="button" className="commercial-text-button" onClick={resetFilters}>Limpar filtros</button></div>}
+          {loading ? <div className="commercial-loading">Carregando dados comerciais...</div> : view === "pipeline" ? <section className="commercial-pipeline"><div className="commercial-pipeline-head"><span><i />{board.funil?.nome || "Pipeline de vendas"} <small>Dados atuais</small></span><button type="button" className="commercial-text-button" onClick={() => setModal("stage")}><Plus size={14} />Nova etapa</button></div>{!board.negocios.length && <div className="commercial-empty-board"><div className="commercial-empty-board-icon"><ClipboardList size={20} /></div><div><strong>Seu pipeline começa com um lead qualificado.</strong><p>Cadastre o contato, registre a origem e transforme-o em negócio quando houver uma oportunidade.</p></div><div className="commercial-empty-board-actions"><button type="button" className="commercial-secondary-button" onClick={() => setModal("lead")}><UserPlus size={15} />Cadastrar lead</button><button type="button" className="commercial-primary-button" onClick={() => setModal("deal")}><Plus size={15} />Criar negócio</button></div></div>}<div className="commercial-kanban">{board.etapas.map((stage) => { const deals = filteredDeals.filter((deal) => String(deal.etapaId) === String(stage.id)); return <section className="commercial-column" key={stage.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => handleDrop(event, stage.id)}><header><div><i style={{ background: stage.cor || "#2563eb" }} />{stage.nome}<b>{deals.length}</b></div><small>{money(deals.reduce((sum, item) => sum + Number(item.valor || 0), 0))}</small></header><div className="commercial-deal-stack">{deals.map((deal) => <DealCard key={deal.id} deal={deal} selected={String(selected?.id) === String(deal.id)} onSelect={openDeal} onDragStart={(event, id) => event.dataTransfer.setData("text/plain", id)} />)}</div><button type="button" className="commercial-column-add" onClick={() => setModal("deal")}><Plus size={14} />Adicionar negócio</button></section>; })}</div></section> : view === "activities" ? <ActivitiesView activities={board.atividades} /> : <LeadsView leads={filteredLeads} onCreate={() => setModal("lead")} />}
         </div>
       </main>
 
-      <aside className={`commercial-detail ${detailOpen ? "is-open" : "is-closed"}`} aria-label="Detalhes do negócio"><div className="commercial-detail-head"><span>Detalhes do negócio</span><button type="button" className="commercial-icon-button" aria-label="Fechar painel" onClick={closeDetail}><X size={16} /></button></div>{selected ? <><div className="commercial-contact-head"><span className="commercial-avatar large avatar-purple">{initials(selected.leadNome)}</span><div><h2>{selected.leadNome}</h2><p>{selected.leadEmpresa || "Sem empresa informada"}</p><span className="commercial-badge hot">{selected.prioridade === "alta" ? "Lead quente" : "Em andamento"}</span></div></div><div className="commercial-detail-actions"><button type="button" className="commercial-primary-button" onClick={() => setModal("activity")}><Plus size={15} />Atividade</button></div><div className="commercial-deal-summary"><div><span>Valor do negócio</span><strong>{money(selected.valor)}</strong></div><div><span>Etapa atual</span><strong>{selectedStage?.nome || "-"}</strong></div></div><div className="commercial-detail-section"><header><h3>Contexto do OPA</h3>{selected.opaResumo && <span className="commercial-sync-badge">Registrado</span>}</header><p>{selected.opaResumo || "Nenhum contexto do OPA registrado neste negócio."}</p></div><div className="commercial-detail-section"><header><h3>Histórico de ações</h3><button type="button" className="commercial-text-button">Ver tudo</button></header><div className="commercial-timeline">{board.atividades.filter((item) => String(item.negocioId) === String(selected.id)).slice(0, 5).map((item) => { const Icon = activityIcon(item.tipo); return <div key={item.id} className="commercial-timeline-item"><span><Icon size={11} /></span><div><strong>{item.titulo || item.resumo}</strong><small>{shortDate(item.criadoEm)}</small><p>{item.resumo}</p></div></div>; }) || <p>Nenhuma ação registrada.</p>}</div></div></> : <div className="commercial-empty-detail">Selecione um negócio para ver o histórico.</div>}</aside>
+      <aside className={`commercial-detail ${detailOpen ? "is-open" : "is-closed"}`} aria-label="Detalhes do negócio"><div className="commercial-detail-head"><span>Detalhes do negócio</span><button type="button" className="commercial-icon-button" aria-label="Fechar painel" onClick={closeDetail}><X size={16} /></button></div>{selected ? <><div className="commercial-contact-head"><span className="commercial-avatar large avatar-purple">{initials(selected.leadNome)}</span><div><h2>{selected.leadNome}</h2><p>{selected.leadEmpresa || "Sem empresa informada"}</p><span className="commercial-badge hot">{selected.prioridade === "alta" ? "Lead quente" : "Em andamento"}</span></div></div><div className="commercial-detail-actions"><button type="button" className="commercial-primary-button" onClick={() => setModal("activity")}><Plus size={15} />Atividade</button></div><div className="commercial-deal-summary"><div><span>Valor do negócio</span><strong>{money(selected.valor)}</strong></div><div><span>Etapa atual</span><strong>{selectedStage?.nome || "-"}</strong></div></div><div className="commercial-detail-contact-actions"><a className="commercial-secondary-button" href={phoneDigits(selectedLead?.telefone) ? `tel:${phoneDigits(selectedLead.telefone)}` : undefined} aria-disabled={!phoneDigits(selectedLead?.telefone)} onClick={(event) => { if (!phoneDigits(selectedLead?.telefone)) event.preventDefault(); }}><Phone size={14} />Ligar</a><a className="commercial-secondary-button" href={phoneDigits(selectedLead?.telefone) ? `https://wa.me/${phoneDigits(selectedLead.telefone)}` : undefined} target="_blank" rel="noreferrer" aria-disabled={!phoneDigits(selectedLead?.telefone)} onClick={(event) => { if (!phoneDigits(selectedLead?.telefone)) event.preventDefault(); }}><MessageCircle size={14} />WhatsApp</a></div><div className="commercial-detail-section"><header><h3>Contexto do OPA</h3>{selected.opaResumo && <span className="commercial-sync-badge">Registrado</span>}</header><p>{selected.opaResumo || "Nenhum contexto do OPA registrado neste negócio."}</p></div><div className="commercial-detail-section"><header><h3>Histórico de ações</h3><button type="button" className="commercial-text-button">Ver tudo</button></header><div className="commercial-timeline">{board.atividades.filter((item) => String(item.negocioId) === String(selected.id)).slice(0, 5).map((item) => { const Icon = activityIcon(item.tipo); return <div key={item.id} className="commercial-timeline-item"><span><Icon size={11} /></span><div><strong>{item.titulo || item.resumo}</strong><small>{shortDate(item.criadoEm)}</small><p>{item.resumo}</p></div></div>; }) || <p>Nenhuma ação registrada.</p>}</div></div></> : <div className="commercial-empty-detail">Selecione um negócio para ver o histórico.</div>}</aside>
 
       {feedback && <div className="commercial-toast" role="status">{feedback}</div>}
       {modal === "deal" && <DealModal leads={board.leads} usuarios={board.usuarios} etapas={board.etapas} onClose={() => setModal(null)} onSubmit={submitCreateDeal} />}
       {modal === "lead" && <LeadModal onClose={() => setModal(null)} onSubmit={submitCreateLead} />}
-      {modal === "activity" && <ActivityModal onClose={() => setModal(null)} onSubmit={submitCreateActivity} />}
+      {modal === "activity" && <ActivityModal leads={board.leads} negocios={board.negocios} onClose={() => setModal(null)} onSubmit={submitCreateActivity} />}
       {modal === "stage" && <StageModal onClose={() => setModal(null)} onSubmit={submitCreateStage} />}
       {modal === "team" && <TeamModal usuarios={board.usuarios} onClose={() => setModal(null)} onSubmit={submitCreateUser} />}
     </div>
