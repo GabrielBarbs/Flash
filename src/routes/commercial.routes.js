@@ -23,7 +23,7 @@ async function handleCommercialRoutes(req, res) {
     const move = url.pathname.match(/^\/api\/comercial\/negocios\/(\d+)\/etapa$/);
     if (move && req.method === "PATCH") { send(res, 200, { negocio: await moveDeal(move[1], (await readJsonBody(req)).etapaId, user) }); return true; }
     send(res, 404, { error: "rota_comercial_nao_encontrada" }); return true;
-  } catch (error) { console.error("Comercial:", error.message); const status = error.statusCode || (error.message === "invalid_json" ? 400 : error.message === "payload_too_large" ? 413 : 500); send(res, status, { error: status === 400 ? "JSON inv�lido" : status === 413 ? "Payload muito grande" : error.message || "falha_no_comercial" }); return true; }
+  } catch (error) { console.error("Comercial:", error.message); const status = error.statusCode || (error.message === "invalid_json" ? 400 : error.message === "payload_too_large" ? 413 : 500); send(res, status, { error: status === 400 ? "JSON inválido" : status === 413 ? "Payload muito grande" : error.message || "falha_no_comercial" }); return true; }
 }
 
 module.exports = { handleCommercialRoutes };

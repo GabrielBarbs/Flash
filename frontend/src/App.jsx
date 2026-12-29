@@ -2647,7 +2647,7 @@ export default function App() {
   return (
     <>
       {content}
-      {module !== "tecnico" && (
+      {module !== "tecnico" && module !== "comercial" && (
         <div className="offline-alert-stack" aria-live="assertive">
           {offlineAlerts.map((alert) => (
             <OfflineAlertToast key={alert.id} alert={alert} onDismiss={dismissOfflineAlert} onOpen={openOfflineAlert} />
