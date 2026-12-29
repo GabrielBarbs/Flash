@@ -2518,6 +2518,8 @@ export default function App() {
   const [module, setModuleState] = useState(() => {
     if (typeof window === "undefined") return "clientes";
     try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("convite") || params.get("area") === "comercial") return "comercial";
       return window.localStorage.getItem("flash_active_module") || "clientes";
     } catch {
       return "clientes";
