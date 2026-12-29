@@ -1,5 +1,3 @@
-const crypto = require("crypto");
-
 function clean(value) {
   return value == null ? "" : String(value).trim();
 }
