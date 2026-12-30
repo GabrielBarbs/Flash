@@ -367,7 +367,29 @@ async function commercialRequestWithBody(path, method, body) {
 
 export function loginCommercial(identifier, senha = "") { return requestWithBody("/api/comercial/login", "POST", { identifier, senha }); }
 export function getCommercialInvite(token) { return commercialRequest("/api/comercial/convite?token=" + encodeURIComponent(token)); }
-export function activateCommercialInvite(token, senha) { return requestWithBody("/api/comercial/convite/ativar", "POST", { token, senha }); }
+export async function activateCommercialInvite(token, senha) {
+  try {
+    return await requestWithBody("/api/comercial/convite/ativar", "POST", { token, senha });
+  } catch (error) {
+    if (error.message !== "JSON inválido") throw error;
+
+    const url = API_URL ? API_URL + "/api/comercial/convite/ativar" : "/api/comercial/convite/ativar";
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+      },
+      body: new URLSearchParams({
+        token: String(token || ""),
+        senha: String(senha || ""),
+      }).toString(),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error || `Erro HTTP ${response.status}`);
+    return data;
+  }
+}
 export function getCommercialBoard({ funilId = "", scope = "funnel" } = {}) { const params = new URLSearchParams(); if (funilId) params.set("funilId", String(funilId)); if (scope) params.set("scope", scope); const query = params.toString(); return commercialRequest("/api/comercial/board" + (query ? "?" + query : "")); }
 export function createCommercialFunnel(payload) { return commercialRequestWithBody("/api/comercial/funis", "POST", payload); }
 export function createCommercialLead(payload) { return commercialRequestWithBody("/api/comercial/leads", "POST", payload); }
