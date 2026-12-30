@@ -206,10 +206,7 @@ function CommercialLogin({ onLogin }) {
     <div className="commercial-auth-page">
       <div className="commercial-auth-card">
         <div className="commercial-auth-brand"><FlashLogo /></div>
-        <div className="commercial-auth-icon"><BriefcaseBusiness size={25} /></div>
-        <span className="commercial-kicker">Área restrita do Comercial</span>
         <h1>Flash Comercial</h1>
-        <p>Organize os leads, negócios e conversas do OPA em um único lugar.</p>
         <form onSubmit={submit}>
           <label className="commercial-field" htmlFor="commercial-login-identifier">
             <span>E-mail de acesso</span>
@@ -235,11 +232,9 @@ function CommercialLogin({ onLogin }) {
               placeholder="Digite sua senha"
             />
           </label>
-          <p className="commercial-auth-helper">A equipe entra com o e-mail cadastrado. O administrador Gabriel também pode usar o ID 2026.</p>
           {state.error && <div className="commercial-error" role="alert">{state.error}</div>}
           <button className="commercial-primary-button" disabled={state.loading}>{state.loading ? "Validando..." : "Entrar no Comercial"}</button>
         </form>
-        <small>O acesso comercial é separado da área técnica. A senha é criada pelo convite enviado ao e-mail.</small>
       </div>
     </div>
   );

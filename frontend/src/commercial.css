@@ -186,3 +186,42 @@
     margin-bottom: 22px;
   }
 }
+
+/* Login comercial — versão limpa com a identidade visual do CRM */
+.commercial-auth-page {
+  background: #2563eb;
+}
+
+.commercial-auth-page::before {
+  display: none;
+}
+
+.commercial-auth-brand {
+  width: 100%;
+  padding: 0;
+  margin: 0 auto 26px;
+  border-radius: 0;
+  background: transparent;
+}
+
+.commercial-auth-brand img,
+.commercial-auth-brand svg {
+  width: min(250px, 100%);
+  max-width: 100%;
+  height: auto;
+}
+
+.commercial-auth-card h1 {
+  margin: 0 0 24px;
+  text-align: center;
+}
+
+.commercial-auth-card .commercial-primary-button {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+.commercial-auth-card .commercial-primary-button:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
