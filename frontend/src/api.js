@@ -374,6 +374,7 @@ export function createCommercialLead(payload) { return commercialRequestWithBody
 export function createCommercialDeal(payload) { return commercialRequestWithBody("/api/comercial/negocios", "POST", payload); }
 export function createCommercialActivity(payload) { return commercialRequestWithBody("/api/comercial/atividades", "POST", payload); }
 export function createCommercialStage(payload) { return commercialRequestWithBody("/api/comercial/etapas", "POST", payload); }
+export function updateCommercialStage(id, payload) { return commercialRequestWithBody("/api/comercial/etapas/" + encodeURIComponent(id), "PATCH", payload); }
 export function createCommercialUser(payload) { return commercialRequestWithBody("/api/comercial/usuarios", "POST", payload); }
 export function resendCommercialInvite(id) { return commercialRequestWithBody("/api/comercial/usuarios/" + encodeURIComponent(id) + "/convite", "POST", {}); }
 export function moveCommercialDeal(id, etapaId) { return commercialRequestWithBody("/api/comercial/negocios/" + encodeURIComponent(id) + "/etapa", "PATCH", { etapaId }); }
