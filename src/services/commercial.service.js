@@ -258,15 +258,29 @@ async function getCommercialUserRowByPointId(pontoId) {
   const result = await pool.query(`SELECT * FROM public.comercial_usuarios WHERE ponto_id = $1 AND ativo = TRUE LIMIT 1`, [clean(pontoId)]);
   return result.rows[0] || null;
 }
+async function getCommercialUserRowByIdentifier(identifier) {
+  const normalized = clean(identifier);
+  if (normalized === "2026") return getCommercialUserRowByPointId(normalized);
+  const result = await pool.query(
+    `SELECT * FROM public.comercial_usuarios WHERE LOWER(email) = LOWER($1) AND ativo = TRUE LIMIT 1`,
+    [normalized]
+  );
+  return result.rows[0] || null;
+}
 async function getCommercialUserByPointId(pontoId) {
   const row = await getCommercialUserRowByPointId(pontoId);
   return row ? userSummary(row) : null;
 }
 async function authCommercial(req) { const tokenUser = authUser(req); if (!tokenUser) return null; return getCommercialUserByPointId(tokenUser.pontoId); }
 function commercialToken(user) { return createToken({ id: user.id, pontoId: user.pontoId, nome: user.nome, perfil: user.perfil }); }
-async function loginCommercial(pontoId, senha = "") {
-  const row = await getCommercialUserRowByPointId(pontoId);
-  if (!row) { const error = new Error("id_comercial_nao_cadastrado"); error.statusCode = 401; throw error; }
+async function loginCommercial(identifier, senha = "") {
+  const normalizedIdentifier = clean(identifier);
+  const row = await getCommercialUserRowByIdentifier(normalizedIdentifier);
+  if (!row) {
+    const error = new Error(normalizedIdentifier === "2026" ? "id_comercial_nao_cadastrado" : "email_comercial_nao_cadastrado");
+    error.statusCode = 401;
+    throw error;
+  }
   if (row.senha_hash && !passwordMatches(senha, row.senha_hash)) {
     const error = new Error("senha_comercial_invalida");
     error.statusCode = 401;
