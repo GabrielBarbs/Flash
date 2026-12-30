@@ -5,6 +5,22 @@ function technicalToken() {
   return typeof window === "undefined" ? "" : window.localStorage.getItem("flash_tecnico_token") || "";
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 20000) {
+  if (typeof AbortController === "undefined") return fetch(url, options);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new Error("O servidor demorou demais para responder. Recarregue a página e tente novamente.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function request(path) {
   const url = API_URL ? `${API_URL}${path}` : path;
   const headers = {
@@ -20,7 +36,7 @@ async function request(path) {
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(url, { headers });
+  const response = await fetchWithTimeout(url, { headers });
 
   let data = null;
 
@@ -115,7 +131,7 @@ export function getDudeEvents(limit = 200) {
 
 async function requestWithBody(path, method, body) {
   const url = API_URL ? `${API_URL}${path}` : path;
-  const response = await fetch(url, {
+  const response = await fetchWithTimeout(url, {
     method,
     headers: {
       Accept: "application/json",
@@ -346,7 +362,7 @@ async function commercialRequest(path) {
   const headers = { Accept: "application/json" };
   const token = commercialToken();
   if (token) headers.Authorization = "Bearer " + token;
-  const response = await fetch(url, { headers });
+  const response = await fetchWithTimeout(url, { headers });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || `Erro HTTP ${response.status}`);
   return data;
@@ -355,7 +371,7 @@ async function commercialRequest(path) {
 async function commercialRequestWithBody(path, method, body) {
   const url = API_URL ? API_URL + path : path;
   const token = commercialToken();
-  const response = await fetch(url, {
+  const response = await fetchWithTimeout(url, {
     method,
     headers: { Accept: "application/json", "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
     body: JSON.stringify(body),
@@ -374,7 +390,7 @@ export async function activateCommercialInvite(token, senha) {
     if (error.message !== "JSON inválido") throw error;
 
     const url = API_URL ? API_URL + "/api/comercial/convite/ativar" : "/api/comercial/convite/ativar";
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
       method: "POST",
       headers: {
         Accept: "application/json",
