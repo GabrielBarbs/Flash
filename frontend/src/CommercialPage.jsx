@@ -21,7 +21,6 @@ import {
   Pencil,
   Plus,
   Search,
-  Settings2,
   SlidersHorizontal,
   Tag,
   ShieldCheck,
@@ -514,7 +513,6 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
           <span>Gestão</span>
           <button type="button" className={view === "globalActivities" ? "is-active" : ""} onClick={() => goToGlobal("globalActivities")}><Activity size={16} />Atividades <b>{globalBoard.atividades.length}</b></button>
           <button type="button" className={view === "globalLeads" ? "is-active" : ""} onClick={() => goToGlobal("globalLeads")}><Users size={16} />Leads <b>{globalBoard.leads.length}</b></button>
-          <button type="button" onClick={() => { setStageToEdit(null); setModal("stage"); }}><Settings2 size={16} />Configurar funil</button>
           <button type="button" onClick={() => setModal("team")}><UserPlus size={16} />Equipe</button>
         </nav>
         <div className="commercial-sidebar-footer"><button className="commercial-profile" type="button" onClick={logout}><span className="commercial-avatar">{initials(session.user.nome)}</span><div><strong>{session.user.nome}</strong><small>{roleLabel(session.user.perfil)} · Sair</small></div><ChevronDown size={14} /></button></div>
