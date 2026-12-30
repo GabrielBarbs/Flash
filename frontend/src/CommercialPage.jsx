@@ -317,6 +317,20 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
             ? "Leads do funil"
             : board.funil?.nome || "Kanban";
 
+  function clearInvalidSession() {
+    window.localStorage.removeItem(SESSION_KEY);
+    window.localStorage.removeItem(TOKEN_KEY);
+    onLogout();
+  }
+
+  function handleLoadError(error, fallback) {
+    if (error?.message === "autenticacao_comercial_necessaria") {
+      clearInvalidSession();
+      return;
+    }
+    setFeedback(error?.message || fallback);
+  }
+
   async function loadGlobalBoard() {
     setLoading(true);
     try {
@@ -324,7 +338,7 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
       setGlobalBoard(data);
       setBoard((current) => ({ ...current, funis: data.funis || [] }));
     } catch (error) {
-      setFeedback(error.message || "Não foi possível carregar os dados comerciais.");
+      handleLoadError(error, "Não foi possível carregar os dados comerciais.");
     } finally {
       setLoading(false);
     }
@@ -341,7 +355,7 @@ function CommercialWorkspace({ session, onNavigate, onLogout }) {
       setSelectedFunnelId(String(funnelId));
       setSelectedId((current) => current && data.negocios?.some((item) => String(item.id) === String(current)) ? current : null);
     } catch (error) {
-      setFeedback(error.message || "Não foi possível carregar este funil.");
+      handleLoadError(error, "Não foi possível carregar este funil.");
     } finally {
       setLoading(false);
     }
