@@ -473,33 +473,75 @@ async function createLead(input, user) {
 }
 async function createDeal(input, user) {
   const leadId = clean(input.leadId);
-  const funnel = await pool.query(`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`);
-  const funilId = input.funilId || funnel.rows[0]?.id;
-  if (!leadId || !funilId) {
+  const requestedFunilId = clean(input.funilId);
+  const funnelResult = requestedFunilId && /^\d+$/.test(requestedFunilId)
+    ? await pool.query(`SELECT id FROM public.comercial_funis WHERE id = $1 AND ativo = TRUE LIMIT 1`, [requestedFunilId])
+    : await pool.query(`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`);
+  const funilId = funnelResult.rows[0]?.id;
+  if (!/^\d+$/.test(leadId) || !funilId) {
     const error = new Error("lead_e_funil_obrigatorios");
     error.statusCode = 400;
     throw error;
   }
-  const stage = input.etapaId || (await pool.query(`SELECT id FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao LIMIT 1`, [funilId])).rows[0]?.id;
-  const result = await pool.query(
-    `INSERT INTO public.comercial_negocios (lead_id, funil_id, etapa_id, titulo, valor, prioridade, responsavel_id, campos)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
-     RETURNING *`,
-    [leadId, funilId, stage, clean(input.titulo), numberValue(input.valor), clean(input.prioridade) || "normal", input.responsavelId || user.id, JSON.stringify(jsonValue(input.campos))]
-  );
-  await pool.query(
-    `INSERT INTO public.comercial_lead_funis (lead_id, funil_id)
-     VALUES ($1, $2)
-     ON CONFLICT (lead_id, funil_id) DO NOTHING`,
-    [leadId, funilId]
-  );
-  await pool.query(
-    `INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, dados)
-     VALUES ($1, $2, $3, 'stage_change', 'Negócio criado', 'Negócio criado no pipeline', '{}'::jsonb)`,
-    [result.rows[0].id, leadId, user.id]
-  );
-  await audit(pool, "negocio", result.rows[0].id, "criado", user.id, {}, result.rows[0]);
-  return result.rows[0];
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${leadId}:${funilId}`]);
+
+    const lead = (await client.query(`SELECT id FROM public.comercial_leads WHERE id = $1 LIMIT 1`, [leadId])).rows[0];
+    if (!lead) {
+      const error = new Error("lead_comercial_nao_encontrado");
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const duplicate = (await client.query(
+      `SELECT id FROM public.comercial_negocios WHERE lead_id = $1 AND funil_id = $2 LIMIT 1`,
+      [leadId, funilId]
+    )).rows[0];
+    if (duplicate) {
+      const error = new Error("lead_ja_possui_negocio_no_funil");
+      error.statusCode = 409;
+      throw error;
+    }
+
+    const requestedStageId = clean(input.etapaId);
+    const stage = requestedStageId && /^\d+$/.test(requestedStageId)
+      ? (await client.query(`SELECT id FROM public.comercial_etapas WHERE id = $1 AND funil_id = $2 LIMIT 1`, [requestedStageId, funilId])).rows[0]
+      : (await client.query(`SELECT id FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao LIMIT 1`, [funilId])).rows[0];
+    if (!stage) {
+      const error = new Error("etapa_comercial_nao_encontrada");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const result = await client.query(
+      `INSERT INTO public.comercial_negocios (lead_id, funil_id, etapa_id, titulo, valor, prioridade, responsavel_id, campos)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
+       RETURNING *`,
+      [leadId, funilId, stage.id, clean(input.titulo), numberValue(input.valor), clean(input.prioridade) || "normal", input.responsavelId || user.id, JSON.stringify(jsonValue(input.campos))]
+    );
+    await client.query(
+      `INSERT INTO public.comercial_lead_funis (lead_id, funil_id)
+       VALUES ($1, $2)
+       ON CONFLICT (lead_id, funil_id) DO NOTHING`,
+      [leadId, funilId]
+    );
+    await client.query(
+      `INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, dados)
+       VALUES ($1, $2, $3, 'stage_change', 'Negócio criado', 'Negócio criado no pipeline', '{}'::jsonb)`,
+      [result.rows[0].id, leadId, user.id]
+    );
+    await audit(client, "negocio", result.rows[0].id, "criado", user.id, {}, result.rows[0]);
+    await client.query("COMMIT");
+    return result.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 async function createActivity(input, user) { const result = await pool.query(`INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, prazo, concluida, dados) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb) RETURNING *`, [input.negocioId || null, input.leadId || null, user.id, clean(input.tipo) || "note", clean(input.titulo), clean(input.resumo), input.prazo || null, Boolean(input.concluida), JSON.stringify(jsonValue(input.dados))]); return activitySummary(result.rows[0]); }
 function slugify(value) {
@@ -556,6 +598,33 @@ async function createStage(input, user) {
     [funnel.rows[0].id, clean(input.nome), clean(input.cor) || "#2563eb", position.rows[0].posicao]
   );
   await audit(pool, "etapa", result.rows[0].id, "criada", user.id, {}, result.rows[0]);
+  return stageSummary(result.rows[0]);
+}
+
+async function updateStage(stageId, input, user) {
+  const nome = clean(input.nome);
+  const cor = clean(input.cor) || "#2563eb";
+  if (!nome) {
+    const error = new Error("nome_da_etapa_obrigatorio");
+    error.statusCode = 400;
+    throw error;
+  }
+  if (!/^#[0-9a-f]{6}$/i.test(cor)) {
+    const error = new Error("cor_da_etapa_invalida");
+    error.statusCode = 400;
+    throw error;
+  }
+  const current = await pool.query(`SELECT * FROM public.comercial_etapas WHERE id = $1 LIMIT 1`, [String(stageId)]);
+  if (!current.rows[0]) {
+    const error = new Error("etapa_comercial_nao_encontrada");
+    error.statusCode = 404;
+    throw error;
+  }
+  const result = await pool.query(
+    `UPDATE public.comercial_etapas SET nome = $2, cor = $3 WHERE id = $1 RETURNING *`,
+    [String(stageId), nome, cor]
+  );
+  await audit(pool, "etapa", stageId, "atualizada", user.id, current.rows[0], result.rows[0]);
   return stageSummary(result.rows[0]);
 }
 async function moveDeal(dealId, etapaId, user) { const current = await pool.query(`SELECT * FROM public.comercial_negocios WHERE id = $1`, [dealId]); if (!current.rows[0]) return null; const result = await pool.query(`UPDATE public.comercial_negocios SET etapa_id = $2, atualizado_em = NOW() WHERE id = $1 RETURNING *`, [dealId, etapaId]); const stage = await pool.query(`SELECT nome FROM public.comercial_etapas WHERE id = $1`, [etapaId]); await pool.query(`INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, dados) VALUES ($1, $2, $3, 'stage_change', $4, $5, '{}'::jsonb)`, [dealId, current.rows[0].lead_id, user.id, `Movido para ${stage.rows[0]?.nome || "nova etapa"}`, `Mudança de etapa registrada por ${user.nome}`]); await audit(pool, "negocio", dealId, "mudanca_de_etapa", user.id, { etapaId: current.rows[0].etapa_id }, { etapaId }, "kanban"); return result.rows[0]; }
@@ -660,5 +729,5 @@ async function getCommercialOpaAction(leadId, channel) {
   if (!result.rows[0]) { const error = new Error("lead_comercial_nao_encontrado"); error.statusCode = 404; throw error; }
   return openOpaAction({ lead: leadSummary(result.rows[0]), channel });
 }
-module.exports = { ensureCommercialSchema, authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createFunnel, createStage, moveDeal, registerOpaEvent, linkOpaLeadByPhone, getCommercialOpaAction };
+module.exports = { ensureCommercialSchema, authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createFunnel, createStage, updateStage, moveDeal, registerOpaEvent, linkOpaLeadByPhone, getCommercialOpaAction };
 
