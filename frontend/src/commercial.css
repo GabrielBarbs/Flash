@@ -56,3 +56,7 @@
 @media(max-width:780px){.commercial-filter-panel{display:grid;grid-template-columns:1fr 1fr}.commercial-filter-panel label{min-width:0}.commercial-filter-panel .commercial-text-button{grid-column:1/-1}.commercial-custom-field-row{grid-template-columns:1fr 1fr 32px}.commercial-form-section{display:block}.commercial-form-section>.commercial-text-button{margin-top:8px}.commercial-empty-board-actions{display:grid}.commercial-activity-filters{overflow-x:auto}}
 
 .commercial-team-pending{color:#b45309;font-size:8px;font-weight:800;white-space:nowrap}.commercial-team-list>div .commercial-text-button{margin-left:auto;white-space:nowrap}.commercial-team-list>div .commercial-team-pending + .commercial-text-button{margin-left:0}
+
+
+.commercial-detail-contact-actions .commercial-secondary-button.is-disabled:disabled { opacity: .5; cursor: not-allowed; color: #94a3b8; background: #f8fafc; border-color: #e2e8f0; box-shadow: none; transform: none; }
+.commercial-detail-contact-actions .commercial-secondary-button.is-disabled:disabled:hover { background: #f8fafc; border-color: #e2e8f0; color: #94a3b8; }

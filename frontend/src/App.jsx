@@ -2527,6 +2527,12 @@ export default function App() {
   });
   const [offlineAlerts, setOfflineAlerts] = useState([]);
 
+  const moduleRef = useRef(module);
+
+  useEffect(() => {
+    moduleRef.current = module;
+  }, [module]);
+
   const setModule = useCallback((nextModule) => {
     setModuleState(nextModule);
     try {
@@ -2601,7 +2607,7 @@ export default function App() {
 
         for (const id of idsAtuais) knownEvents.add(id);
 
-        if (novos.length) {
+        if (novos.length && moduleRef.current !== "comercial") {
           playOfflineAlertSound();
           pushAlerts(novos);
         }
