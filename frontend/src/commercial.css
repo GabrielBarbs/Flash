@@ -536,3 +536,47 @@
     justify-content: flex-start;
   }
 }
+
+
+/* Edição rápida das etapas do kanban */
+.commercial-column > header {
+  align-items: center;
+}
+
+.commercial-column-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.commercial-column-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  overflow: visible !important;
+  white-space: nowrap !important;
+}
+
+.commercial-column-edit {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #64748b;
+  background: transparent;
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background .18s ease;
+}
+
+.commercial-column-edit:hover {
+  border-color: #cbd5e1;
+  color: var(--c-blue);
+  background: #fff;
+}
