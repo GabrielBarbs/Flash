@@ -10,6 +10,88 @@ const COMMERCIAL_ROLES = new Set(["admin", "gestor", "vendedor"]);
 
 function clean(value) { return value == null ? "" : String(value).trim(); }
 
+function readPayloadPath(value, path) {
+  return path.split(".").reduce((current, key) => {
+    if (!current || typeof current !== "object") return undefined;
+    return current[key];
+  }, value);
+}
+function firstPayloadValue(input, paths) {
+  for (const path of paths) {
+    const value = readPayloadPath(input, path);
+    if (value == null || typeof value === "object") continue;
+    const normalized = clean(value);
+    if (normalized) return normalized;
+  }
+  return "";
+}
+function findPayloadPhone(input) {
+  const queue = [input];
+  const visited = new Set();
+  while (queue.length) {
+    const current = queue.shift();
+    if (!current || typeof current !== "object" || visited.has(current)) continue;
+    visited.add(current);
+    for (const [key, value] of Object.entries(current)) {
+      if (value && typeof value === "object") {
+        queue.push(value);
+        continue;
+      }
+      if (!/(telefone|phone|celular|whatsapp|mobile)/i.test(key)) continue;
+      if (typeof value !== "string" && typeof value !== "number") continue;
+      const digits = String(value).replace(/\D/g, "");
+      if (digits.length >= 10) return clean(value);
+    }
+  }
+  return "";
+}
+function phoneVariants(value) {
+  const digits = clean(value).replace(/\D/g, "");
+  if (!digits) return [];
+  const variants = new Set([digits]);
+  if (digits.startsWith("55") && digits.length > 11) variants.add(digits.slice(2));
+  if ((digits.length === 10 || digits.length === 11) && !digits.startsWith("55")) variants.add("55" + digits);
+  if (digits.length > 11) variants.add(digits.slice(-11));
+  return [...variants];
+}
+function extractOpaIdentifiers(input) {
+  return {
+    contactId: firstPayloadValue(input, [
+      "contactId", "contatoId", "contact.id", "contact._id", "contato.id", "contato._id",
+      "cliente.contato.id", "cliente.contato._id", "customer.contact.id", "customer.contact._id",
+      "atendimento.contato.id", "atendimento.contact.id", "lead.id"
+    ]),
+    atendimentoId: firstPayloadValue(input, [
+      "atendimentoId", "customerServiceId", "idAtendimento", "id_atendimento",
+      "atendimento.id", "atendimento._id", "customerService.id", "customerService._id",
+      "customer_service.id", "customer_service._id"
+    ]),
+    clienteId: firstPayloadValue(input, [
+      "clienteId", "id_cliente", "idCliente", "customerId", "customer_id",
+      "cliente.id", "cliente._id", "customer.id", "customer._id",
+      "lead.clienteId", "lead.idCliente"
+    ]),
+    telefone: firstPayloadValue(input, [
+      "telefone", "phone", "celular", "whatsapp", "contato.telefone", "contato.celular",
+      "contato.celularCompleto", "contato.whatsapp", "contact.phone", "contact.telefone",
+      "contact.mobile", "customer.phone", "customer.telefone", "cliente.telefone",
+      "cliente.celular", "lead.telefone"
+    ]) || findPayloadPhone(input)
+  };
+}
+function opaLinkFields(input, ids) {
+  const fields = { ...jsonValue(input.campos) };
+  if (ids.contactId) fields.opaContactId = ids.contactId;
+  if (ids.atendimentoId) fields.opaAtendimentoId = ids.atendimentoId;
+  if (ids.clienteId) fields.opaClienteId = ids.clienteId;
+  if (ids.telefone) fields.opaTelefoneEvento = ids.telefone;
+  const event = firstPayloadValue(input, ["evento", "event", "tipo", "type", "status"]);
+  if (event) fields.opaUltimoEvento = event;
+  fields.opaVinculadoPor = "webhook";
+  fields.opaVinculadoEm = new Date().toISOString();
+  return fields;
+}
+
 function passwordHash(password) {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(String(password), salt, 64, { N: 16384, r: 8, p: 1 });
@@ -296,10 +378,74 @@ async function registerOpaEvent(input = {}) {
   } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; } finally { client.release(); }
 }
 
+async function linkOpaLeadByPhone(input = {}) {
+  const ids = extractOpaIdentifiers(input);
+  let lead = null;
+  let matchedBy = "";
+
+  if (ids.contactId) {
+    lead = (await pool.query(
+      `SELECT * FROM public.comercial_leads WHERE opa_contact_id = $1 LIMIT 1`,
+      [ids.contactId]
+    )).rows[0] || null;
+    if (lead) matchedBy = "opa_contact_id";
+  }
+
+  if (!lead && ids.telefone) {
+    const incomingPhones = phoneVariants(ids.telefone);
+    if (incomingPhones.length) {
+      const existing = (await pool.query(
+        `SELECT * FROM public.comercial_leads WHERE NULLIF(TRIM(telefone), '') IS NOT NULL ORDER BY id`
+      )).rows;
+      const matches = existing.filter((candidate) => {
+        const candidatePhones = phoneVariants(candidate.telefone);
+        return candidatePhones.some((phone) => incomingPhones.includes(phone));
+      });
+      if (matches.length > 1) {
+        return { matched: false, reason: "telefone_duplicado", candidateCount: matches.length };
+      }
+      if (matches.length === 1) {
+        lead = matches[0];
+        matchedBy = "telefone";
+      }
+    }
+  }
+
+  if (!lead) {
+    return {
+      matched: false,
+      reason: ids.telefone ? "lead_nao_encontrado" : "telefone_ausente",
+      ...(ids.contactId ? { opaContactId: ids.contactId } : {})
+    };
+  }
+
+  const eventFields = opaLinkFields(input, ids);
+  const updated = await pool.query(
+    `UPDATE public.comercial_leads
+        SET opa_contact_id = COALESCE(NULLIF($2, ''), opa_contact_id),
+            opa_atendimento_id = COALESCE(NULLIF($3, ''), opa_atendimento_id),
+            opa_cliente_id = COALESCE(NULLIF($4, ''), opa_cliente_id),
+            campos = COALESCE(campos, '{}'::jsonb) || $5::jsonb,
+            atualizado_em = NOW()
+      WHERE id = $1
+      RETURNING *`,
+    [lead.id, ids.contactId, ids.atendimentoId, ids.clienteId, JSON.stringify(eventFields)]
+  );
+
+  return {
+    matched: true,
+    matchedBy,
+    lead: leadSummary(updated.rows[0]),
+    opaContactId: ids.contactId || clean(updated.rows[0].opa_contact_id),
+    opaAtendimentoId: ids.atendimentoId || clean(updated.rows[0].opa_atendimento_id),
+    opaClienteId: ids.clienteId || clean(updated.rows[0].opa_cliente_id)
+  };
+}
+
 async function getCommercialOpaAction(leadId, channel) {
   const result = await pool.query(`SELECT * FROM public.comercial_leads WHERE id = $1 LIMIT 1`, [String(leadId)]);
   if (!result.rows[0]) { const error = new Error("lead_comercial_nao_encontrado"); error.statusCode = 404; throw error; }
   return openOpaAction({ lead: leadSummary(result.rows[0]), channel });
 }
-module.exports = { ensureCommercialSchema, authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent, getCommercialOpaAction };
+module.exports = { ensureCommercialSchema, authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent, linkOpaLeadByPhone, getCommercialOpaAction };
 

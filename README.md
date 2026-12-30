@@ -42,3 +42,22 @@ OPA_ATTENDANCE_URL_TEMPLATE=https://opa.flashbarretos.com.br/dashboards/customer
 ```
 
 O `{customerId}` deve corresponder ao ID do cliente salvo no lead pelo vínculo/evento do Opa!. O token, quando usado para validação de atendimento, deve ficar somente no Dokploy. Nenhuma mensagem é enviada automaticamente por essa integração.
+
+
+### Vínculo automático de leads pelo webhook do OPA
+
+O CRM possui uma rota separada e protegida para receber eventos do OPA sem alterar os fluxos atuais:
+
+```text
+POST /api/comercial/opa/webhook
+```
+
+Configure no backend do Dokploy:
+
+```env
+OPA_WEBHOOK_SECRET=um-token-exclusivo-do-webhook
+```
+
+No OPA, em Configurações → Integrações → Webhooks, crie um webhook para essa rota e use exatamente o mesmo token no campo de assinatura. O OPA envia o header `X-Signature-SHA256`; o CRM valida a assinatura antes de aceitar o evento.
+
+O vínculo é deliberadamente conservador: primeiro tenta o `contactId` já conhecido; depois normaliza o telefone brasileiro e procura um único lead existente. Sem correspondência ou com telefone duplicado, o CRM responde sem vincular. Ele não cria lead automaticamente nessa rota e não altera a produção do OPA.
