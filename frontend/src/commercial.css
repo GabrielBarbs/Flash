@@ -580,3 +580,443 @@
   color: var(--c-blue);
   background: #fff;
 }
+
+
+/* Detalhes centralizados de histórico e leads */
+.commercial-modal-wide {
+  width: min(760px, 100%);
+}
+
+.commercial-history-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 18px 21px;
+  border-bottom: 1px solid var(--c-border);
+  background: #fbfdff;
+}
+
+.commercial-history-summary > div {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #e8edf3;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.commercial-history-summary span,
+.commercial-history-summary strong,
+.commercial-history-summary small {
+  display: block;
+}
+
+.commercial-history-summary span,
+.commercial-lead-detail-grid span {
+  color: #94a3b8;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.commercial-history-summary strong {
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commercial-history-summary small {
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--c-muted);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commercial-history-content {
+  padding: 18px 21px 21px;
+}
+
+.commercial-history-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 13px;
+}
+
+.commercial-history-title h3 {
+  margin: 0;
+  color: var(--c-text);
+  font: 800 14px/1.2 Manrope, Arial, sans-serif;
+}
+
+.commercial-history-title p {
+  margin: 4px 0 0;
+  color: var(--c-muted);
+  font-size: 10px;
+}
+
+.commercial-history-title > span {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 999px;
+  color: var(--c-blue);
+  background: var(--c-blue-soft);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.commercial-history-list {
+  display: grid;
+  gap: 10px;
+}
+
+.commercial-history-item {
+  padding: 13px;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.commercial-history-item-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.commercial-history-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  color: var(--c-blue);
+  background: var(--c-blue-soft);
+}
+
+.commercial-history-item-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.commercial-history-item-head strong,
+.commercial-history-item-head small {
+  display: block;
+}
+
+.commercial-history-item-head strong {
+  color: var(--c-text);
+  font-size: 11px;
+}
+
+.commercial-history-item-head small {
+  margin-top: 3px;
+  color: var(--c-muted);
+  font-size: 9px;
+}
+
+.commercial-history-item > p {
+  margin: 10px 0 0 37px;
+  color: #475569;
+  font-size: 10px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.commercial-history-deadline {
+  display: block;
+  margin: 8px 0 0 37px;
+  color: #b45309;
+  font-size: 9px;
+}
+
+.commercial-history-data {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 0 37px;
+  padding: 9px;
+  border-radius: 7px;
+  background: var(--c-soft);
+}
+
+.commercial-history-data strong {
+  color: #64748b;
+  font-size: 9px;
+}
+
+.commercial-history-data span {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 8px;
+  color: #475569;
+  font-size: 9px;
+}
+
+.commercial-history-data b {
+  color: #64748b;
+}
+
+.commercial-history-empty {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 34px 18px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  color: var(--c-muted);
+  text-align: center;
+}
+
+.commercial-history-empty > svg {
+  color: var(--c-blue);
+}
+
+.commercial-history-empty strong {
+  color: var(--c-text);
+  font-size: 12px;
+}
+
+.commercial-history-empty span {
+  font-size: 10px;
+}
+
+.commercial-lead-row {
+  cursor: pointer;
+  transition: background .18s ease, box-shadow .18s ease;
+}
+
+.commercial-lead-row:hover,
+.commercial-lead-row:focus-visible {
+  background: #fbfdff;
+  box-shadow: inset 3px 0 var(--c-blue);
+  outline: none;
+}
+
+.commercial-lead-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 21px 14px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.commercial-lead-detail-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.commercial-lead-detail-head h3 {
+  margin: 0;
+  color: var(--c-text);
+  font: 800 16px/1.2 Manrope, Arial, sans-serif;
+}
+
+.commercial-lead-detail-head p {
+  margin: 4px 0 0;
+  color: var(--c-muted);
+  font-size: 10px;
+}
+
+.commercial-lead-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  padding: 14px 21px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.commercial-lead-detail-grid > div {
+  min-width: 0;
+  padding: 9px;
+  border-radius: 8px;
+  background: var(--c-soft);
+}
+
+.commercial-lead-detail-grid strong {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--c-text);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commercial-lead-detail-tags {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 21px 0;
+}
+
+.commercial-lead-detail-tags > span {
+  color: #94a3b8;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.commercial-lead-detail-tags > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.commercial-lead-detail-tags em {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: #6d28d9;
+  background: #ede9fe;
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.commercial-lead-deals {
+  display: grid;
+  gap: 10px;
+}
+
+.commercial-lead-deal-detail {
+  padding: 13px;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.commercial-lead-deal-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.commercial-lead-deal-head > div {
+  min-width: 0;
+}
+
+.commercial-lead-deal-head strong,
+.commercial-lead-deal-head small {
+  display: block;
+}
+
+.commercial-lead-deal-head strong {
+  color: var(--c-text);
+  font-size: 12px;
+}
+
+.commercial-lead-deal-head > strong {
+  flex: 0 0 auto;
+  font: 700 13px Manrope, Arial, sans-serif;
+}
+
+.commercial-lead-deal-head small {
+  margin-top: 4px;
+  color: var(--c-muted);
+  font-size: 9px;
+}
+
+.commercial-lead-deal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid #edf1f5;
+  color: var(--c-muted);
+  font-size: 9px;
+}
+
+.commercial-lead-deal-activities {
+  display: grid;
+  gap: 6px;
+  margin-top: 11px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--c-soft);
+}
+
+.commercial-lead-deal-activities > strong {
+  color: #64748b;
+  font-size: 9px;
+}
+
+.commercial-lead-deal-activities > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 2px 8px;
+  padding-top: 6px;
+  border-top: 1px solid #e8edf3;
+}
+
+.commercial-lead-deal-activities > div span,
+.commercial-lead-deal-activities > div b,
+.commercial-lead-deal-activities > div small {
+  display: block;
+}
+
+.commercial-lead-deal-activities > div span {
+  grid-row: span 2;
+  color: #94a3b8;
+  font-size: 8px;
+}
+
+.commercial-lead-deal-activities > div b {
+  color: #334155;
+  font-size: 9px;
+}
+
+.commercial-lead-deal-activities > div small {
+  color: var(--c-muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.commercial-modal-footer button:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+@media (max-width: 780px) {
+  .commercial-history-summary,
+  .commercial-lead-detail-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .commercial-history-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .commercial-history-data span {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .commercial-lead-detail-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .commercial-lead-detail-grid {
+    padding: 12px 16px;
+  }
+
+  .commercial-lead-detail-tags {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .commercial-history-content {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
