@@ -185,7 +185,7 @@ function CommercialLogin({ onLogin }) {
       setState({ loading: false, error: "Informe seu e-mail de acesso." });
       return;
     }
-    if (!isGabrielShortcut && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedIdentifier)) {
+    if (!isGabrielShortcut && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedIdentifier)) {
       setState({ loading: false, error: "Informe um e-mail válido para entrar." });
       return;
     }
