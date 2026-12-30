@@ -3,7 +3,57 @@ const { webhookSecretConfigured, verifyOpaWebhookSignature } = require("../servi
 const { authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createFunnel, createStage, updateStage, moveDeal, registerOpaEvent, linkOpaLeadByPhone, getCommercialOpaAction } = require("../services/commercial.service");
 
 function send(res, status, body) { res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(body)); }
-function readJsonBody(req) { return new Promise((resolve, reject) => { let body = ""; req.on("data", (chunk) => { body += chunk; if (Buffer.byteLength(body) > 1024 * 1024) { reject(new Error("payload_too_large")); req.destroy(); } }); req.on("end", () => { if (!body.trim()) return resolve({}); try { resolve(JSON.parse(body)); } catch { reject(new Error("invalid_json")); } }); req.on("error", reject); }); }
+function parseRequestBody(rawBody, contentType = "") {
+  const body = String(rawBody || "").replace(/^\\uFEFF/, "").trim();
+  if (!body) return {};
+
+  try {
+    const parsed = JSON.parse(body);
+    if (typeof parsed === "string") {
+      try {
+        return JSON.parse(parsed);
+      } catch {
+        return parsed;
+      }
+    }
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    // Mantém compatibilidade com proxies/clientes que encaminham o POST como formulário.
+    if (/application\\/x-www-form-urlencoded/i.test(contentType) || (!body.startsWith("{") && !body.startsWith("["))) {
+      const form = Object.fromEntries(new URLSearchParams(body).entries());
+      if (Object.keys(form).length) return form;
+    }
+    throw new Error("invalid_json");
+  }
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+
+    req.on("data", (chunk) => {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      size += buffer.length;
+      if (size > 1024 * 1024) {
+        reject(new Error("payload_too_large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(buffer);
+    });
+
+    req.on("end", () => {
+      try {
+        resolve(parseRequestBody(Buffer.concat(chunks).toString("utf8"), req.headers["content-type"] || ""));
+      } catch (error) {
+        reject(error);
+      }
+    });
+
+    req.on("error", reject);
+  });
+}
 function requireCommercial(req, res) { return authCommercial(req).then((user) => { if (!user) send(res, 401, { error: "autenticacao_comercial_necessaria" }); return user; }); }
 function developerToken(req) { const expected = String(process.env.DUDE_WEBHOOK_TOKEN || "").trim(); return expected && String(req.headers["x-dude-token"] || "").trim() === expected; }
 
