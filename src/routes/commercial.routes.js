@@ -1,5 +1,6 @@
 const { URL } = require("url");
-const { authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent, getCommercialOpaAction } = require("../services/commercial.service");
+const { webhookSecretConfigured, verifyOpaWebhookSignature } = require("../services/opa.service");
+const { authCommercial, loginCommercial, listCommercialUsers, createCommercialUser, resendCommercialInvite, getCommercialInvite, activateCommercialInvite, boardData, createLead, createDeal, createActivity, createStage, moveDeal, registerOpaEvent, linkOpaLeadByPhone, getCommercialOpaAction } = require("../services/commercial.service");
 
 function send(res, status, body) { res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(body)); }
 function readJsonBody(req) { return new Promise((resolve, reject) => { let body = ""; req.on("data", (chunk) => { body += chunk; if (Buffer.byteLength(body) > 1024 * 1024) { reject(new Error("payload_too_large")); req.destroy(); } }); req.on("end", () => { if (!body.trim()) return resolve({}); try { resolve(JSON.parse(body)); } catch { reject(new Error("invalid_json")); } }); req.on("error", reject); }); }
@@ -13,6 +14,7 @@ async function handleCommercialRoutes(req, res) {
     if (req.method === "POST" && url.pathname === "/api/comercial/login") { const body = await readJsonBody(req); send(res, 200, { ok: true, ...(await loginCommercial(body.pontoId || body.id, body.senha)) }); return true; }
     if (req.method === "GET" && url.pathname === "/api/comercial/convite") { const convite = await getCommercialInvite(url.searchParams.get("token")); if (!convite) { send(res, 404, { error: "convite_invalido_ou_expirado" }); return true; } send(res, 200, { convite }); return true; }
     if (req.method === "POST" && url.pathname === "/api/comercial/convite/ativar") { const body = await readJsonBody(req); send(res, 200, { ok: true, usuario: await activateCommercialInvite(body.token, body.senha) }); return true; }
+    if (req.method === "POST" && url.pathname === "/api/comercial/opa/webhook") { if (!webhookSecretConfigured()) { send(res, 503, { error: "opa_webhook_nao_configurado" }); return true; } if (!verifyOpaWebhookSignature(req.headers["x-signature-sha256"])) { send(res, 401, { error: "assinatura_opa_invalida" }); return true; } send(res, 200, { ok: true, ...(await linkOpaLeadByPhone(await readJsonBody(req))) }); return true; }
     if (req.method === "POST" && url.pathname === "/api/comercial/opa/eventos") { if (!developerToken(req) && !(await authCommercial(req))) { send(res, 401, { error: "webhook_comercial_nao_autorizado" }); return true; } send(res, 200, { ok: true, ...(await registerOpaEvent(await readJsonBody(req))) }); return true; }
     const user = await requireCommercial(req, res); if (!user) return true;
     const opaAction = url.pathname.match(/^\/api\/comercial\/leads\/(\d+)\/opa$/);
