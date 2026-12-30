@@ -1,3 +1,5 @@
+const crypto = require("crypto");
+
 function clean(value) {
   return value == null ? "" : String(value).trim();
 }
@@ -35,6 +37,20 @@ function requireAttendanceConfiguration() {
   if (!clean(process.env.OPA_API_TOKEN)) {
     throw errorWithCode("opa_api_token_ausente", "A integração com o OPA está sem token de API.");
   }
+}
+
+function webhookSecretConfigured() {
+  return Boolean(clean(process.env.OPA_WEBHOOK_SECRET));
+}
+
+function verifyOpaWebhookSignature(signature) {
+  const secret = clean(process.env.OPA_WEBHOOK_SECRET);
+  const received = clean(signature).toLowerCase();
+  if (!secret || !received) return false;
+  const expected = crypto.createHash("sha256").update(secret, "utf8").digest("hex");
+  const expectedBuffer = Buffer.from(expected, "utf8");
+  const receivedBuffer = Buffer.from(received, "utf8");
+  return expectedBuffer.length === receivedBuffer.length && crypto.timingSafeEqual(expectedBuffer, receivedBuffer);
 }
 
 function usesCustomerIdTemplate() {
@@ -112,4 +128,4 @@ async function openOpaAction({ lead, channel }) {
   };
 }
 
-module.exports = { enabled, openOpaAction };
+module.exports = { enabled, openOpaAction, webhookSecretConfigured, verifyOpaWebhookSignature };
