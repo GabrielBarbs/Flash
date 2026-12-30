@@ -27,7 +27,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { FlashLogo } from "./FlashLogo";
+import { FlashLogo, FlashLogoWhite } from "./FlashLogo";
 import {
   createCommercialActivity,
   createCommercialDeal,
