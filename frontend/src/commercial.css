@@ -495,3 +495,44 @@
     justify-content: flex-start;
   }
 }
+
+
+/* Headerless CRM layout: actions stay available without repeated page titles */
+.commercial-action-strip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 38px;
+  margin: 0 0 16px;
+}
+
+.commercial-action-strip .commercial-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.commercial-funnel-list,
+.commercial-list-view {
+  margin-top: 0;
+}
+
+.commercial-funnel-grid {
+  padding-top: 0;
+}
+
+.commercial-list-view .commercial-activity-filters {
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  .commercial-action-strip {
+    justify-content: flex-start;
+  }
+
+  .commercial-action-strip .commercial-heading-actions {
+    justify-content: flex-start;
+  }
+}
