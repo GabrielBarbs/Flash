@@ -355,7 +355,7 @@ async function activateCommercialInvite(token, senha) {
 async function boardData(options = {}) {
   const scope = clean(options.scope).toLowerCase() === "global" ? "global" : "funnel";
   const requestedFunilId = /^\d+$/.test(clean(options.funilId)) ? clean(options.funilId) : "";
-  const funnelResult = await pool.query(\`SELECT * FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id\`);
+  const funnelResult = await pool.query(`SELECT * FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id`);
   const funnels = funnelResult.rows;
   const funil = scope === "global"
     ? null
@@ -366,12 +366,12 @@ async function boardData(options = {}) {
   const funilId = funil ? String(funil.id) : "";
   const [stages, leads, deals, activities, users] = await Promise.all([
     funilId
-      ? pool.query(\`SELECT * FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao, id\`, [funilId])
+      ? pool.query(`SELECT * FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao, id`, [funilId])
       : Promise.resolve({ rows: [] }),
     scope === "global"
-      ? pool.query(\`SELECT * FROM public.comercial_leads ORDER BY atualizado_em DESC, id DESC LIMIT 1000\`)
+      ? pool.query(`SELECT * FROM public.comercial_leads ORDER BY atualizado_em DESC, id DESC LIMIT 1000`)
       : funilId
-        ? pool.query(\`SELECT l.*
+        ? pool.query(`SELECT l.*
             FROM public.comercial_leads l
             WHERE EXISTS (
               SELECT 1 FROM public.comercial_lead_funis lf
@@ -382,35 +382,35 @@ async function boardData(options = {}) {
               WHERE n.lead_id = l.id AND n.funil_id = $1
             )
             ORDER BY l.atualizado_em DESC, l.id DESC
-            LIMIT 1000\`, [funilId])
+            LIMIT 1000`, [funilId])
         : Promise.resolve({ rows: [] }),
     scope === "global"
-      ? pool.query(\`SELECT n.*, l.nome AS lead_nome, l.empresa AS lead_empresa, e.nome AS etapa_nome, u.nome AS responsavel_nome
+      ? pool.query(`SELECT n.*, l.nome AS lead_nome, l.empresa AS lead_empresa, e.nome AS etapa_nome, u.nome AS responsavel_nome
           FROM public.comercial_negocios n
           JOIN public.comercial_leads l ON l.id = n.lead_id
           JOIN public.comercial_etapas e ON e.id = n.etapa_id
           LEFT JOIN public.comercial_usuarios u ON u.id = n.responsavel_id
           ORDER BY n.atualizado_em DESC, n.id DESC
-          LIMIT 1000\`)
+          LIMIT 1000`)
       : funilId
-        ? pool.query(\`SELECT n.*, l.nome AS lead_nome, l.empresa AS lead_empresa, e.nome AS etapa_nome, u.nome AS responsavel_nome
+        ? pool.query(`SELECT n.*, l.nome AS lead_nome, l.empresa AS lead_empresa, e.nome AS etapa_nome, u.nome AS responsavel_nome
             FROM public.comercial_negocios n
             JOIN public.comercial_leads l ON l.id = n.lead_id
             JOIN public.comercial_etapas e ON e.id = n.etapa_id
             LEFT JOIN public.comercial_usuarios u ON u.id = n.responsavel_id
             WHERE n.funil_id = $1
             ORDER BY n.atualizado_em DESC, n.id DESC
-            LIMIT 1000\`, [funilId])
+            LIMIT 1000`, [funilId])
         : Promise.resolve({ rows: [] }),
     scope === "global"
-      ? pool.query(\`SELECT a.*, u.nome AS usuario_nome, n.titulo AS negocio_titulo
+      ? pool.query(`SELECT a.*, u.nome AS usuario_nome, n.titulo AS negocio_titulo
           FROM public.comercial_atividades a
           LEFT JOIN public.comercial_usuarios u ON u.id = a.usuario_id
           LEFT JOIN public.comercial_negocios n ON n.id = a.negocio_id
           ORDER BY a.criado_em DESC, a.id DESC
-          LIMIT 1000\`)
+          LIMIT 1000`)
       : funilId
-        ? pool.query(\`SELECT a.*, u.nome AS usuario_nome, n.titulo AS negocio_titulo
+        ? pool.query(`SELECT a.*, u.nome AS usuario_nome, n.titulo AS negocio_titulo
             FROM public.comercial_atividades a
             LEFT JOIN public.comercial_usuarios u ON u.id = a.usuario_id
             LEFT JOIN public.comercial_negocios n ON n.id = a.negocio_id
@@ -424,9 +424,9 @@ async function boardData(options = {}) {
                  )
                )
             ORDER BY a.criado_em DESC, a.id DESC
-            LIMIT 1000\`, [funilId])
+            LIMIT 1000`, [funilId])
         : Promise.resolve({ rows: [] }),
-    pool.query(\`SELECT * FROM public.comercial_usuarios WHERE ativo = TRUE ORDER BY nome\`),
+    pool.query(`SELECT * FROM public.comercial_usuarios WHERE ativo = TRUE ORDER BY nome`),
   ]);
 
   return {
@@ -445,9 +445,9 @@ async function boardData(options = {}) {
 async function audit(client, entity, entityId, action, userId, before = {}, after = {}, origin = "comercial") { await client.query(`INSERT INTO public.comercial_auditoria (entidade, entidade_id, acao, usuario_id, antes, depois, origem) VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7)`, [entity, String(entityId), action, userId || null, JSON.stringify(jsonValue(before)), JSON.stringify(jsonValue(after)), origin]); }
 async function createLead(input, user) {
   const result = await pool.query(
-    \`INSERT INTO public.comercial_leads (nome, empresa, telefone, email, origem, opa_contact_id, campos, criado_por)
+    `INSERT INTO public.comercial_leads (nome, empresa, telefone, email, origem, opa_contact_id, campos, criado_por)
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)
-     RETURNING *\`,
+     RETURNING *`,
     [
       clean(input.nome),
       clean(input.empresa),
@@ -463,9 +463,9 @@ async function createLead(input, user) {
   const funilId = clean(input.funilId);
   if (/^\d+$/.test(funilId)) {
     await pool.query(
-      \`INSERT INTO public.comercial_lead_funis (lead_id, funil_id)
+      `INSERT INTO public.comercial_lead_funis (lead_id, funil_id)
        SELECT $1, id FROM public.comercial_funis WHERE id = $2 AND ativo = TRUE
-       ON CONFLICT (lead_id, funil_id) DO NOTHING\`,
+       ON CONFLICT (lead_id, funil_id) DO NOTHING`,
       [lead.id, funilId]
     );
   }
@@ -473,29 +473,29 @@ async function createLead(input, user) {
 }
 async function createDeal(input, user) {
   const leadId = clean(input.leadId);
-  const funnel = await pool.query(\`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1\`);
+  const funnel = await pool.query(`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`);
   const funilId = input.funilId || funnel.rows[0]?.id;
   if (!leadId || !funilId) {
     const error = new Error("lead_e_funil_obrigatorios");
     error.statusCode = 400;
     throw error;
   }
-  const stage = input.etapaId || (await pool.query(\`SELECT id FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao LIMIT 1\`, [funilId])).rows[0]?.id;
+  const stage = input.etapaId || (await pool.query(`SELECT id FROM public.comercial_etapas WHERE funil_id = $1 ORDER BY posicao LIMIT 1`, [funilId])).rows[0]?.id;
   const result = await pool.query(
-    \`INSERT INTO public.comercial_negocios (lead_id, funil_id, etapa_id, titulo, valor, prioridade, responsavel_id, campos)
+    `INSERT INTO public.comercial_negocios (lead_id, funil_id, etapa_id, titulo, valor, prioridade, responsavel_id, campos)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
-     RETURNING *\`,
+     RETURNING *`,
     [leadId, funilId, stage, clean(input.titulo), numberValue(input.valor), clean(input.prioridade) || "normal", input.responsavelId || user.id, JSON.stringify(jsonValue(input.campos))]
   );
   await pool.query(
-    \`INSERT INTO public.comercial_lead_funis (lead_id, funil_id)
+    `INSERT INTO public.comercial_lead_funis (lead_id, funil_id)
      VALUES ($1, $2)
-     ON CONFLICT (lead_id, funil_id) DO NOTHING\`,
+     ON CONFLICT (lead_id, funil_id) DO NOTHING`,
     [leadId, funilId]
   );
   await pool.query(
-    \`INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, dados)
-     VALUES ($1, $2, $3, 'stage_change', 'Negócio criado', 'Negócio criado no pipeline', '{}'::jsonb)\`,
+    `INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, dados)
+     VALUES ($1, $2, $3, 'stage_change', 'Negócio criado', 'Negócio criado no pipeline', '{}'::jsonb)`,
     [result.rows[0].id, leadId, user.id]
   );
   await audit(pool, "negocio", result.rows[0].id, "criado", user.id, {}, result.rows[0]);
@@ -504,7 +504,7 @@ async function createDeal(input, user) {
 async function createActivity(input, user) { const result = await pool.query(`INSERT INTO public.comercial_atividades (negocio_id, lead_id, usuario_id, tipo, titulo, resumo, prazo, concluida, dados) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb) RETURNING *`, [input.negocioId || null, input.leadId || null, user.id, clean(input.tipo) || "note", clean(input.titulo), clean(input.resumo), input.prazo || null, Boolean(input.concluida), JSON.stringify(jsonValue(input.dados))]); return activitySummary(result.rows[0]); }
 function slugify(value) {
   const normalized = clean(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return normalized.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || \`funil-\${Date.now()}\`;
+  return normalized.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || `funil-${Date.now()}`;
 }
 
 async function createFunnel(input, user) {
@@ -517,14 +517,14 @@ async function createFunnel(input, user) {
   }
   try {
     const result = await pool.query(
-      \`INSERT INTO public.comercial_funis (nome, slug) VALUES ($1, $2) RETURNING *\`,
+      `INSERT INTO public.comercial_funis (nome, slug) VALUES ($1, $2) RETURNING *`,
       [nome, slug]
     );
     const funnel = result.rows[0];
     const defaults = [["Novo lead", "#2563eb", 1], ["Qualificação", "#7c3aed", 2], ["Proposta enviada", "#d97706", 3], ["Negociação", "#059669", 4], ["Fechado ganho", "#64748b", 5]];
     for (const [stageName, color, position] of defaults) {
       await pool.query(
-        \`INSERT INTO public.comercial_etapas (funil_id, nome, cor, posicao) VALUES ($1, $2, $3, $4)\`,
+        `INSERT INTO public.comercial_etapas (funil_id, nome, cor, posicao) VALUES ($1, $2, $3, $4)`,
         [funnel.id, stageName, color, position]
       );
     }
@@ -543,16 +543,16 @@ async function createFunnel(input, user) {
 async function createStage(input, user) {
   const requestedFunilId = clean(input.funilId);
   const funnel = requestedFunilId && /^\d+$/.test(requestedFunilId)
-    ? await pool.query(\`SELECT id FROM public.comercial_funis WHERE id = $1 AND ativo = TRUE LIMIT 1\`, [requestedFunilId])
-    : await pool.query(\`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1\`);
+    ? await pool.query(`SELECT id FROM public.comercial_funis WHERE id = $1 AND ativo = TRUE LIMIT 1`, [requestedFunilId])
+    : await pool.query(`SELECT id FROM public.comercial_funis WHERE ativo = TRUE ORDER BY id LIMIT 1`);
   if (!funnel.rows[0]) {
     const error = new Error("funil_comercial_nao_encontrado");
     error.statusCode = 404;
     throw error;
   }
-  const position = await pool.query(\`SELECT COALESCE(MAX(posicao), 0) + 1 AS posicao FROM public.comercial_etapas WHERE funil_id = $1\`, [funnel.rows[0].id]);
+  const position = await pool.query(`SELECT COALESCE(MAX(posicao), 0) + 1 AS posicao FROM public.comercial_etapas WHERE funil_id = $1`, [funnel.rows[0].id]);
   const result = await pool.query(
-    \`INSERT INTO public.comercial_etapas (funil_id, nome, cor, posicao) VALUES ($1, $2, $3, $4) RETURNING *\`,
+    `INSERT INTO public.comercial_etapas (funil_id, nome, cor, posicao) VALUES ($1, $2, $3, $4) RETURNING *`,
     [funnel.rows[0].id, clean(input.nome), clean(input.cor) || "#2563eb", position.rows[0].posicao]
   );
   await audit(pool, "etapa", result.rows[0].id, "criada", user.id, {}, result.rows[0]);
