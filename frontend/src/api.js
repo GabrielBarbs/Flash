@@ -368,7 +368,8 @@ async function commercialRequestWithBody(path, method, body) {
 export function loginCommercial(identifier, senha = "") { return requestWithBody("/api/comercial/login", "POST", { identifier, senha }); }
 export function getCommercialInvite(token) { return commercialRequest("/api/comercial/convite?token=" + encodeURIComponent(token)); }
 export function activateCommercialInvite(token, senha) { return requestWithBody("/api/comercial/convite/ativar", "POST", { token, senha }); }
-export function getCommercialBoard() { return commercialRequest("/api/comercial/board"); }
+export function getCommercialBoard({ funilId = "", scope = "funnel" } = {}) { const params = new URLSearchParams(); if (funilId) params.set("funilId", String(funilId)); if (scope) params.set("scope", scope); const query = params.toString(); return commercialRequest("/api/comercial/board" + (query ? "?" + query : "")); }
+export function createCommercialFunnel(payload) { return commercialRequestWithBody("/api/comercial/funis", "POST", payload); }
 export function createCommercialLead(payload) { return commercialRequestWithBody("/api/comercial/leads", "POST", payload); }
 export function createCommercialDeal(payload) { return commercialRequestWithBody("/api/comercial/negocios", "POST", payload); }
 export function createCommercialActivity(payload) { return commercialRequestWithBody("/api/comercial/atividades", "POST", payload); }
