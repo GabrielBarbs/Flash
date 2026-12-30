@@ -4,7 +4,7 @@ const { authCommercial, loginCommercial, listCommercialUsers, createCommercialUs
 
 function send(res, status, body) { res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(body)); }
 function parseRequestBody(rawBody, contentType = "") {
-  const body = String(rawBody || "").replace(/^\\uFEFF/, "").trim();
+  const body = String(rawBody || "").replace(/^\uFEFF/, "").trim();
   if (!body) return {};
 
   try {
@@ -19,7 +19,7 @@ function parseRequestBody(rawBody, contentType = "") {
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   } catch {
     // Mantém compatibilidade com proxies/clientes que encaminham o POST como formulário.
-    if (/application\\/x-www-form-urlencoded/i.test(contentType) || (!body.startsWith("{") && !body.startsWith("["))) {
+    if (/application\/x-www-form-urlencoded/i.test(contentType) || (!body.startsWith("{") && !body.startsWith("["))) {
       const form = Object.fromEntries(new URLSearchParams(body).entries());
       if (Object.keys(form).length) return form;
     }
