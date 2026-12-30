@@ -60,3 +60,129 @@
 
 .commercial-detail-contact-actions .commercial-secondary-button.is-disabled:disabled { opacity: .5; cursor: not-allowed; color: #94a3b8; background: #f8fafc; border-color: #e2e8f0; box-shadow: none; transform: none; }
 .commercial-detail-contact-actions .commercial-secondary-button.is-disabled:disabled:hover { background: #f8fafc; border-color: #e2e8f0; color: #94a3b8; }
+
+
+/* Flash Comercial — autenticação */
+.commercial-auth-page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100dvh;
+  padding: clamp(18px, 4vw, 48px);
+  background:
+    radial-gradient(circle at 12% 10%, rgba(147, 197, 253, .34), transparent 31%),
+    radial-gradient(circle at 90% 90%, rgba(29, 78, 216, .48), transparent 35%),
+    linear-gradient(135deg, #0b3b91 0%, #1558d6 48%, #2563eb 100%);
+}
+
+.commercial-auth-page::before {
+  position: absolute;
+  inset: -25%;
+  z-index: -1;
+  content: "";
+  background: linear-gradient(135deg, rgba(255,255,255,.1), transparent 45%);
+  transform: rotate(-12deg);
+  pointer-events: none;
+}
+
+.commercial-auth-card {
+  width: min(430px, 100%);
+  padding: clamp(26px, 5vw, 38px);
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .98);
+  box-shadow: 0 24px 70px rgba(2, 22, 68, .32);
+}
+
+.commercial-auth-brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 26px;
+}
+
+.commercial-auth-brand img,
+.commercial-auth-brand svg {
+  width: 148px;
+  max-width: 70%;
+  height: auto;
+}
+
+.commercial-auth-icon {
+  color: #fff;
+  background: #2563eb;
+  box-shadow: 0 10px 22px rgba(37, 99, 235, .22);
+}
+
+.commercial-auth-card .commercial-kicker {
+  color: #1d4ed8;
+}
+
+.commercial-auth-card h1 {
+  color: #0f2f6f;
+}
+
+.commercial-auth-card p {
+  color: #475569;
+  line-height: 1.55;
+}
+
+.commercial-auth-card .commercial-field > span {
+  color: #1e3a8a;
+}
+
+.commercial-auth-card .commercial-field input {
+  min-height: 46px;
+  border-color: #c7d8f7;
+  background: #f8fbff;
+  color: #0f172a;
+}
+
+.commercial-auth-card .commercial-field input::placeholder {
+  color: #7184a8;
+}
+
+.commercial-auth-card .commercial-field input:focus {
+  border-color: #2563eb;
+  outline: 3px solid rgba(37, 99, 235, .2);
+  background: #fff;
+}
+
+.commercial-auth-card .commercial-primary-button {
+  min-height: 46px;
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+  box-shadow: 0 9px 18px rgba(37, 99, 235, .2);
+}
+
+.commercial-auth-card .commercial-primary-button:hover {
+  border-color: #1d4ed8;
+  background: #1d4ed8;
+}
+
+.commercial-auth-card .commercial-auth-helper {
+  margin: -2px 0 14px;
+  color: #52627a;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.commercial-auth-card small {
+  color: #52627a;
+  line-height: 1.5;
+}
+
+@media (max-width: 520px) {
+  .commercial-auth-page {
+    padding: 14px;
+  }
+
+  .commercial-auth-card {
+    padding: 24px 20px;
+    border-radius: 16px;
+  }
+
+  .commercial-auth-brand {
+    margin-bottom: 22px;
+  }
+}
