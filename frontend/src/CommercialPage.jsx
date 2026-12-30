@@ -150,7 +150,7 @@ function CommercialInvitePage({ token }) {
   }
 
   if (state.loading) return <div className="commercial-auth-page"><div className="commercial-auth-card"><span className="commercial-kicker">Convite comercial</span><h1>Validando convite...</h1></div></div>;
-  if (state.done) return <div className="commercial-auth-page"><div className="commercial-auth-card"><div className="commercial-auth-icon"><Check size={25} /></div><span className="commercial-kicker">Acesso ativado</span><h1>Senha criada com sucesso</h1><p>Agora você já pode entrar no Flash Comercial com seu ID e sua senha.</p><button type="button" className="commercial-primary-button" onClick={goToLogin}>Ir para o login</button></div></div>;
+  if (state.done) return <div className="commercial-auth-page"><div className="commercial-auth-card"><div className="commercial-auth-icon"><Check size={25} /></div><span className="commercial-kicker">Acesso ativado</span><h1>Senha criada com sucesso</h1><p>Agora você já pode entrar no Flash Comercial com seu e-mail e sua senha.</p><button type="button" className="commercial-primary-button" onClick={goToLogin}>Ir para o login</button></div></div>;
 
   return (
     <div className="commercial-auth-page">
@@ -173,19 +173,25 @@ function CommercialInvitePage({ token }) {
 }
 
 function CommercialLogin({ onLogin }) {
-  const [pontoId, setPontoId] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [senha, setSenha] = useState("");
   const [state, setState] = useState({ loading: false, error: "" });
 
   async function submit(event) {
     event.preventDefault();
-    if (!pontoId.trim()) {
-      setState({ loading: false, error: "Informe o ID do usuário comercial." });
+    const normalizedIdentifier = identifier.trim();
+    const isGabrielShortcut = normalizedIdentifier === "2026";
+    if (!normalizedIdentifier) {
+      setState({ loading: false, error: "Informe seu e-mail de acesso." });
+      return;
+    }
+    if (!isGabrielShortcut && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedIdentifier)) {
+      setState({ loading: false, error: "Informe um e-mail válido para entrar." });
       return;
     }
     setState({ loading: true, error: "" });
     try {
-      const data = await loginCommercial(pontoId.trim(), senha);
+      const data = await loginCommercial(normalizedIdentifier, senha);
       window.localStorage.setItem(SESSION_KEY, JSON.stringify(data.user));
       window.localStorage.setItem(TOKEN_KEY, data.token);
       onLogin({ user: data.user, token: data.token });
@@ -193,6 +199,8 @@ function CommercialLogin({ onLogin }) {
       setState({ loading: false, error: error.message || "Acesso não autorizado." });
     }
   }
+
+  const isGabrielShortcut = identifier.trim() === "2026";
 
   return (
     <div className="commercial-auth-page">
@@ -203,17 +211,39 @@ function CommercialLogin({ onLogin }) {
         <h1>Flash Comercial</h1>
         <p>Organize os leads, negócios e conversas do OPA em um único lugar.</p>
         <form onSubmit={submit}>
-          <label className="commercial-field"><span>ID do usuário comercial</span><input autoFocus inputMode="numeric" value={pontoId} onChange={(event) => setPontoId(event.target.value)} placeholder="Digite seu ID" /></label>
-          <label className="commercial-field"><span>Senha</span><input type="password" autoComplete="current-password" value={senha} onChange={(event) => setSenha(event.target.value)} placeholder="Digite sua senha" /></label>
+          <label className="commercial-field" htmlFor="commercial-login-identifier">
+            <span>E-mail de acesso</span>
+            <input
+              id="commercial-login-identifier"
+              autoFocus
+              type={isGabrielShortcut ? "text" : "email"}
+              inputMode={isGabrielShortcut ? "numeric" : "email"}
+              autoComplete="username"
+              value={identifier}
+              onChange={(event) => setIdentifier(event.target.value)}
+              placeholder={isGabrielShortcut ? "2026" : "nome@flashbarretos.com.br"}
+            />
+          </label>
+          <label className="commercial-field" htmlFor="commercial-login-password">
+            <span>Senha</span>
+            <input
+              id="commercial-login-password"
+              type="password"
+              autoComplete="current-password"
+              value={senha}
+              onChange={(event) => setSenha(event.target.value)}
+              placeholder="Digite sua senha"
+            />
+          </label>
+          <p className="commercial-auth-helper">A equipe entra com o e-mail cadastrado. O administrador Gabriel também pode usar o ID 2026.</p>
           {state.error && <div className="commercial-error" role="alert">{state.error}</div>}
           <button className="commercial-primary-button" disabled={state.loading}>{state.loading ? "Validando..." : "Entrar no Comercial"}</button>
         </form>
-        <small>Seu acesso é separado da Área técnica. Usuários convidados criam a senha pelo link recebido no e-mail.</small>
+        <small>O acesso comercial é separado da área técnica. A senha é criada pelo convite enviado ao e-mail.</small>
       </div>
     </div>
   );
 }
-
 function Kpi({ icon: Icon, label, value, helper, tone }) {
   return <div className={`commercial-kpi tone-${tone}`}><div className="commercial-kpi-icon"><Icon size={17} /></div><div><span>{label}</span><strong>{value}</strong><small>{helper}</small></div></div>;
 }
@@ -421,7 +451,7 @@ function ActivityModal({ leads = [], negocios = [], defaultNegocioId = "", defau
   return <Modal title="Registrar atividade" kicker="Histórico comercial" onClose={onClose}><form className="commercial-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}>{!contextLocked && <><FormField label="Vincular a negócio"><select value={form.negocioId} onChange={(event) => selectDeal(event.target.value)}><option value="">Somente no lead ou na equipe</option>{negocios.map((deal) => <option key={deal.id} value={deal.id}>{deal.titulo || deal.leadNome}</option>)}</select></FormField>{!linkedDeal && <FormField label="Vincular a lead"><select value={form.leadId} onChange={(event) => setForm({ ...form, leadId: event.target.value })}><option value="">Sem lead vinculado</option>{leads.map((lead) => <option key={lead.id} value={lead.id}>{lead.nome}</option>)}</select></FormField>}</>}<FormField label="Tipo de ação"><select value={form.tipo} onChange={(event) => setForm({ ...form, tipo: event.target.value })}><option value="call">Ligação</option><option value="opa_message">Conversa OPA</option><option value="task">Tarefa</option><option value="meeting">Reunião</option><option value="note">Nota</option></select></FormField><FormField label="Título da ação *"><input required value={form.titulo} onChange={(event) => setForm({ ...form, titulo: event.target.value })} placeholder="Ex.: Ligar para confirmar a instalação" /></FormField><FormField label="Resumo"><textarea rows="4" value={form.resumo} onChange={(event) => setForm({ ...form, resumo: event.target.value })} placeholder="O que aconteceu ou qual é o próximo passo?" /></FormField><FormField label="Prazo"><input type="datetime-local" value={form.prazo} onChange={(event) => setForm({ ...form, prazo: event.target.value })} /></FormField><ModalFooter onClose={onClose} label="Salvar atividade" /></form></Modal>;
 }
 function StageModal({ onClose, onSubmit }) { const [form, setForm] = useState({ nome: "", cor: "#2563eb" }); return <Modal title="Nova etapa" kicker="Pipeline" onClose={onClose}><form className="commercial-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><FormField label="Nome da etapa *"><input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} placeholder="Ex.: Visita técnica" /></FormField><FormField label="Cor"><input type="color" value={form.cor} onChange={(event) => setForm({ ...form, cor: event.target.value })} /></FormField><ModalFooter onClose={onClose} label="Adicionar etapa" /></form></Modal>; }
-function TeamModal({ usuarios, onClose, onSubmit, onResend }) { const [form, setForm] = useState({ pontoId: "", nome: "", email: "", perfil: "vendedor" }); return <Modal title="Equipe e permissões" kicker="Acesso comercial" onClose={onClose}><div className="commercial-team-list">{usuarios.map((user) => <div key={user.id}><span className="commercial-avatar">{initials(user.nome)}</span><div><strong>{user.nome}</strong><small>{roleLabel(user.perfil)} · ID {user.pontoId} · {user.email || "Sem e-mail"}</small></div><span className={user.senhaCriada ? "commercial-team-active" : "commercial-team-pending"}>{user.senhaCriada ? "Ativo" : "Convite pendente"}</span>{!user.senhaCriada && user.email && <button type="button" className="commercial-text-button" onClick={() => onResend?.(user.id)}>Reenviar</button>}</div>)}</div><form className="commercial-form commercial-team-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><strong className="commercial-form-heading">Criar novo usuário</strong><FormField label="ID do usuário *"><input required inputMode="numeric" value={form.pontoId} onChange={(event) => setForm({ ...form, pontoId: event.target.value })} /></FormField><FormField label="Nome completo *"><input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} /></FormField><FormField label="E-mail de convite *"><input required type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="nome@empresa.com" /></FormField><FormField label="Papel"><select value={form.perfil} onChange={(event) => setForm({ ...form, perfil: event.target.value })}><option value="vendedor">Vendedor</option><option value="gestor">Gestor</option><option value="admin">Administrador</option></select></FormField><ModalFooter onClose={onClose} label="Criar e enviar convite" /></form></Modal>; }
+function TeamModal({ usuarios, onClose, onSubmit, onResend }) { const [form, setForm] = useState({ pontoId: "", nome: "", email: "", perfil: "vendedor" }); return <Modal title="Equipe e permissões" kicker="Acesso comercial" onClose={onClose}><div className="commercial-team-list">{usuarios.map((user) => <div key={user.id}><span className="commercial-avatar">{initials(user.nome)}</span><div><strong>{user.nome}</strong><small>{roleLabel(user.perfil)} · ID {user.pontoId} · {user.email || "Sem e-mail"}</small></div><span className={user.senhaCriada ? "commercial-team-active" : "commercial-team-pending"}>{user.senhaCriada ? "Ativo" : "Convite pendente"}</span>{!user.senhaCriada && user.email && <button type="button" className="commercial-text-button" onClick={() => onResend?.(user.id)}>Reenviar</button>}</div>)}</div><form className="commercial-form commercial-team-form" onSubmit={(event) => { event.preventDefault(); onSubmit(form); }}><strong className="commercial-form-heading">Criar novo usuário</strong><FormField label="ID interno *"><input required inputMode="numeric" value={form.pontoId} onChange={(event) => setForm({ ...form, pontoId: event.target.value })} /></FormField><FormField label="Nome completo *"><input required value={form.nome} onChange={(event) => setForm({ ...form, nome: event.target.value })} /></FormField><FormField label="E-mail de convite *"><input required type="email" autoComplete="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} placeholder="nome@empresa.com" /></FormField><FormField label="Papel"><select value={form.perfil} onChange={(event) => setForm({ ...form, perfil: event.target.value })}><option value="vendedor">Vendedor</option><option value="gestor">Gestor</option><option value="admin">Administrador</option></select></FormField><ModalFooter onClose={onClose} label="Criar e enviar convite" /></form></Modal>; }
 function ModalFooter({ onClose, label }) { return <div className="commercial-modal-footer"><button type="button" className="commercial-secondary-button" onClick={onClose}>Cancelar</button><button type="submit" className="commercial-primary-button">{label}</button></div>; }
 function ActivitiesView({ activities }) {
   const [filter, setFilter] = useState("open");
